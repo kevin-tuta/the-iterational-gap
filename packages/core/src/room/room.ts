@@ -1,0 +1,153 @@
+import {
+  type ClientMessage,
+  type ErrorCode,
+  type PlayerId,
+  type ServerMessage,
+  type ServerMessageBody,
+  type Settings,
+  PROTOCOL_VERSION,
+  parseClientMessage,
+} from "@dtg/protocol";
+import { comments } from "../features/comments/comments.js";
+import { lateJoin } from "../features/late-join/late-join.js";
+import { initialRoomState, lobby } from "../features/lobby/lobby.js";
+import { reveal } from "../features/reveal/reveal.js";
+import { rounds } from "../features/rounds/rounds.js";
+import { scoring } from "../features/scoring/scoring.js";
+import { voting } from "../features/voting/voting.js";
+import type { Ctx, EventHandlers, Feature, MessageHandlers, RoomEvent, Sender } from "../shared/context.js";
+import { createRng } from "../shared/rng.js";
+import type { RoomState } from "../shared/types.js";
+import { connsOf, findPlayer } from "../shared/view.js";
+
+/**
+ * Feature order matters only for events several features handle: late-join must add joiners
+ * before rounds opens the round.
+ */
+export const FEATURES: readonly Feature[] = [lobby, lateJoin, rounds, reveal, voting, scoring, comments];
+
+/** What an adapter feeds the room. Connection ids are opaque strings chosen by the adapter. */
+export type RoomInput =
+  | { type: "message"; conn: string; data: string | unknown }
+  | { type: "close"; conn: string }
+  | { type: "alarm" };
+
+/** What the room asks the adapter to do. */
+export type RoomOutput =
+  | { type: "send"; conn: string; message: ServerMessage }
+  | { type: "close"; conn: string; code: ErrorCode; reason: string };
+
+/**
+ * The room: a state machine owned by core. Pure logic, no I/O and no platform APIs — an adapter
+ * (Cloudflare Durable Object, Node server, or a test) delivers inputs with the current time and
+ * carries out the outputs. The adapter persists `state` and schedules one alarm at `nextAlarm()`.
+ */
+export class Room {
+  private constructor(public state: RoomState) {}
+
+  static create(opts: { seed: number; settings?: Settings }): Room {
+    return new Room(initialRoomState(opts.seed, opts.settings));
+  }
+
+  static restore(state: RoomState): Room {
+    return new Room(JSON.parse(JSON.stringify(state)) as RoomState);
+  }
+
+  /** Earliest time the adapter should call `handle({type: "alarm"})`, or null. */
+  nextAlarm(): number | null {
+    const times = [this.state.closeAt, this.state.hostHandoffAt].filter((t): t is number => t !== null);
+    return times.length ? Math.min(...times) : null;
+  }
+
+  /** True when nobody is connected and the room can be deleted after a while. */
+  isEmpty(): boolean {
+    return Object.keys(this.state.conns).length === 0;
+  }
+
+  handle(input: RoomInput, now: number): RoomOutput[] {
+    const out: RoomOutput[] = [];
+    const queue: RoomEvent[] = [];
+    const rng = createRng(this.state.rng);
+    const state = this.state;
+    const send = (conn: string, m: ServerMessageBody) => out.push({ type: "send", conn, message: { v: PROTOCOL_VERSION, ...m } as ServerMessage });
+    const ctx: Ctx = {
+      state,
+      now,
+      rng,
+      emit: (e) => queue.push(e),
+      send,
+      toPlayer: (player: PlayerId, m) => connsOf(state, player).forEach((c) => send(c, m)),
+      broadcast: (m) => Object.keys(state.conns).forEach((c) => send(c, m)),
+      error: (conn, code, message) => send(conn, { type: "error", code, message }),
+      close: (conn, code, reason) => {
+        send(conn, { type: "error", code, message: reason });
+        out.push({ type: "close", conn, code, reason });
+      },
+      nextId: (prefix) => `${prefix}${(++state.seq).toString(36)}`,
+    };
+
+    switch (input.type) {
+      case "message": {
+        const parsed = parseClientMessage(input.data);
+        if (!parsed.ok) {
+          ctx.error(input.conn, parsed.code, parsed.message);
+          break;
+        }
+        this.dispatch(ctx, input.conn, parsed.value, now);
+        break;
+      }
+      case "close": {
+        const player = state.conns[input.conn];
+        delete state.conns[input.conn];
+        if (player && connsOf(state, player).length === 0 && findPlayer(state, player)?.connected) {
+          queue.push({ type: "playerDisconnected", player });
+        }
+        break;
+      }
+      case "alarm": {
+        if (state.closeAt !== null && now >= state.closeAt) {
+          state.closeAt = null;
+          queue.push({ type: "deadline" });
+        }
+        if (state.hostHandoffAt !== null && now >= state.hostHandoffAt) {
+          state.hostHandoffAt = null;
+          queue.push({ type: "hostTimeout" });
+        }
+        break;
+      }
+    }
+
+    // Drain events in order; handlers may emit more.
+    for (let i = 0; i < queue.length; i++) {
+      if (i > 10_000) throw new Error("event loop runaway");
+      const e = queue[i]!;
+      for (const f of FEATURES) {
+        const h = (f.events as EventHandlers | undefined)?.[e.type] as ((c: Ctx, ev: RoomEvent) => void) | undefined;
+        h?.(ctx, e);
+      }
+    }
+    state.rng = rng.state();
+    return out;
+  }
+
+  private dispatch(ctx: Ctx, conn: string, msg: ClientMessage, now: number): void {
+    if (msg.type === "timeSync") {
+      ctx.send(conn, { type: "timeSync", clientSent: msg.clientSent, serverNow: now });
+      return;
+    }
+    const known = conn in ctx.state.conns;
+    if (!known && msg.type !== "join") {
+      ctx.error(conn, "notAllowed", "Join the room first");
+      return;
+    }
+    const playerId = ctx.state.conns[conn] ?? null;
+    const sender: Sender = { conn, player: findPlayer(ctx.state, playerId) ?? null, isDisplay: known && playerId === null };
+    for (const f of FEATURES) {
+      const h = (f.messages as MessageHandlers | undefined)?.[msg.type] as ((c: Ctx, s: Sender, m: ClientMessage) => void) | undefined;
+      if (h) {
+        h(ctx, sender, msg);
+        return;
+      }
+    }
+  }
+}

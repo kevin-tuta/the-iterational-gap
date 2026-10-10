@@ -1,0 +1,147 @@
+import {
+  BLANK_DRAWING,
+  DEADLINE_GRACE_MS,
+  type Phase,
+  type PlayerId,
+  type PublicPlayer,
+  type RoomSnapshot,
+  type ServerMessageBody,
+  type Task,
+} from "@dtg/protocol";
+import type { Ctx } from "./context.js";
+import type { ChainState, GameState, PlayerState, RoomState, StepState } from "./types.js";
+
+/** Read-only helpers and view builders shared by every feature. */
+
+export function findPlayer(state: RoomState, id: PlayerId | null | undefined): PlayerState | undefined {
+  return id ? state.players.find((p) => p.id === id) : undefined;
+}
+
+export function connsOf(state: RoomState, player: PlayerId): string[] {
+  return Object.entries(state.conns)
+    .filter(([, p]) => p === player)
+    .map(([c]) => c);
+}
+
+export function publicPlayers(state: RoomState): PublicPlayer[] {
+  return state.players.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, connected: p.connected, status: p.status }));
+}
+
+export function roomUpdate(state: RoomState): ServerMessageBody {
+  return { type: "roomUpdate", players: publicPlayers(state), hostId: state.hostId, settings: state.settings };
+}
+
+export function snapshot(state: RoomState): RoomSnapshot {
+  return {
+    phase: state.phase,
+    players: publicPlayers(state),
+    hostId: state.hostId,
+    settings: state.settings,
+    round: state.game?.round ?? 0,
+    totalRounds: state.game?.totalRounds ?? 0,
+    deadline: state.deadline,
+  };
+}
+
+export function roundKind(round: number): "prompt" | "draw" | "guess" {
+  return round === 0 ? "prompt" : round % 2 === 1 ? "draw" : "guess";
+}
+
+export function chainById(game: GameState, id: number): ChainState {
+  const c = game.chains.find((ch) => ch.id === id);
+  if (!c) throw new Error(`no chain ${id}`);
+  return c;
+}
+
+/** The chain a player works on in the current round, if any. */
+export function assignmentOf(game: GameState, player: PlayerId): number | null {
+  const row = game.plan[game.round];
+  if (!row) return null;
+  for (const [c, p] of Object.entries(row)) if (p === player) return Number(c);
+  return null;
+}
+
+/** Players who owe a submission this round. */
+export function assignedPlayers(game: GameState): PlayerId[] {
+  const row = game.plan[game.round] ?? {};
+  return Object.values(row).filter((p): p is PlayerId => p !== null);
+}
+
+/** How many of this round's tasks are in, or null when no round is open. */
+export function progressMessage(state: RoomState): ServerMessageBody | null {
+  const game = state.game;
+  if (!game?.roundOpen) return null;
+  const assigned = assignedPlayers(game);
+  return { type: "progress", done: assigned.filter((p) => game.submitted.includes(p)).length, total: assigned.length };
+}
+
+export function latestText(chain: ChainState): string | null {
+  for (let i = chain.steps.length - 1; i >= 0; i--) {
+    const s = chain.steps[i]!;
+    if (!s.skipped && s.kind !== "drawing" && s.text !== null) return s.text;
+  }
+  return null;
+}
+
+export function latestDrawing(chain: ChainState): StepState | null {
+  for (let i = chain.steps.length - 1; i >= 0; i--) {
+    const s = chain.steps[i]!;
+    if (!s.skipped && s.kind === "drawing") return s;
+  }
+  return null;
+}
+
+/** What a given player should be doing right now. Only ever their own task. */
+export function taskFor(state: RoomState, player: PlayerId): Task | null {
+  const game = state.game;
+  if (!game) return null;
+  const p = findPlayer(state, player);
+  if (!p) return null;
+  if (state.phase !== "prompts" && state.phase !== "draw" && state.phase !== "guess") return null;
+  if (p.status === "waiting") return { kind: "wait", reason: "lateJoin" };
+  const c = assignmentOf(game, player);
+  if (c === null) return { kind: "wait", reason: "sittingOut" };
+  const chain = chainById(game, c);
+  if (chain.startRound === game.round) return { kind: "prompt", allowSurprise: state.settings.promptSource !== "players" };
+  if (state.phase === "draw") {
+    return { kind: "draw", text: latestText(chain) ?? "" };
+  }
+  return { kind: "guess", drawing: latestDrawing(chain)?.drawing ?? BLANK_DRAWING };
+}
+
+/** Moves to a phase and tells every connection, each with only their own task. */
+export function setPhase(ctx: Ctx, phase: Phase, seconds: number | null): void {
+  const s = ctx.state;
+  s.phase = phase;
+  s.deadline = seconds === null ? null : ctx.now + seconds * 1000;
+  s.closeAt = s.deadline === null ? null : s.deadline + DEADLINE_GRACE_MS;
+  sendPhaseToAll(ctx);
+}
+
+export function phaseMessage(state: RoomState, player: PlayerId | null): ServerMessageBody {
+  return {
+    type: "phase",
+    phase: state.phase,
+    round: state.game?.round ?? 0,
+    totalRounds: state.game?.totalRounds ?? 0,
+    deadline: state.deadline,
+    task: player ? taskFor(state, player) : null,
+  };
+}
+
+export function sendPhaseToAll(ctx: Ctx): void {
+  for (const [conn, player] of Object.entries(ctx.state.conns)) ctx.send(conn, phaseMessage(ctx.state, player));
+}
+
+export function isHost(state: RoomState, player: PlayerState | null): boolean {
+  return !!player && state.hostId === player.id;
+}
+
+export function playingPlayers(state: RoomState): PlayerState[] {
+  return state.players.filter((p) => p.status === "playing");
+}
+
+/** All non-skipped steps of a chain, in order: the story as revealed. */
+export function storySteps(chain: ChainState): StepState[] {
+  return chain.steps.filter((s) => !s.skipped);
+}

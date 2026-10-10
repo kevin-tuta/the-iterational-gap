@@ -1,0 +1,16 @@
+{
+  "name": "@dtg/drawing",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Canvas engine: pointer input, pressure, palm rejection, gestures, tools, colours, undo, zoom, stroke model, rendering and time-lapse replay. Knows nothing about the game.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@dtg/protocol": "workspace:*"
+  }
+}

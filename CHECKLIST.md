@@ -1,0 +1,112 @@
+# Build checklist
+
+Ticked items are built and pass their tests. Milestones follow the Coding Plan; each ends with a
+gate that must pass before the next one starts. Last updated: 2026-10-10.
+
+To try milestone 2 on your devices, open the Drawing Lab page (or `apps/drawing-lab/dist/drawing-lab.html`).
+
+## Setup (from you)
+
+- [ ] Create an empty private GitHub repository and give this session access to it
+- [ ] Confirm a free Cloudflare account to connect the repository to
+- [ ] Pick a working name for the game (used for the repository and web address)
+
+## Milestone 1 — Foundations ✅
+
+- [x] Monorepo with pnpm workspaces (`packages/*`, `apps/*`)
+- [x] Strict TypeScript everywhere (`strict`, `noUncheckedIndexedAccess`, no `any` in shared code)
+- [x] Import-boundary rules in one file (`boundaries.json`), enforced by `scripts/check-boundaries.mjs` and ESLint
+- [x] Core feature isolation: features never import each other; they talk through events
+- [x] `protocol` package: every message typed, validated at runtime and versioned (`{ v, type, …payload }`)
+- [x] `protocol` tests: every message round-trips; malformed and old-version messages are rejected
+- [x] `core` room state machine: lobby → prompts → draw ⇄ guess → reveal → unmask → favourite → results → play again
+- [x] Schedule generator for 3 to 20+ players: no player touches a chain twice; predecessor repeats minimized
+- [x] Schedule regeneration for late joiners and departures
+- [x] Lobby: join by name, avatars (none, gallery, drawn, selfie for this game only), reconnect tokens, display role
+- [x] Host settings: generations, timers, prompt source, pack, voting mode, family mode
+- [x] Host hand-off (grace period on disconnect, immediate on leave or kick); kick with ban
+- [x] Timers: server deadlines with grace, auto-submit (blank included), early finish when everyone is done
+- [x] Late joiners enter at the next guessing round by writing a prompt
+- [x] Dropped players (blank step), players gone for good (skipped, re-planned)
+- [x] Curated prompt packs (classic, silly, animals) and "surprise me" in mix mode
+- [x] Family-mode filter on names, prompts, guesses and comments
+- [x] Reveal: one message per story with a start time, host or originator pacing, no authorship before unmask
+- [x] Quick reactions with mock votes (sent like any other, discarded by the server, counted in progress)
+- [x] Unmask with authors, points and reaction counts
+- [x] Final favourite vote (own steps excluded) and results with awards
+- [x] Scoring with placeholder values: nailed it, funniest, clean hand-off, favourite; tied players share
+- [x] Live comment log and batched emoji with rate limits
+- [x] Room state is plain JSON, restorable after hibernation; one alarm drives every deadline
+- [x] **Gate:** 2,160 seeded simulated games of 3–20 players (with drops, rejoins, late joins, leavers and kicks) all finish, and the routing rules hold
+
+## Milestone 2 — Drawing engine (built; waiting for your device review)
+
+- [x] `drawing` package: pointer input with coalesced and predicted events
+- [x] Real pressure and tilt from styluses; simulated pressure from speed for fingers and mice; falls back to simulated when a pen's pressure never varies
+- [x] Palm rejection: pen mode (fingers pan and zoom, touches ignored while the pen draws), second finger cancels a stray mark, large contacts ignored
+- [x] Gestures: two-finger tap undo, three-finger tap redo, pinch zoom and pan
+- [x] Tools: pen, pencil (seeded paper grain), marker, highlighter (multiply), brush (tapered)
+- [x] Fill bucket (tolerant scanline fill that covers anti-aliased edges)
+- [x] Eraser: whole-stroke and pixel modes
+- [x] Shape snap (line, rectangle, ellipse, triangle): the Shapes tool, or hold still at the end of any stroke
+- [x] Undo, redo (instant, from raster snapshots), clear with confirmation
+- [x] Colours: named defaults, pinned swatches saved on the device, recent colours, full picker (hue, saturation/brightness, hex), eyedropper
+- [x] Size and opacity
+- [x] Zoom: pinch, wheel and buttons, percentage readout, fit to screen
+- [x] Keyboard shortcuts on PC (tool letters, Ctrl Z / Ctrl Y, [ ] size, 1–9 opacity, + − 0 zoom, Space-drag pan)
+- [x] Stroke recording in canvas-relative coordinates, size cap with point simplification
+- [x] Time-lapse replay (long pauses squeezed, capped length, deterministic for synced playback)
+- [x] `ui` package: design tokens and icons from the mockups
+- [x] Standalone test page (`apps/drawing-lab`) with phone, tablet and PC layouts from the mockups
+- [x] Automated: 31 unit tests (model, undo, size cap, shapes, timeline, fill, pressure, colours, recorded gesture traces) and 16 browser checks (multi-touch, pen pressure, palm, pinch, tools, keyboard, wheel, auto-submit)
+- [ ] **Gate:** you draw on your phone, tablet and PC and replay the strokes as a time-lapse
+
+## Milestone 3 — Room server and lobby
+
+Server pass (done, gate passed):
+
+- [x] Worker routing and per-IP rate limits (create room, look up room, WebSocket upgrade, origin check)
+- [x] Room Durable Object as a thin adapter over `core` (`RoomDO` over `RoomHost`)
+- [x] Room codes: four consonants, retried on collision
+- [x] SQLite persistence (state split into rows so drawings never hit the 2 MB value cap; unchanged rows are not rewritten)
+- [x] One alarm drives every deadline; empty rooms are deleted after 30 minutes
+- [x] WebSocket hibernation with auto-response pings; per-connection message rate limit
+- [x] Close codes carry the reason (`closeCodeFor` / `errorCodeFromClose` in `protocol`)
+- [x] Unit tests for codes, rate limiter, store and `RoomHost` (`pnpm check` passes on a real machine)
+- [x] **Server gate:** `pnpm install`, `pnpm check`, `pnpm server:dev`, then `pnpm server:smoke` all pass on your Mac (passed 2026-10-10)
+
+Client pass (not started):
+
+- [x] QR code for the room link (SVG, drawn from the `qrcode` package's matrix; decodes in the browser check)
+- [x] Client network layer (`apps/client/src/net`): clock sync (lowest-latency of ~5 `timeSync` round-trips; 4 tests, logic checked with Node) and `RoomConnection` (join, reconnect token, backoff reconnect, `wake()` for iOS resume, fatal close codes). Type-checks against `protocol`
+- [x] Client: lobby screens and joining with names (React app, `apps/client`): home, name form, live player list, host Start and Remove, leave, invite sheet, reconnect banner, and a full-page message for each way a connection can end
+- [x] Big-screen view (`/CODE/screen`): code, QR, live roster up to 30 players, status line, screen kept awake
+- [ ] **Gate:** several devices join one room and see each other appear live (automated version passes against the real room logic; waiting for your phones and a real big screen)
+
+## Milestone 4 — First playable loop
+
+- [ ] Prompt, draw and guess screens with synced countdowns and auto-submit
+- [ ] Wake Lock during rounds; seamless reconnection when iOS suspends the browser
+- [ ] **Gate:** a full game runs from lobby to the last generation without stalling
+
+## Milestone 5 — Reveal and voting
+
+- [ ] Synced time-lapse stories on the big screen and devices
+- [ ] Reactions during playback, unmask, favourite vote and results screens
+- [ ] **Gate:** everyone watches the same story at the same moment and the votes count correctly
+
+## Milestone 6 — Extras
+
+- [ ] Late-joiner and host hand-off screens
+- [ ] Comment log UI
+- [x] Avatars: draw your own or pick a ready-made one; remembered per device (selfies dropped by decision)
+- [ ] Avatar gallery in R2
+- [x] Family mode toggle UI (in the host settings sheet)
+- [ ] GIF export (in a background worker)
+
+## Milestone 7 — Polish
+
+- [ ] Budget-phone performance pass
+- [ ] Free-tier usage checks and the "daily limit reached" screen
+- [ ] Accessibility pass
+- [ ] Score tuning from playtests

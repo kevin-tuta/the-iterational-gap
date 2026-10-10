@@ -1,0 +1,13 @@
+export { DrawingEngine, TOOLS_INFO, SIZE_REFERENCE, MIN_SIZE_PX, MAX_SIZE_PX, MIN_ZOOM, MAX_ZOOM, type Tool, type EraserMode, type EngineState, type EngineOptions } from "./engine.js";
+export { DrawingModel, visibleOps } from "./model.js";
+export { ReplayRenderer, ReplayPlayer } from "./replay.js";
+export { Timeline, type TimelineOptions } from "./timeline.js";
+export { Raster } from "./raster.js";
+export { traceStroke, TOOL_LOOKS } from "./render.js";
+export { PointerRouter, type PointerSample, type RouterSink } from "./gestures.js";
+export { PressureModel } from "./pressure.js";
+export { recognizeShape } from "./shapes.js";
+export { floodFill } from "./fill.js";
+export { avatarDrawing, renderDrawing } from "./avatar.js";
+export { simplify, fitToLimits, quantizePoint } from "./geometry.js";
+export { ColorStore, DEFAULT_PALETTE, colorName, hexToHsv, hsvToHex, normalizeHex, type NamedColor, type Hsv } from "./colors.js";

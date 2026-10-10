@@ -1,0 +1,77 @@
+import { generateRoomCode, normalizeRoomCode, secureInt } from "./codes.js";
+import { RateLimiter } from "./rate-limit.js";
+import type { Env } from "./room-do.js";
+
+export { RoomDO } from "./room-do.js";
+
+/**
+ * The Worker: creates rooms and routes WebSocket upgrades to the right room. Nothing about the
+ * game lives here.
+ *
+ *   POST /api/rooms            create a room → { code }
+ *   GET  /api/rooms/:code      does it exist? → { exists }
+ *   GET  /api/rooms/:code/ws   WebSocket upgrade into the room
+ *   GET  /api/health           → { ok: true }
+ *
+ * Anything else under /api is a 404. The web client's files are static assets served by the platform
+ * (see `assets` in wrangler.jsonc), so this Worker never sees those requests.
+ */
+
+// Per-IP limits, kept in this isolate's memory. They stop floods from one source; they are not a global quota.
+const clock = () => Date.now();
+const createLimiter = new RateLimiter({ capacity: 5, refillPerSec: 5 / 60 }, clock); // 5 rooms, then 5 per minute
+const lookupLimiter = new RateLimiter({ capacity: 30, refillPerSec: 1 }, clock);
+const connectLimiter = new RateLimiter({ capacity: 20, refillPerSec: 20 / 60 }, clock);
+
+const MAX_CODE_ATTEMPTS = 8;
+const json = (body: unknown, status = 200) => Response.json(body, { status });
+const clientIp = (req: Request) => req.headers.get("CF-Connecting-IP") ?? "unknown";
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    const path = url.pathname;
+
+    if (path === "/api/health") return json({ ok: true });
+
+    if (path === "/api/rooms") {
+      if (request.method !== "POST") return json({ error: "method not allowed" }, 405);
+      if (!createLimiter.take(clientIp(request))) return json({ error: "rateLimited" }, 429);
+      return createRoom(env);
+    }
+
+    const m = /^\/api\/rooms\/([^/]+)(\/ws)?$/.exec(path);
+    if (m) {
+      const code = normalizeRoomCode(decodeURIComponent(m[1]!));
+      if (!code) return json({ error: "badCode" }, 400);
+      const stub = env.ROOM.get(env.ROOM.idFromName(code));
+
+      if (m[2]) {
+        if (request.headers.get("Upgrade") !== "websocket") return json({ error: "expected websocket" }, 426);
+        // Browsers do not apply CORS to WebSockets, so refuse pages served from other sites.
+        const origin = request.headers.get("Origin");
+        if (origin && new URL(origin).host !== url.host) return json({ error: "forbidden origin" }, 403);
+        if (!connectLimiter.take(clientIp(request))) return json({ error: "rateLimited" }, 429);
+        return stub.fetch(request);
+      }
+
+      if (request.method !== "GET") return json({ error: "method not allowed" }, 405);
+      if (!lookupLimiter.take(clientIp(request))) return json({ error: "rateLimited" }, 429);
+      return stub.fetch("https://room/exists");
+    }
+
+    return json({ error: "not found" }, 404);
+  },
+} satisfies ExportedHandler<Env>;
+
+/** Picks a free code: each attempt asks that code's room to initialise, and a taken code answers 409. */
+async function createRoom(env: Env): Promise<Response> {
+  for (let i = 0; i < MAX_CODE_ATTEMPTS; i++) {
+    const code = generateRoomCode(secureInt);
+    const stub = env.ROOM.get(env.ROOM.idFromName(code));
+    const res = await stub.fetch("https://room/init", { method: "POST" });
+    if (res.ok) return json({ code });
+    if (res.status !== 409) return json({ error: "could not create room" }, 500);
+  }
+  return json({ error: "no free room code, try again" }, 503);
+}

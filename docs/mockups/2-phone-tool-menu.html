@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone tool menu</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#FF7A45}a:hover{color:#FF9B70}
+.ib{width:44px;height:44px;border:0;border-radius:12px;background:#26282E;color:#F2F2F0;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+.tool{height:64px;border:1px solid #34363D;border-radius:14px;background:#26282E;color:#F2F2F0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;font-family:Sora,system-ui,sans-serif;font-size:11px;font-weight:500;cursor:pointer}
+.sw{width:28px;height:28px;border-radius:50%;border:2px solid #34363D;padding:0;cursor:pointer}
+.i{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.lbl{font-size:12px;color:#A3A6AE;letter-spacing:0.04em}
+input[type=range]{width:100%;accent-color:#FF7A45;margin:0}
+</style>
+<style>body{background:#0b0c0e;display:flex;justify-content:center;padding:24px}</style>
+</head>
+<body>
+
+
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #111214; color: #F2F2F0; font-family: Sora, system-ui, sans-serif; position: relative; overflow: hidden">
+
+<div style="padding: 20px 16px 14px; display: flex; align-items: center; gap: 14px">
+<div style="flex-grow: 1; display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 12px; color: #A3A6AE; letter-spacing: 0.04em">ROUND 3 OF 8 · DRAW THIS</div>
+<div style="font-size: 20px; font-weight: 700; line-height: 1.2">A cat riding a skateboard</div>
+</div>
+<div style="position: relative; width: 52px; height: 52px; flex-shrink: 0">
+<svg viewBox="0 0 52 52" style="width: 52px; height: 52px; display: block" aria-hidden="true"><circle cx="26" cy="26" r="22" fill="none" stroke="#26282E" stroke-width="4"></circle><circle cx="26" cy="26" r="22" fill="none" stroke="#FF7A45" stroke-width="4" stroke-linecap="round" stroke-dasharray="90 139" transform="rotate(-90 26 26)"></circle></svg>
+<div style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600">0:39</div>
+</div>
+</div>
+
+<div style="margin: 0 8px; width: 374px; height: 374px; background: #FFFFFF; border-radius: 14px; overflow: hidden">
+<svg viewBox="0 0 400 400" role="img" aria-label="Sample drawing of a cat riding a skateboard" style="width: 100%; height: 100%; display: block" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M36 236 H96 M24 262 H84 M44 288 H98" stroke="#2F81F7" stroke-width="5"></path><path d="M78 300 Q200 320 322 300" stroke="#111214" stroke-width="8"></path><circle cx="122" cy="324" r="13" stroke="#111214" stroke-width="5"></circle><circle cx="278" cy="324" r="13" stroke="#111214" stroke-width="5"></circle><path d="M146 292 C134 236 168 206 214 208 C254 210 280 240 276 294" stroke="#111214" stroke-width="5"></path><path d="M146 284 C104 276 92 226 120 204" stroke="#111214" stroke-width="5"></path><circle cx="250" cy="168" r="42" stroke="#111214" stroke-width="5"></circle><path d="M220 140 L226 104 L248 128 M258 127 L282 106 L286 144" stroke="#111214" stroke-width="5"></path><circle cx="236" cy="164" r="4" fill="#111214" stroke="none"></circle><circle cx="266" cy="164" r="4" fill="#111214" stroke="none"></circle><path d="M248 180 l4 4 l4 -4 M214 176 H186 M216 186 L190 194 M286 176 H314 M284 186 L310 194" stroke="#111214" stroke-width="3"></path><path d="M214 210 Q250 226 288 206" stroke="#D93B3B" stroke-width="12"></path></svg>
+</div>
+
+<div style="position: absolute; inset: 0; background: rgba(0,0,0,0.5)"></div>
+
+<div role="dialog" aria-label="Drawing tools" style="position: absolute; left: 0; right: 0; bottom: 0; background: #1C1D21; border-radius: 24px 24px 0 0; border-top: 1px solid #34363D; padding: 10px 16px 28px; display: flex; flex-direction: column; gap: 16px">
+<div style="width: 40px; height: 4px; border-radius: 2px; background: #4A4D55; align-self: center"></div>
+
+<div style="display: flex; align-items: center; justify-content: space-between">
+<div style="font-size: 17px; font-weight: 700">Tools</div>
+<button class="ib" aria-label="Close tools" style="width: 36px; height: 36px; border-radius: 50%"><svg class="i" viewBox="0 0 24 24" style="width: 18px; height: 18px" aria-hidden="true"><path d="M6 15l6-6 6 6" transform="rotate(180 12 12)"></path></svg></button>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+<button class="tool" aria-label="Pen, selected" aria-pressed="true" style="border: 2px solid #FF7A45; background: rgba(255,122,69,0.14)"><svg class="i" viewBox="0 0 24 24" style="width: 22px; height: 22px; color: #FF7A45" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"></path></svg>Pen</button>
+<button class="tool" aria-label="Pencil"><svg class="i" viewBox="0 0 24 24" style="width: 22px; height: 22px" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z M14 7l3 3"></path></svg>Pencil</button>
+<button class="tool" aria-label="Marker"><svg class="i" viewBox="0 0 24 24" style="width: 22px; height: 22px" aria-hidden="true"><path d="M6 21h6 M8 17l-2 4 M8 17l9-9-3-3-9 9z"></path></svg>Marker</button>
+<button class="tool" aria-label="Highlighter"><svg class="i" viewBox="0 0 24 24" style="width: 22px; height: 22px" aria-hidden="true"><path d="M5 21h14 M8 17l-1 2h4l1-2 M8 17l9-9-4-4-9 9z"></path></svg>Highlight</button>
+<button class="tool" aria-label="Brush"><svg class="i" viewBox="0 0 24 24" style="width: 22px; height: 22px" aria-hidden="true"><path d="M18 3l3 3-9 9-3-3z M9 12c-3 0-5 2-5 5 0 2-1 3-2 3 4 1 9 0 9-5z"></path></svg>Brush</button>
+<button class="tool" aria-label="Fill bucket"><svg class="i" viewBox="0 0 24 24" style="width: 22px; height: 22px" aria-hidden="true"><path d="M4 11l7-7 7 7-7 7z M19 15c1 2 2 3 2 4a2 2 0 0 1-4 0c0-1 1-2 2-4z"></path></svg>Fill</button>
+<button class="tool" aria-label="Eraser"><svg class="i" viewBox="0 0 24 24" style="width: 22px; height: 22px" aria-hidden="true"><path d="M8 20h12 M4 16l9-9 6 6-7 7H8z"></path></svg>Eraser</button>
+<button class="tool" aria-label="Shape snap"><svg class="i" viewBox="0 0 24 24" style="width: 22px; height: 22px" aria-hidden="true"><circle cx="8" cy="8" r="4"></circle><rect x="12" y="12" width="8" height="8" rx="1"></rect></svg>Shapes</button>
+</div>
+
+<div style="display: flex; align-items: center; gap: 14px">
+<div style="flex-grow: 1; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between"><label for="pt-size" class="lbl">SIZE</label><span style="font-size: 12px; font-weight: 600">6 px</span></div>
+<input id="pt-size" type="range" min="1" max="60" value="6">
+<div style="display: flex; justify-content: space-between; margin-top: 6px"><label for="pt-opacity" class="lbl">OPACITY</label><span style="font-size: 12px; font-weight: 600">100%</span></div>
+<input id="pt-opacity" type="range" min="5" max="100" value="100">
+</div>
+<div style="width: 76px; height: 76px; border-radius: 14px; background: #FFFFFF; display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+<svg viewBox="0 0 76 76" role="img" aria-label="Stroke preview" style="width: 76px; height: 76px"><path d="M14 52 C26 22 44 60 62 24" fill="none" stroke="#111214" stroke-width="6" stroke-linecap="round"></path></svg>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span class="lbl">MY COLOURS</span><a href="#" style="font-size: 12px; font-weight: 600">Edit</a></div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<button class="sw" aria-label="Black, selected" style="background: #111214; border-color: #FF7A45"></button>
+<button class="sw" aria-label="White" style="background: #FFFFFF"></button>
+<button class="sw" aria-label="Red" style="background: #D93B3B"></button>
+<button class="sw" aria-label="Amber" style="background: #F5A524"></button>
+<button class="sw" aria-label="Yellow" style="background: #F7E14B"></button>
+<button class="sw" aria-label="Green" style="background: #3FB950"></button>
+<button class="sw" aria-label="Blue" style="background: #2F81F7"></button>
+<button class="sw" aria-label="Purple" style="background: #8957E5"></button>
+<button class="sw" aria-label="Brown" style="background: #8B5A2B"></button>
+<button class="sw" aria-label="Pink" style="background: #F48FB1"></button>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; margin-top: 4px">
+<span class="lbl" style="margin-right: 4px">RECENT</span>
+<button class="sw" aria-label="Recent: sky blue" style="background: #7CC4FA"></button>
+<button class="sw" aria-label="Recent: tomato" style="background: #F06A4A"></button>
+<button class="sw" aria-label="Recent: grey" style="background: #8E9196"></button>
+<span style="flex-grow: 1"></span>
+<button class="ib" aria-label="Eyedropper" style="width: 40px; height: 40px"><svg class="i" viewBox="0 0 24 24" style="width: 20px; height: 20px" aria-hidden="true"><path d="M15 4l5 5-2 2-5-5z M13 6l-9 9v5h5l9-9"></path></svg></button>
+<button aria-label="Custom colour picker" style="width: 40px; height: 40px; border-radius: 12px; border: 0; padding: 0; background: conic-gradient(#D93B3B, #F7E14B, #3FB950, #2F81F7, #8957E5, #D93B3B); cursor: pointer"></button>
+</div>
+</div>
+
+</div>
+</div>
+
+
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+  // The Worker's name becomes the web address: https://the-iterational-gap.<your-subdomain>.workers.dev.
+  // Renaming it later creates a separate Worker at a new address (rooms on the old one are not moved).
+  "name": "the-iterational-gap",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-09-01",
+  "durable_objects": {
+    "bindings": [{ "name": "ROOM", "class_name": "RoomDO" }]
+  },
+  // SQLite-backed Durable Object (the free plan only supports this kind).
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomDO"] }],
+  // The web client (apps/client, built with `pnpm client:build`) is served as static assets from the same origin
+  // as the API, which the WebSocket origin check requires. Unknown paths such as /ABCD get index.html (single-page
+  // app); /api/* always goes to the Worker.
+  "assets": {
+    "directory": "../client/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "observability": { "enabled": true }
+}

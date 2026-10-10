@@ -1,0 +1,21 @@
+{
+  "name": "@dtg/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Worker and room Durable Object: a thin adapter that carries @dtg/core's Room over WebSockets.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "dev:lan": "wrangler dev --ip 0.0.0.0",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@dtg/core": "workspace:*",
+    "@dtg/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250901.0",
+    "wrangler": "^4.0.0"
+  }
+}

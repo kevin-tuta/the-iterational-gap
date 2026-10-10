@@ -1,0 +1,74 @@
+{
+  "$comment": "Single source of truth for module boundaries. Read by scripts/check-boundaries.mjs and eslint.config.js.",
+  "packages": {
+    "@dtg/protocol": {
+      "dir": "packages/protocol",
+      "workspace": [],
+      "external": [
+        "zod"
+      ]
+    },
+    "@dtg/core": {
+      "dir": "packages/core",
+      "workspace": [
+        "@dtg/protocol"
+      ],
+      "external": []
+    },
+    "@dtg/drawing": {
+      "dir": "packages/drawing",
+      "workspace": [
+        "@dtg/protocol"
+      ],
+      "external": []
+    },
+    "@dtg/ui": {
+      "dir": "packages/ui",
+      "workspace": [],
+      "external": []
+    },
+    "@dtg/server": {
+      "dir": "apps/server",
+      "workspace": [
+        "@dtg/protocol",
+        "@dtg/core"
+      ],
+      "external": [
+        "cloudflare:workers"
+      ]
+    },
+    "@dtg/client": {
+      "dir": "apps/client",
+      "workspace": [
+        "@dtg/protocol",
+        "@dtg/drawing",
+        "@dtg/ui"
+      ],
+      "external": [
+        "react",
+        "react-dom",
+        "react-dom/client",
+        "react/jsx-runtime",
+        "qrcode"
+      ]
+    },
+    "@dtg/drawing-lab": {
+      "dir": "apps/drawing-lab",
+      "workspace": [
+        "@dtg/protocol",
+        "@dtg/drawing",
+        "@dtg/ui"
+      ],
+      "external": []
+    }
+  },
+  "coreFeatures": {
+    "$comment": "Inside packages/core/src: features/* may import only lib/ and shared/ (never another feature). lib/ may import shared/. room/ composes everything.",
+    "featuresDir": "packages/core/src/features",
+    "libDir": "packages/core/src/lib",
+    "sharedDir": "packages/core/src/shared"
+  },
+  "noAnyIn": [
+    "packages"
+  ]
+}

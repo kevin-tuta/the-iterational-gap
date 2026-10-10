@@ -1,0 +1,16 @@
+{
+  "name": "@dtg/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Pure game logic: the room state machine, schedule generator, late joins, voting, scoring, comments. No I/O, no platform APIs.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@dtg/protocol": "workspace:*"
+  }
+}

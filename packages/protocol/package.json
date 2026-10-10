@@ -1,0 +1,16 @@
+{
+  "name": "@dtg/protocol",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Message and state types, runtime schemas and the protocol version: the contract between room and clients.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "zod": "^3.25.0"
+  }
+}

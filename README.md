@@ -1,0 +1,74 @@
+# The Iterational Gap
+
+A browser party game where prompts mutate as they pass between players as drawings and guesses,
+then every chain is replayed as a time-lapse story. See `docs/` for the Design Plan, Coding Plan
+and mockups, `CHECKLIST.md` for build progress, and `docs/DECISIONS.md` for choices made while
+building.
+
+## Layout
+
+```
+packages/
+  protocol/   Message and state types, runtime validation, version — the contract
+  core/       Pure game logic: room state machine, schedule generator, late joins, voting,
+              scoring, comments. No I/O, no Cloudflare.
+    src/features/   lobby, rounds, late-join, reveal, voting, scoring, comments (never import each other)
+    src/lib/        schedule generator, prompt packs, text filter and matching
+    src/shared/     state types, events, rng, view helpers
+    src/room/       the Room class that composes the features
+    src/testing/    harness and whole-game simulator
+  drawing/    Canvas engine: input, pressure, palm rejection, gestures, tools, colours, undo,
+              zoom, stroke model, rendering, time-lapse replay (plain TypeScript, no framework)
+  ui/         Design tokens and icons from the mockups
+apps/
+  drawing-lab/  Standalone drawing test page (milestone 2); dist/drawing-lab.html opens offline
+  server/       Cloudflare Worker + room Durable Object: RoomHost holds the logic, RoomDO is the Cloudflare adapter (milestone 3)
+  client/       React web app: lobby, join by name, QR code, big-screen view (milestone 3); play screens come next
+boundaries.json   Which package may import which (single source of truth)
+```
+
+## Commands
+
+Requires Node 22+ and pnpm.
+
+```sh
+pnpm install
+pnpm check        # typecheck + lint + boundaries + tests
+pnpm test         # Vitest: protocol, core unit tests, schedule tests, 2,160 simulated games
+pnpm boundaries   # import-boundary check only (needs no install beyond TypeScript)
+pnpm drawing:dev  # drawing lab on http://localhost:5173 (phones on the same Wi-Fi use your computer's IP)
+pnpm drawing:build && pnpm --filter @dtg/drawing-lab e2e   # browser checks (Playwright)
+pnpm server:dev   # Worker + room Durable Object on http://localhost:8787 (wrangler, no account needed)
+pnpm server:smoke # with server:dev running: creates a room, joins two players, checks reconnect
+pnpm client:build # builds apps/client/dist (the Worker serves it, so build before server:dev)
+pnpm client:dev   # same, rebuilding on every change (refresh the page to pick it up)
+pnpm client:e2e   # Playwright: big screen + several phones in one room, against the real room logic
+```
+
+### Trying the lobby
+
+```sh
+pnpm client:build
+pnpm server:dev:lan        # wrangler on http://0.0.0.0:8787 so phones on your Wi-Fi can reach it
+```
+
+Open `http://localhost:8787` on the computer and choose **Use this screen as the big screen**. A page open at
+`localhost` can't give phones a usable QR code, so the big screen asks for the computer's network address (for
+example `192.168.1.20:8787`); type it once and it is remembered. Phones scan the QR code, type a name, and
+appear on the big screen. The first player to join is the host and sees **Start game**.
+
+Note: this snapshot was built and verified in an environment without npm registry access, so
+there is no `pnpm-lock.yaml` yet; `pnpm install` creates it. Tests were run with Bun's
+Vitest-compatible runner and type-checked with TypeScript 6; ESLint itself was not run (the
+boundary script enforces the same import rules).
+
+## Using the core from an adapter
+
+```ts
+import { Room } from "@dtg/core";
+
+const room = Room.create({ seed: crypto.getRandomValues(new Uint32Array(1))[0]! });
+const outputs = room.handle({ type: "message", conn: "ws-1", data: rawJson }, Date.now());
+// outputs: { type: "send", conn, message } | { type: "close", conn, code, reason }
+// persist room.state (plain JSON); set one alarm at room.nextAlarm()
+```

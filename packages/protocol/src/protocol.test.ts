@@ -1,0 +1,141 @@
+import { describe, expect, it } from "vitest";
+import {
+  BLANK_DRAWING,
+  type ClientMessage,
+  DEFAULT_SETTINGS,
+  type Drawing,
+  LIMITS,
+  PROTOCOL_VERSION,
+  type ServerMessage,
+  clientMsg,
+  closeCodeFor,
+  ERROR_CODES,
+  errorCodeFromClose,
+  parseClientMessage,
+  parseServerMessage,
+  serverMsg,
+} from "./index.js";
+
+const drawing: Drawing = {
+  fv: 1,
+  bg: "#ffffff",
+  dur: 1200,
+  ops: [
+    { k: "stroke", id: 0, tool: "pen", color: "#1a1a1a", size: 0.01, opacity: 1, pts: [[0.1, 0.1, 0.5, 0], [0.2, 0.25, 0.6, 16]] },
+    { k: "fill", id: 1, color: "#ff8800", opacity: 1, x: 0.5, y: 0.5, t: 400 },
+    { k: "erase", id: 2, ids: [0], t: 600 },
+    { k: "clear", id: 3, t: 900 },
+  ],
+};
+
+const clientSamples: ClientMessage[] = [
+  clientMsg({ type: "join", role: "player", name: "Kevin", avatar: { kind: "none" } }),
+  clientMsg({ type: "join", role: "display" }),
+  clientMsg({ type: "join", role: "player", name: "Ann", avatar: { kind: "drawn", drawing }, token: "x".repeat(24) }),
+  clientMsg({ type: "join", role: "player", name: "Bo", avatar: { kind: "preset", id: "owl" } }),
+  clientMsg({ type: "setAvatar", avatar: { kind: "preset", id: "robot" } }),
+  clientMsg({ type: "setAvatar", avatar: { kind: "drawn", drawing } }),
+  clientMsg({ type: "timeSync", clientSent: 123 }),
+  clientMsg({ type: "updateSettings", settings: { generations: 6, familyMode: true } }),
+  clientMsg({ type: "startGame" }),
+  clientMsg({ type: "submitPrompt", round: 0, text: "A cat on a skateboard" }),
+  clientMsg({ type: "submitPrompt", round: 0, text: "", surprise: true }),
+  clientMsg({ type: "submitDrawing", round: 1, drawing }),
+  clientMsg({ type: "submitGuess", round: 2, text: "skating cat" }),
+  clientMsg({ type: "storyVotes", story: 0, votes: [{ step: "s1", reaction: "funny" }] }),
+  clientMsg({ type: "reactions", counts: { laugh: 3, fire: 1 } }),
+  clientMsg({ type: "favouriteVote", step: "s4" }),
+  clientMsg({ type: "comment", text: "lol" }),
+  clientMsg({ type: "advanceReveal" }),
+  clientMsg({ type: "kick", player: "p2" }),
+  clientMsg({ type: "leave" }),
+  clientMsg({ type: "playAgain" }),
+];
+
+const room = { phase: "lobby" as const, players: [], hostId: null, settings: DEFAULT_SETTINGS, round: 0, totalRounds: 0, deadline: null };
+const serverSamples: ServerMessage[] = [
+  serverMsg({ type: "welcome", you: "p1", token: "t".repeat(24), room, serverNow: 1 }),
+  serverMsg({ type: "timeSync", clientSent: 1, serverNow: 2 }),
+  serverMsg({ type: "roomUpdate", players: [{ id: "p1", name: "K", avatar: { kind: "none" }, connected: true, status: "playing" }], hostId: "p1", settings: DEFAULT_SETTINGS }),
+  serverMsg({ type: "phase", phase: "draw", round: 1, totalRounds: 8, deadline: 99, task: { kind: "draw", text: "a dog" } }),
+  serverMsg({ type: "phase", phase: "guess", round: 2, totalRounds: 8, deadline: 99, task: { kind: "guess", drawing } }),
+  serverMsg({ type: "progress", done: 7, total: 8 }),
+  serverMsg({ type: "story", index: 0, total: 3, steps: [{ id: "a", kind: "prompt", text: "x" }, { id: "b", kind: "drawing", drawing }], startAt: 5, canAdvance: true }),
+  serverMsg({ type: "revealStep", story: 0, step: 1, at: 10 }),
+  serverMsg({ type: "unmask", story: 0, authors: [{ step: "a", player: "p1" }], points: [{ player: "p1", points: 10 }], reactions: [{ step: "a", nailed: 1, funny: 0 }] }),
+  serverMsg({ type: "results", scores: [{ player: "p1", points: 10 }], awards: [{ award: "bestDerailment", players: ["p1"], count: 2 }], favourites: [] }),
+  serverMsg({ type: "commentPosted", from: "p1", name: "K", text: "hi", at: 3 }),
+  serverMsg({ type: "reactionsPosted", counts: { laugh: 4 } }),
+  serverMsg({ type: "error", code: "notHost", message: "Only the host can do that" }),
+];
+
+describe("protocol round-trips", () => {
+  it.each(clientSamples.map((m) => [m.type, m] as const))("client %s", (_t, m) => {
+    const r = parseClientMessage(JSON.stringify(m));
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.value).toEqual(m);
+  });
+  it.each(serverSamples.map((m) => [m.type, m] as const))("server %s", (_t, m) => {
+    const r = parseServerMessage(JSON.stringify(m));
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.value).toEqual(m);
+  });
+});
+
+describe("malformed messages are rejected, not crashed on", () => {
+  const bad: unknown[] = [
+    "not json{",
+    "null",
+    "42",
+    JSON.stringify({}),
+    JSON.stringify({ v: PROTOCOL_VERSION }),
+    JSON.stringify({ v: PROTOCOL_VERSION, type: "nope" }),
+    JSON.stringify({ v: PROTOCOL_VERSION, type: "startGame", extra: 1 }),
+    JSON.stringify({ v: PROTOCOL_VERSION, type: "join", role: "admin" }),
+    JSON.stringify({ v: PROTOCOL_VERSION, type: "comment", text: "x".repeat(LIMITS.commentMax + 1) }),
+    JSON.stringify({ v: PROTOCOL_VERSION, type: "comment", text: "   " }),
+    JSON.stringify({ v: PROTOCOL_VERSION, type: "submitDrawing", round: 1, drawing: { ...drawing, bg: "red" } }),
+    JSON.stringify({ v: PROTOCOL_VERSION, type: "submitDrawing", round: 1, drawing: { ...BLANK_DRAWING, ops: [{ k: "stroke", id: 0, tool: "laser", color: "#000000", size: 0.01, opacity: 1, pts: [[0, 0, 0, 0]] }] } }),
+    JSON.stringify({ v: PROTOCOL_VERSION, type: "submitGuess", round: -1, text: "x" }),
+    JSON.stringify({ v: PROTOCOL_VERSION, type: "updateSettings", settings: { generations: 50 } }),
+    JSON.stringify({ v: PROTOCOL_VERSION, type: "join", role: "player", avatar: { kind: "selfie", dataUrl: "data:image/jpeg;base64,AAAA" } }),
+    JSON.stringify({ v: PROTOCOL_VERSION, type: "setAvatar", avatar: { kind: "preset", id: "dragon-made-up" } }),
+    JSON.stringify({ v: PROTOCOL_VERSION, type: "setAvatar", avatar: { kind: "drawn", drawing: { ...BLANK_DRAWING, ops: Array.from({ length: 60 }, (_, i) => ({ k: "stroke", id: i, tool: "pen", color: "#000000", size: 0.01, opacity: 1, pts: Array.from({ length: 10 }, (_, j) => [j / 10, i / 60, 0.5, j]) })) } } }),
+    "x".repeat(LIMITS.maxMessageBytes + 1),
+  ];
+  it.each(bad.map((b, i) => [i, b] as const))("case %i", (_i, b) => {
+    const r = parseClientMessage(b);
+    expect(r.ok).toBe(false);
+  });
+
+  it("asks old clients to refresh", () => {
+    const r = parseClientMessage(JSON.stringify({ v: PROTOCOL_VERSION - 1, type: "startGame" }));
+    expect(r).toMatchObject({ ok: false, code: "version" });
+  });
+
+  it("caps total points per drawing", () => {
+    const pts = Array.from({ length: LIMITS.maxPointsPerStroke }, (_, i) => [0.5, 0.5, 0.5, i] as [number, number, number, number]);
+    const ops = Array.from({ length: Math.ceil(LIMITS.maxPointsPerDrawing / LIMITS.maxPointsPerStroke) + 1 }, (_, id) => ({
+      k: "stroke" as const, id, tool: "pen" as const, color: "#000000", size: 0.01, opacity: 1, pts,
+    }));
+    const r = parseClientMessage({ v: PROTOCOL_VERSION, type: "submitDrawing", round: 1, drawing: { fv: 1, bg: "#ffffff", ops, dur: 10 } });
+    expect(r.ok).toBe(false);
+  });
+});
+
+describe("close codes", () => {
+  it("round-trips every error code and stays in the application range", () => {
+    for (const code of ERROR_CODES) {
+      const n = closeCodeFor(code);
+      expect(n).toBeGreaterThanOrEqual(4000);
+      expect(n).toBeLessThan(5000);
+      expect(errorCodeFromClose(n)).toBe(code);
+    }
+  });
+
+  it("returns null for ordinary close codes", () => {
+    expect(errorCodeFromClose(1000)).toBeNull();
+    expect(errorCodeFromClose(1006)).toBeNull();
+    expect(errorCodeFromClose(4000 + ERROR_CODES.length)).toBeNull();
+  });
+});
