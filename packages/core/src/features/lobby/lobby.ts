@@ -25,23 +25,16 @@ export const lobby: Feature = {
 
       if (msg.token) {
         if (s.banned.includes(msg.token)) return ctx.close(from.conn, "kicked", "You were removed from this room");
-        const existing = s.players.find((p) => p.token === msg.token);
-        if (existing && existing.status !== "left") {
-          for (const c of connsOf(s, existing.id)) {
-            delete s.conns[c];
-            ctx.close(c, "notAllowed", "Opened on another tab or device");
-          }
-          s.conns[from.conn] = existing.id;
-          const wasConnected = existing.connected;
-          existing.connected = true;
-          existing.missed = 0;
-          ctx.send(from.conn, { type: "welcome", you: existing.id, token: existing.token, room: snapshot(s), serverNow: ctx.now });
-          ctx.send(from.conn, phaseMessage(s, existing.id));
-          if (!wasConnected) ctx.emit({ type: "playerConnected", player: existing.id });
-          ctx.emit({ type: "playerResumed", player: existing.id, conn: from.conn });
-          return;
-        }
-        // Unknown token (room was reset, or the player left): fall through and join fresh.
+        const existing = s.players.find((p) => p.token === msg.token && !p.bot);
+        if (existing) return reattach(ctx, from.conn, existing);
+        // Unknown token (the room was reset, or the player left in the lobby): join fresh.
+      }
+
+      // Coming back on another device (or with the seat forgotten): the same name takes back an offline seat.
+      if (msg.name) {
+        const wanted = normName(msg.name);
+        const seat = s.players.find((p) => !p.bot && !p.connected && !s.banned.includes(p.token) && normName(p.name) === wanted);
+        if (seat) return reattach(ctx, from.conn, seat);
       }
 
       if (!msg.name) return ctx.error(from.conn, "badMessage", "A name is required");
@@ -150,6 +143,13 @@ export const lobby: Feature = {
   },
 
   events: {
+    roundsComplete(ctx) {
+      // Someone who came back mid-game but never got a round to re-enter still votes in the reveal.
+      const game = ctx.state.game;
+      if (!game) return;
+      for (const p of ctx.state.players) if (p.status === "waiting" && p.id in game.scores) p.status = "playing";
+    },
+
     playerConnected(ctx) {
       ctx.broadcast(roomUpdate(ctx.state));
       const host = findPlayer(ctx.state, ctx.state.hostId);
@@ -197,6 +197,39 @@ export const lobby: Feature = {
     },
   },
 };
+
+const normName = (name: string): string => name.trim().toLowerCase().replace(/\s+/g, " ");
+
+/**
+ * Puts a player back in their seat on a new connection: a refresh, an app switch, another device, or
+ * coming back after leaving by mistake. Their score and their steps in the stories stay theirs. Someone
+ * who left mid-round re-enters like a late joiner (at the next guessing round); during the reveal they
+ * are straight back in.
+ */
+function reattach(ctx: Ctx, conn: string, p: PlayerState): void {
+  const s = ctx.state;
+  for (const c of connsOf(s, p.id)) {
+    delete s.conns[c];
+    ctx.close(c, "notAllowed", "Opened on another tab or device");
+  }
+  s.conns[conn] = p.id;
+  const wasConnected = p.connected;
+  const returning = p.status === "left";
+  p.connected = true;
+  p.missed = 0;
+  if (returning) {
+    const inRounds = s.phase === "prompts" || s.phase === "draw" || s.phase === "guess";
+    p.status = inRounds ? "waiting" : "playing";
+  }
+  ctx.send(conn, { type: "welcome", you: p.id, token: p.token, room: snapshot(s), serverNow: ctx.now });
+  ctx.send(conn, phaseMessage(s, p.id));
+  if (returning) {
+    if (!findPlayer(s, s.hostId) || findPlayer(s, s.hostId)?.status === "left") s.hostId = p.id;
+    ctx.broadcast(roomUpdate(s));
+    if (p.status === "waiting") ctx.emit({ type: "playerJoined", player: p.id, midGame: true });
+  } else if (!wasConnected) ctx.emit({ type: "playerConnected", player: p.id });
+  ctx.emit({ type: "playerResumed", player: p.id, conn });
+}
 
 /** Testing bots' names (each gets a different one while there are enough). */
 export const BOT_NAMES = ["Robo Rita", "Bot Benny", "Pixel Pat", "Doodle Dan", "Sketchy Sam", "Crayon Cleo", "Scribble Sue", "Inky Ivan", "Glitch Gus", "Beep Bea"];

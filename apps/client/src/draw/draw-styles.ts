@@ -218,8 +218,22 @@ export function scopeCss(input: string, root: string): string {
   return out;
 }
 
-export const drawCss = `.dw{position:fixed;inset:0;z-index:20;background:var(--c-bg);color:var(--c-text);font-family:var(--font);overscroll-behavior:none;touch-action:manipulation}
+export const drawCss = `.dw{position:fixed;left:0;right:0;top:0;height:100vh;height:100dvh;z-index:20;background:var(--c-bg);color:var(--c-text);font-family:var(--font);overscroll-behavior:none;touch-action:manipulation}
 ${scopeCss(raw, ".dw")}
 .dw .hdr .lbl b{color:var(--c-accent);font-weight:700}
 .dw .ring.low span,.dw .bar.low span{color:var(--c-danger)}
-.dw .done[disabled]{opacity:.6}`;
+.dw .done[disabled]{opacity:.6}
+.dw .fsbtn{width:40px;height:40px;flex-shrink:0;border-radius:999px;border:1px solid var(--c-control);background:transparent;display:grid;place-items:center;color:var(--c-text-muted);cursor:pointer;padding:0}
+.dw .onion{position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none;opacity:.28;mix-blend-mode:multiply}
+.dw .flip{position:absolute;inset:0;margin:auto;width:auto;height:100%;max-width:100%;aspect-ratio:1;display:none;background:#fff;border-radius:16px;z-index:8;cursor:pointer}
+.dw .flip.on{display:block}
+.dw .frames{display:flex;align-items:center;gap:8px;padding:8px 16px 0;min-height:52px}
+.dw .fstrip{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:0 1 auto;min-width:0}
+.dw .fthumb{position:relative;width:44px;height:44px;flex-shrink:0;padding:0;border-radius:8px;border:2px solid var(--c-control);background:#fff;overflow:hidden;cursor:pointer}
+.dw .fthumb[aria-pressed=true]{border-color:var(--c-accent);box-shadow:0 0 0 2px var(--c-accent)}
+.dw .fthumb-img{width:100%;height:100%;display:block}
+.dw .fthumb span{position:absolute;right:2px;bottom:1px;font-size:10px;font-weight:700;color:#111214;background:rgba(255,255,255,.8);border-radius:4px;padding:0 3px}
+.dw .fbtn{height:44px;min-width:44px;padding:0 10px;border-radius:12px;border:1px solid var(--c-control);background:var(--c-raised);display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:600;cursor:pointer;flex-shrink:0}
+.dw .fbtn:disabled{opacity:.35;cursor:default}
+.dw .fbtn.wide{padding:0 14px}
+@media (min-width:${T}px){.dw .frames{justify-content:center;padding:4px 20px 10px}}`;

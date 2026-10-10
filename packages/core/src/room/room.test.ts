@@ -186,7 +186,7 @@ describe("rounds", () => {
 
   it("a player who leaves mid-round is skipped and the schedule regenerates", () => {
     const { h, conns } = lobbyWith(6, 3);
-    h.send("c0", { type: "updateSettings", settings: { generations: 6 } });
+    h.send("c0", { type: "updateSettings", settings: { generations: 2 } });
     h.send("c0", { type: "startGame" });
     playRound(h, conns);
     h.send("c5", { type: "leave" });
@@ -200,7 +200,7 @@ describe("rounds", () => {
 
   it("late joiners write a prompt at the next guessing round and start a new chain", () => {
     const { h, conns } = lobbyWith(5, 4);
-    h.send("c0", { type: "updateSettings", settings: { generations: 5 } });
+    h.send("c0", { type: "updateSettings", settings: { generations: 2 } });
     h.send("c0", { type: "startGame" });
     playRound(h, conns); // prompts
     h.join("late", "Latecomer");
@@ -228,11 +228,12 @@ describe("rounds", () => {
 });
 
 describe("reveal and voting", () => {
+  /** One generation: every story is prompt → drawing → guess (3 steps). */
   function playToReveal(n = 4, voting: "both" | "none" | "reactions" | "favourite" = "both", text = (r: number) => `thing ${r}`) {
     const { h, conns } = lobbyWith(n, 11);
-    h.send("c0", { type: "updateSettings", settings: { generations: n, voting } });
+    h.send("c0", { type: "updateSettings", settings: { generations: 1, voting } });
     h.send("c0", { type: "startGame" });
-    for (let r = 0; r < n; r++) playRound(h, conns, () => text(r));
+    for (let r = 0; r < 3; r++) playRound(h, conns, () => text(r));
     return { h, conns };
   }
 
@@ -240,7 +241,7 @@ describe("reveal and voting", () => {
     const { h, conns } = playToReveal();
     expect(h.state.phase).toBe("reveal");
     const story = h.last("c1", "story")!;
-    expect(story.steps).toHaveLength(4);
+    expect(story.steps).toHaveLength(3);
     expect(JSON.stringify(story)).not.toMatch(/author|p\d/);
     // Only the host and the originator may pace.
     const pacers = conns.filter((c) => h.last(c, "story")!.canAdvance);
@@ -249,25 +250,25 @@ describe("reveal and voting", () => {
     const notPacer = conns.find((c) => !h.last(c, "story")!.canAdvance)!;
     h.send(notPacer, { type: "advanceReveal" });
     expect(h.last(notPacer, "error")!.code).toBe("notAllowed");
-    for (let i = 0; i < 4; i++) h.send("c0", { type: "advanceReveal" });
+    for (let i = 0; i < 3; i++) h.send("c0", { type: "advanceReveal" });
     expect(h.state.phase).toBe("unmask");
     expect(h.messages("c1", "unmask")).toHaveLength(0);
   });
 
   it("discards mock votes but counts them in progress", () => {
     const { h, conns } = playToReveal(4, "both", (r) => ["a dog", "", "two cats", ""][r]!);
-    for (let i = 0; i < 4; i++) h.send("c0", { type: "advanceReveal" });
+    for (let i = 0; i < 3; i++) h.send("c0", { type: "advanceReveal" });
     const story = h.last("c0", "story")!;
     const game = h.state.game!;
     const authorOf = (stepId: string) => game.chains.flatMap((c) => c.steps).find((s) => s.id === stepId)!.author;
-    // c0 votes "funny" on every step, including its own.
-    h.send("c0", { type: "storyVotes", story: 0, votes: story.steps.map((s) => ({ step: s.id, reaction: "funny" as const })) });
+    // c0 votes thumbs up on every step, including its own.
+    h.send("c0", { type: "storyVotes", story: 0, votes: story.steps.map((s) => ({ step: s.id, reaction: "up" as const })) });
     expect(h.last("c1", "progress")).toMatchObject({ done: 1, total: 4 });
     for (const c of conns.slice(1)) h.send(c, { type: "storyVotes", story: 0, votes: [] });
     const unmask = h.last("c2", "unmask")!;
     const me = h.ids.get("c0")!;
     const ownSteps = story.steps.filter((s) => authorOf(s.id) === me).length;
-    const counted = unmask.reactions.reduce((n, r) => n + r.funny, 0);
+    const counted = unmask.reactions.reduce((n, r) => n + r.up, 0);
     expect(counted).toBe(story.steps.length - ownSteps);
     expect(unmask.authors.every((a) => a.player !== null)).toBe(true);
     expect(game.votes.every((v) => authorOf(v.step) !== v.voter)).toBe(true);
@@ -275,7 +276,7 @@ describe("reveal and voting", () => {
 
   it("closes vote collection at the deadline if a device never answers", () => {
     const { h } = playToReveal();
-    for (let i = 0; i < 4; i++) h.send("c0", { type: "advanceReveal" });
+    for (let i = 0; i < 3; i++) h.send("c0", { type: "advanceReveal" });
     h.runToAlarm();
     expect(h.last("c0", "unmask")).toBeDefined();
   });
@@ -311,14 +312,74 @@ describe("reveal and voting", () => {
     expect(results.awards).toHaveLength(0);
   });
 
-  it("awards a clean handoff when a drawing leads to a correct guess", () => {
-    // Every prompt and guess is the same phrase, so each prompt → drawing → guess is a clean handoff.
-    const { h } = playToReveal(4, "reactions", () => "A cat on a skateboard");
-    for (let i = 0; i < 4; i++) h.send("c0", { type: "advanceReveal" });
-    h.runToAlarm();
+  /** Reveals story 0 to its last step and returns its steps with their authors' connections. */
+  function toVotes(text = (r: number) => `thing ${r}`) {
+    const { h, conns } = playToReveal(4, "reactions", text);
+    for (let i = 0; i < 3; i++) h.send("c0", { type: "advanceReveal" });
+    const story = h.last("c0", "story")!;
+    const all = h.state.game!.chains.flatMap((c) => c.steps);
+    const connOf = (stepId: string) => conns.find((c) => h.ids.get(c) === all.find((st) => st.id === stepId)!.author)!;
+    const [prompt, drawing, guess] = story.steps as [typeof story.steps[0], typeof story.steps[0], typeof story.steps[0]];
+    return { h, conns, story, prompt, drawing, guess, connOf };
+  }
+  const pointsOf = (h: Harness, conn: string) => h.last("c0", "unmask")!.points.find((p) => p.player === h.ids.get(conn))?.points ?? 0;
+
+  it("thumbs: +1 up, −1 down, one thumb per voter per step, none on your own", () => {
+    const { h, conns, drawing, connOf } = toVotes();
+    const artist = connOf(drawing.id);
+    const others = conns.filter((c) => c !== artist);
+    h.send(others[0]!, { type: "storyVotes", story: 0, votes: [{ step: drawing.id, reaction: "up" }, { step: drawing.id, reaction: "down" }] });
+    h.send(others[1]!, { type: "storyVotes", story: 0, votes: [{ step: drawing.id, reaction: "up" }] });
+    h.send(others[2]!, { type: "storyVotes", story: 0, votes: [{ step: drawing.id, reaction: "down" }] });
+    h.send(artist, { type: "storyVotes", story: 0, votes: [{ step: drawing.id, reaction: "up" }] });
+    const r = h.last("c0", "unmask")!.reactions.find((x) => x.step === drawing.id)!;
+    expect(r).toMatchObject({ up: 2, down: 1 });
+    expect(pointsOf(h, artist)).toBe(1);
+  });
+
+  it("a guess is a match when most of the other voters say so: both drawer and guesser score", () => {
+    const { h, conns, guess, drawing, connOf } = toVotes();
+    const guesser = connOf(guess.id);
+    const drawer = connOf(drawing.id);
+    const judges = conns.filter((c) => c !== guesser && c !== drawer);
+    expect(judges).toHaveLength(2);
+    for (const c of conns) h.send(c, { type: "storyVotes", story: 0, votes: judges.includes(c) || c === drawer ? [{ step: guess.id, reaction: "match" }] : [] });
+    const r = h.last("c0", "unmask")!.reactions.find((x) => x.step === guess.id)!;
+    expect(r.matched).toBe(true);
+    expect(r.match).toBe(2); // the drawer's own match vote is a mock vote
+    expect(pointsOf(h, guesser)).toBe(2);
+    expect(pointsOf(h, drawer)).toBe(2);
+  });
+
+  it("half the judges is not enough for a match, and only a guess after a drawing can match", () => {
+    const { h, conns, guess, drawing, prompt, connOf } = toVotes();
+    const judges = conns.filter((c) => c !== connOf(guess.id) && c !== connOf(drawing.id));
+    for (const c of conns) {
+      const votes = c === judges[0] ? [{ step: guess.id, reaction: "match" as const }, { step: prompt.id, reaction: "match" as const }, { step: drawing.id, reaction: "match" as const }] : [];
+      h.send(c, { type: "storyVotes", story: 0, votes });
+    }
     const unmask = h.last("c0", "unmask")!;
-    expect(unmask.points.reduce((n, p) => n + p.points, 0)).toBe(2 * 15);
-    expect(unmask.points).toHaveLength(2);
+    expect(unmask.reactions.every((x) => !x.matched)).toBe(true);
+    expect(unmask.reactions.find((x) => x.step === prompt.id)!.match).toBe(0);
+    expect(unmask.points.every((p) => p.points === 0)).toBe(true);
+  });
+
+  it("scores run all game and the awards follow the votes", () => {
+    const { h, conns, guess, drawing, connOf } = toVotes();
+    const judges = conns.filter((c) => c !== connOf(guess.id) && c !== connOf(drawing.id));
+    for (const c of conns) h.send(c, { type: "storyVotes", story: 0, votes: judges.includes(c) ? [{ step: guess.id, reaction: "match" }, { step: guess.id, reaction: "up" }] : [] });
+    // Play out the remaining stories without votes.
+    for (let guard = 0; guard < 100 && h.state.phase !== "results"; guard++) {
+      if (h.state.phase === "unmask" && h.state.game!.reveal!.collecting) h.runToAlarm();
+      else h.send("c0", { type: "advanceReveal" });
+    }
+    const results = h.last("c0", "results")!;
+    const score = (c: string) => results.scores.find((s) => s.player === h.ids.get(c))!.points;
+    expect(score(connOf(guess.id))).toBe(2 + 2);
+    expect(score(connOf(drawing.id))).toBe(2);
+    expect(results.awards.find((a) => a.award === "bestGuesser")!.players).toEqual([h.ids.get(connOf(guess.id))]);
+    expect(results.awards.find((a) => a.award === "bestArtist")!.players).toEqual([h.ids.get(connOf(drawing.id))]);
+    expect(results.awards.find((a) => a.award === "mostLiked")!.count).toBe(2);
   });
 
   it("play again returns everyone to the lobby and forgets selfies", () => {
@@ -331,3 +392,63 @@ describe("reveal and voting", () => {
     expect(h.state.players[0]!.avatar).toEqual({ kind: "none" });
   });
 });
+
+describe("coming back", () => {
+  it("a player who left by mistake returns with their token: same seat, score kept, back in at the next guessing round", () => {
+    const { h, conns } = lobbyWith(4, 21);
+    h.send("c0", { type: "updateSettings", settings: { generations: 3 } });
+    h.send("c0", { type: "startGame" });
+    playRound(h, conns); // prompts
+    const id = h.ids.get("c3")!;
+    const tok = h.tokens.get("c3")!;
+    h.state.game!.scores[id] = 7;
+    h.send("c3", { type: "leave" });
+    expect(h.state.players.find((p) => p.id === id)!.status).toBe("left");
+    playRound(h, conns.slice(0, 3)); // draw
+    h.send("back", { type: "join", role: "player", token: tok });
+    expect(h.last("back", "welcome")!.you).toBe(id);
+    expect(h.state.players.find((p) => p.id === id)).toMatchObject({ status: "waiting", connected: true });
+    expect(h.state.players.filter((p) => p.name === "Player3")).toHaveLength(1);
+    // The guessing round is open now; they re-enter at the next one (round 4) by writing a prompt.
+    playRound(h, conns.slice(0, 3)); // guess (round 2)
+    playRound(h, conns.slice(0, 3)); // draw (round 3)
+    expect(h.state.phase).toBe("guess");
+    expect(h.last("back", "phase")!.task!.kind).toBe("prompt");
+    expect(h.state.players.find((p) => p.id === id)!.status).toBe("playing");
+    expect(h.state.game!.scores[id]).toBe(7);
+  });
+
+  it("on another device, the same name takes back an offline seat", () => {
+    const { h } = lobbyWith(3, 22);
+    h.send("c0", { type: "startGame" });
+    const id = h.ids.get("c2")!;
+    h.close("c2");
+    h.send("phone2", { type: "join", role: "player", name: "  player2 " });
+    expect(h.last("phone2", "welcome")!.you).toBe(id);
+    expect(h.state.players).toHaveLength(3);
+  });
+
+  it("the same name never takes a seat that is online, and a removed player can't come back by name", () => {
+    const { h } = lobbyWith(3, 23);
+    h.send("x", { type: "join", role: "player", name: "Player1" });
+    expect(h.state.players.map((p) => p.name)).toContain("Player1 2");
+    h.send("c0", { type: "kick", player: h.ids.get("c2")! });
+    h.send("c0", { type: "startGame" });
+    h.send("y", { type: "join", role: "player", name: "Player2" });
+    expect(h.last("y", "welcome")!.you).not.toBe(h.ids.get("c2"));
+  });
+
+  it("returning during the reveal: straight back in, and their votes count", () => {
+    const { h, conns } = lobbyWith(3, 24);
+    h.send("c0", { type: "updateSettings", settings: { generations: 1 } });
+    h.send("c0", { type: "startGame" });
+    for (let r = 0; r < 3; r++) playRound(h, conns);
+    expect(h.state.phase).toBe("reveal");
+    const tok = h.tokens.get("c1")!;
+    h.send("c1", { type: "leave" });
+    h.send("again", { type: "join", role: "player", token: tok });
+    expect(h.state.players.find((p) => p.id === h.ids.get("c1"))!.status).toBe("playing");
+    expect(h.last("again", "story")).toBeDefined();
+  });
+});
+

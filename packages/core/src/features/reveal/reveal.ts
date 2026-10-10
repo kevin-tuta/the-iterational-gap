@@ -60,10 +60,13 @@ export const reveal: Feature = {
       const steps = storySteps(chain);
       r.unmasked = true;
       for (const st of steps) if (!game.unmasked.includes(st.id)) game.unmasked.push(st.id);
+      const count = (id: string, reaction: string) => game.votes.filter((v) => v.step === id && v.reaction === reaction).length;
       const reactions = steps.map((st) => ({
         step: st.id,
-        nailed: game.votes.filter((v) => v.step === st.id && v.reaction === "nailed").length,
-        funny: game.votes.filter((v) => v.step === st.id && v.reaction === "funny").length,
+        up: count(st.id, "up"),
+        down: count(st.id, "down"),
+        match: count(st.id, "match"),
+        matched: e.matched.includes(st.id),
       }));
       setPhase(ctx, "unmask", null);
       ctx.broadcast({

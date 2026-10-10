@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { seatFor, type KeyValueStore } from "./seat.js";
+import { forgetSeat, recallSeat, rememberSeat, seatFor, type KeyValueStore } from "./seat.js";
 
 const memory = (): KeyValueStore & { data: Map<string, string> } => {
   const data = new Map<string, string>();
@@ -58,3 +58,21 @@ describe("seat storage", () => {
     }
   });
 });
+
+describe("remembered seat (Return to game)", () => {
+  it("is kept per room, forgotten on request, and expires after 12 hours", () => {
+    const store = memory();
+    rememberSeat("ABCD", { token: "t".repeat(32), name: "Kevin" }, store, 1000);
+    expect(recallSeat("ABCD", store, 2000)).toEqual({ token: "t".repeat(32), name: "Kevin" });
+    expect(recallSeat("BCDF", store, 2000)).toBeNull();
+    expect(recallSeat("ABCD", store, 1000 + 13 * 3600 * 1000)).toBeNull();
+    forgetSeat("ABCD", store);
+    expect(recallSeat("ABCD", store, 2000)).toBeNull();
+  });
+  it("ignores garbage", () => {
+    const store = memory();
+    store.setItem("dtg:seat:ABCD", "{nope");
+    expect(recallSeat("ABCD", store)).toBeNull();
+  });
+});
+

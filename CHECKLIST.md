@@ -103,6 +103,18 @@ Client pass:
 - [x] Play again
 - [ ] **Gate:** everyone watches the same story at the same moment and the votes count correctly (automated with bots; waiting for real devices)
 
+## Beyond the plan (requested 2026-10-10)
+
+- [x] Thumbs 👍 +1 / 👎 −1 on every step, and ✓ Match on guesses (voted by the room, +2 to drawer and guesser); favourite vote only when the host picks it
+- [x] Animate: several frames per drawing, onion skin, preview; flips at 0.5 s per frame, three times in the reveal
+- [x] Music (classical, jazz, party) and sound effects on the big screen, with a mute button top right
+- [x] Generations setting: 1–6 draw-and-guess pairs per story, for any number of players
+- [x] Return to game after leaving by mistake (same device, or same name on another device); score kept
+- [x] QR code and room code stay on the big screen throughout the game
+- [x] Full-screen button (Android, computers), installable web app that opens full screen on Android
+- [x] `pnpm release:check`: everything, including two browser games, before each release
+- [x] GitHub check (`.github/workflows/check.yml`): the same on every push
+
 ## Milestone 6 — Extras
 
 - [ ] Late-joiner and host hand-off screens

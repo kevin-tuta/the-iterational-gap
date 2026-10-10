@@ -31,7 +31,10 @@ export async function startBackend(opts: { codes: string[]; seed?: number }) {
     for (const o of outputs) {
       const ws = entry.sockets.get(o.conn);
       if (!ws) continue;
-      if (o.type === "send") ws.send(JSON.stringify(o.message));
+      if (o.type === "send") {
+        if (process.env.E2E_DEBUG && o.message.type === "error") console.log(`[room ${code}] error to ${o.conn}: ${o.message.code} ${o.message.message}`);
+        ws.send(JSON.stringify(o.message));
+      }
       else {
         entry.sockets.delete(o.conn);
         ws.close({ code: closeCodeFor(o.code), reason: o.reason });
@@ -67,7 +70,7 @@ export async function startBackend(opts: { codes: string[]; seed?: number }) {
     // Static files, with the single-page fallback the Worker's asset config provides.
     let file = join(dist, url.pathname);
     if (!existsSync(file) || extname(file) === "") file = join(dist, "index.html");
-    const type = { ".js": "text/javascript", ".html": "text/html" }[extname(file)] ?? "application/octet-stream";
+    const type = { ".js": "text/javascript", ".html": "text/html", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json" }[extname(file)] ?? "application/octet-stream";
     res.writeHead(200, { "content-type": type });
     res.end(readFileSync(file));
   });
@@ -82,7 +85,15 @@ export async function startBackend(opts: { codes: string[]; seed?: number }) {
       const entry = rooms.get(code);
       if (!entry) return void ws.close({ code: 1006 });
       entry.sockets.set(conn, ws);
-      ws.onMessage((data) => feed(code, conn, JSON.parse(String(data))));
+      ws.onMessage((data) => {
+        const text = String(data);
+        if (process.env.E2E_DEBUG && !text.includes("timeSync")) console.log(`[ws ${conn}] ${text.slice(0, 90)} (${text.length} chars)`);
+        try {
+          feed(code, conn, JSON.parse(text));
+        } catch (e) {
+          console.log(`[room ${code}] threw on a message from ${conn}:`, e);
+        }
+      });
       ws.onClose(() => {
         if (entry.sockets.delete(conn)) deliver(code, entry.room.handle({ type: "close", conn }, Date.now()));
       });

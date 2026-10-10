@@ -18,7 +18,7 @@ import {
 } from "./state.js";
 
 /** Bump on any incompatible change. A client on an older version is asked to refresh. */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 const v = z.literal(PROTOCOL_VERSION);
 const msg = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
@@ -121,7 +121,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     story: z.number().int().min(0),
     authors: z.array(z.object({ step: StepIdSchema, player: PlayerIdSchema.nullable() })),
     points: z.array(ScoreLineSchema),
-    reactions: z.array(z.object({ step: StepIdSchema, nailed: z.number().int(), funny: z.number().int() })),
+    /** Per step: thumbs up and down, and for a guess, how many said it matched and whether that carried. */
+    reactions: z.array(z.object({ step: StepIdSchema, up: z.number().int(), down: z.number().int(), match: z.number().int(), matched: z.boolean() })),
   }),
   msg("results", {
     scores: z.array(ScoreLineSchema),

@@ -82,7 +82,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 
 /* phone lobby */
 .lobby{align-items:stretch;max-width:560px;margin:0 auto;width:100%;gap:20px}
-.lobby-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.lobby-head{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
 .room-code{font-size:44px;font-weight:800;letter-spacing:.18em;line-height:1.05;color:var(--c-accent);margin-top:4px}
 .section-lbl{margin-bottom:10px}
 .roster-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
@@ -224,8 +224,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .step-text{font-size:22px;font-weight:700;line-height:1.3;overflow-wrap:anywhere;margin:0}
 .step-text.prompt{color:var(--c-accent)}
 .react-row{display:flex;gap:8px}
-.react-btn{flex:1;min-height:44px;border-radius:999px;border:1px solid var(--c-control);background:transparent;font-weight:600;font-size:14px}
-.react-btn[aria-pressed=true]{background:var(--c-accent-soft);border-color:var(--c-accent);color:var(--c-accent)}
+.react-btn{flex:1;min-height:44px;border-radius:999px;border:1px solid var(--c-control);background:transparent;font-weight:700;font-size:18px}
+.react-btn.match{flex:1.6;font-size:15px}
+.react-btn[aria-pressed=true]{background:var(--c-accent-soft);border-color:var(--c-accent);color:var(--c-accent);box-shadow:0 0 0 1px var(--c-accent) inset}
+.react-btn.up[aria-pressed=true]{background:rgba(0,158,115,.18);border-color:#009E73;box-shadow:0 0 0 1px #009E73 inset;color:var(--c-text)}
+.react-btn.down[aria-pressed=true]{background:rgba(213,94,0,.2);border-color:#D55E00;box-shadow:0 0 0 1px #D55E00 inset;color:var(--c-text)}
+.match-badge{color:#3BD69F}
+.frames-tag{margin-left:8px;padding:1px 6px;border-radius:999px;border:1px solid var(--c-control);font-size:10px;letter-spacing:.04em;color:var(--c-text-muted)}
 .react-btn:disabled{opacity:.5;cursor:default}
 .reaction-counts{display:flex;gap:12px;font-weight:700;font-size:15px}
 .points-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
@@ -256,6 +261,30 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .award-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .award{display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:var(--r-md);background:var(--c-panel);border:1px solid var(--c-line)}
 .top-fav .step-card{max-width:420px}
+
+/* big screen: join corner during the game (bottom left) */
+.join-corner{position:fixed;left:clamp(10px,1.2vw,24px);bottom:clamp(10px,1.2vw,24px);z-index:30;display:flex;align-items:center;gap:clamp(8px,.8vw,14px);padding:clamp(6px,.6vw,10px);padding-right:clamp(10px,1vw,18px);border-radius:var(--r-md);background:rgba(22,23,26,.92);border:1px solid var(--c-line);backdrop-filter:blur(6px)}
+.join-corner-qr{width:clamp(64px,6.5vw,128px);border-radius:8px}
+.join-corner-text{display:flex;flex-direction:column;gap:2px}
+.join-corner .lbl{font-size:clamp(10px,.75vw,14px)}
+.join-corner-code{font-size:clamp(20px,2.2vw,44px);font-weight:800;letter-spacing:.12em;color:var(--c-accent);line-height:1}
+
+/* big screen: music control (top right) */
+.sound-ctl{position:fixed;top:clamp(12px,1.6vw,28px);right:clamp(12px,1.6vw,28px);z-index:35;display:flex;align-items:center;gap:8px}
+.sound-btn{width:clamp(44px,3.4vw,64px);height:clamp(44px,3.4vw,64px);border-radius:50%;border:1px solid var(--c-control-border);background:rgba(28,29,33,.85);display:grid;place-items:center;color:var(--c-accent);backdrop-filter:blur(6px)}
+.sound-btn.off,.sound-btn.fs{color:var(--c-text-muted)}
+.fs-btn{flex-shrink:0;border:1px solid var(--c-control);width:44px;height:44px;color:var(--c-text-muted)}
+.sound-btn .icon{width:55%;height:55%}
+.sound-theme{height:clamp(36px,2.6vw,48px);padding:0 14px;border-radius:999px;border:1px solid var(--c-control);background:rgba(28,29,33,.85);font-size:clamp(13px,1vw,18px);font-weight:600;color:var(--c-text-muted)}
+.sound-hint{font-size:clamp(12px,.9vw,16px);color:var(--c-text-muted);background:rgba(28,29,33,.85);padding:6px 12px;border-radius:999px;animation:pulse 2s ease-in-out infinite}
+.sound-menu{position:absolute;top:calc(100% + 8px);right:0;display:flex;flex-direction:column;min-width:180px;padding:6px;border-radius:var(--r-md);background:var(--c-raised);border:1px solid var(--c-control);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.sound-menu button{height:44px;padding:0 14px;border:0;border-radius:9px;background:transparent;text-align:left;font-size:16px;font-weight:600;color:var(--c-text-muted)}
+.sound-menu button[aria-checked=true]{background:var(--c-accent-soft);color:var(--c-accent)}
+@keyframes pulse{50%{opacity:.55}}
+/* Keep clear of the corner controls: music and full screen (top right), the join QR (bottom left, in game). */
+.big-head{padding-right:clamp(150px,13vw,260px)}
+.big-game{padding-bottom:clamp(100px,9.5vw,190px)}
+.screen{padding-top:clamp(64px,5.6vw,108px)}
 
 /* big screen in game */
 .big-game{position:relative;min-height:100dvh;display:flex;flex-direction:column;gap:clamp(12px,2.4vh,36px);padding:clamp(20px,3vw,64px);overflow:hidden}
@@ -291,6 +320,10 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .results.big .award strong{font-size:clamp(16px,1.5vw,30px)}
 .results.big .lbl{font-size:clamp(12px,1vw,20px)}
 .results.big section:first-child{grid-row:span 3}
+.results .step-card.big{min-height:0;width:100%}
+.results .step-card.big .step-text{font-size:clamp(22px,2.4vw,48px);padding:clamp(8px,2vh,24px) 0}
+.results .step-card.big .step-drawing{width:min(100%,calc(100dvh - 520px),520px);min-width:160px;margin:0 auto}
+.scoring-note{margin-top:8px}
 @media (max-aspect-ratio:1/1),(max-width:800px){.big-unmask,.results.big{grid-template-columns:1fr}}
 
 ${drawCss}

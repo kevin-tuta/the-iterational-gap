@@ -1,7 +1,8 @@
-import { LIMITS, type Point, checkDrawing, countPoints } from "@dtg/protocol";
+import { type Drawing, LIMITS, type Point, checkDrawing, countPoints, isDrawing } from "@dtg/protocol";
 import { describe, expect, it } from "vitest";
 import { ColorStore, colorName, hexToHsv, hsvToHex, normalizeHex } from "./colors.js";
 import { floodFill } from "./fill.js";
+import { combineFrames } from "./frames.js";
 import { fitToLimits, simplify } from "./geometry.js";
 import { DrawingModel, visibleOps } from "./model.js";
 import { PressureModel } from "./pressure.js";
@@ -241,5 +242,27 @@ describe("colours", () => {
     const c = new ColorStore(broken);
     c.use("#000001");
     expect(c.recent).toEqual(["#000001"]);
+  });
+});
+
+describe("animation frames", () => {
+  const stroke = (n: number, id = 0): Drawing => ({
+    fv: 1,
+    bg: "#ffffff",
+    dur: n,
+    ops: [{ k: "stroke", id, tool: "pen", color: "#000000", size: 0.01, opacity: 1, pts: Array.from({ length: n }, (_, i) => [0.1 + (i % 50) / 100, 0.1 + Math.sin(i) * 0.05 + 0.4, 0.5, i] as Point) }],
+  });
+  it("puts the first frame in ops and the rest in frames", () => {
+    const d = combineFrames([stroke(10), stroke(20), stroke(30)]);
+    expect(d.ops[0]!.k).toBe("stroke");
+    expect(d.frames).toHaveLength(2);
+    expect(isDrawing(d)).toBe(true);
+    expect(combineFrames([stroke(10)]).frames).toBeUndefined();
+  });
+  it("keeps the whole animation under the point limit", () => {
+    const big = Array.from({ length: 8 }, () => stroke(3900));
+    const d = combineFrames(big);
+    expect(countPoints(d)).toBeLessThanOrEqual(LIMITS.maxPointsPerDrawing);
+    expect(isDrawing(d)).toBe(true);
   });
 });

@@ -30,6 +30,13 @@ export const ICONS = {
   check: '<path d="M5 12l5 5 9-10"/>',
   leave: '<path d="M10 4H5v16h5 M15 8l4 4-4 4 M19 12H9"/>',
   share: '<path d="M12 15V4 M8 8l4-4 4 4 M5 13v7h14v-7"/>',
+  fullscreen: '<path d="M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5"/>',
+  fullscreenExit: '<path d="M9 4v5H4 M20 9h-5V4 M15 20v-5h5 M4 15h5v5"/>',
+  frames: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 5v14 M16 5v14"/>',
+  music: '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  musicOff: '<path d="M9 18V9 M9 5l11-2v9"/><circle cx="6.5" cy="18" r="2.5"/><path d="M3 3l18 18"/>',
+  thumbUp: '<path d="M7 11v9H4v-9z M7 11l4-7c1.5 0 2.5 1 2 3l-1 4h6a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 16.8 21H7"/>',
+  thumbDown: '<path d="M7 13V4H4v9z M7 13l4 7c1.5 0 2.5-1 2-3l-1-4h6a2 2 0 0 0 2-2.3l-1.2-6A2 2 0 0 0 16.8 3H7"/>',
   sliders: '<path d="M4 7h10 M18 7h2 M4 17h4 M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
   bot: '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4 M9 13h.01 M15 13h.01"/>',
 } as const;

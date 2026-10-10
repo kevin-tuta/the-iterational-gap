@@ -3,7 +3,7 @@ import { LIMITS } from "@dtg/protocol";
 import { botCount, isHost, owesWork } from "../room-state.js";
 import { lookupRoom, type LookupResult } from "../api.js";
 import { navigate } from "../route.js";
-import { loadLastName, saveLastName, sessionSeat } from "../seat.js";
+import { forgetSeat, loadLastName, recallSeat, saveLastName, sessionSeat } from "../seat.js";
 import { S } from "../strings.js";
 import { useJoinBase } from "../use-join-base.js";
 import { useRoom, type UseRoom } from "../use-room.js";
@@ -23,6 +23,8 @@ export function PlayerPage({ code }: { code: string }) {
   const [check, setCheck] = useState<LookupResult | "checking">("checking");
   const [attempt, setAttempt] = useState(0);
   const [name, setName] = useState<string | null>(() => seat.loadName());
+  // A seat this device had in the room before (tab closed, or Leave pressed by mistake).
+  const [returning, setReturning] = useState(() => (seat.loadName() === null ? recallSeat(code) : null));
 
   useEffect(() => {
     let alive = true;
@@ -42,6 +44,23 @@ export function PlayerPage({ code }: { code: string }) {
   if (check === "unreachable") {
     return <Message title={S.join.unreachableTitle} body={S.join.unreachableBody} action={{ label: S.join.retry, onClick: () => setAttempt((n) => n + 1) }} />;
   }
+  if (name === null && returning) {
+    return (
+      <ReturnPrompt
+        code={code}
+        name={returning.name}
+        onReturn={() => {
+          seat.saveToken(returning.token);
+          seat.saveName(returning.name);
+          setName(returning.name);
+        }}
+        onNew={() => {
+          forgetSeat(code);
+          setReturning(null);
+        }}
+      />
+    );
+  }
   if (name === null) {
     return (
       <NameForm
@@ -55,6 +74,23 @@ export function PlayerPage({ code }: { code: string }) {
     );
   }
   return <PlayerSeat code={code} name={name} />;
+}
+
+function ReturnPrompt({ code, name, onReturn, onNew }: { code: string; name: string; onReturn: () => void; onNew: () => void }) {
+  return (
+    <Page>
+      <div className="shell card">
+        <h1 className="card-title large">{S.join.welcomeBack(name)}</h1>
+        <p className="muted">{S.join.returnBody(code)}</p>
+        <button type="button" className="btn primary big" autoFocus onClick={onReturn}>
+          {S.join.returnTo}
+        </button>
+        <button type="button" className="btn ghost" onClick={onNew}>
+          {S.join.joinAsNew}
+        </button>
+      </div>
+    </Page>
+  );
 }
 
 function NameForm({ code, onSubmit }: { code: string; onSubmit: (name: string) => void }) {

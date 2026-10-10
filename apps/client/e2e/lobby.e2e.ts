@@ -13,6 +13,7 @@ import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, devices, type BrowserContext, type Page } from "playwright";
+import { PROTOCOL_VERSION } from "@dtg/protocol";
 import { startBackend } from "./backend.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -160,7 +161,7 @@ try {
   // Takeover: the same token joins elsewhere
   const tokenC = await phoneC.evaluate((c) => sessionStorage.getItem(`dtg:token:${c}`), code);
   check(typeof tokenC === "string" && tokenC.length >= 16, "the reconnect token is kept in sessionStorage");
-  feed(code, "takeover-conn", { v: 1, type: "join", role: "player", token: tokenC });
+  feed(code, "takeover-conn", { v: PROTOCOL_VERSION, type: "join", role: "player", token: tokenC });
   await phoneC.getByText("Open somewhere else").waitFor({ timeout: 4000 });
   check(true, "a seat taken over by another tab shows a clear message and does not fight back");
   await sleep(1200);
@@ -179,7 +180,7 @@ try {
 
   // Fill the room for the big-screen density check
   const names = ["Dee", "Eli", "Fay", "Gus", "Hal", "Ivy", "Jo", "Kai", "Lou", "Mia", "Nia", "Oz", "Pia", "Quin", "Ron", "Sue", "Tia", "Uma", "Vic", "Wes", "Xan", "Yui", "Zed"];
-  for (const [i, n] of names.entries()) feed(code, `fake-${i}`, { v: 1, type: "join", role: "player", name: n });
+  for (const [i, n] of names.entries()) feed(code, `fake-${i}`, { v: PROTOCOL_VERSION, type: "join", role: "player", name: n });
   check(await eventually(async () => (await tileNames(screen)).length === 25), "25 players appear on the big screen");
   await sleep(700); // let the pop-in animation settle before looking
   await screen.screenshot({ path: join(shots, "07-screen-25-players-1080p.png") });

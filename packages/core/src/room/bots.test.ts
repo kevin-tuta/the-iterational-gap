@@ -31,7 +31,7 @@ function playSolo(h: Harness, maxSteps = 2000): boolean {
       h.send("me", { type: "advanceReveal" });
     } else if (s.phase === "unmask" && game.reveal?.collecting && !game.votedThisStory.includes(h.ids.get("me")!)) {
       const story = h.last("me", "story")!;
-      h.send("me", { type: "storyVotes", story: story.index, votes: [{ step: story.steps[0]!.id, reaction: "funny" }] });
+      h.send("me", { type: "storyVotes", story: story.index, votes: [{ step: story.steps[0]!.id, reaction: "up" }] });
     } else if (s.phase === "unmask" && !game.reveal?.collecting) {
       h.send("me", { type: "advanceReveal" });
     } else if (s.phase === "favourite" && !(h.ids.get("me")! in game.favourites)) {
@@ -78,7 +78,7 @@ describe("testing bots", () => {
   });
 
   it("one person and three bots play a whole game to the results", () => {
-    const h = soloWithBots(3);
+    const h = soloWithBots(3, 3, { voting: "both" });
     h.send("me", { type: "startGame" });
     expect(h.state.phase).toBe("prompts");
     expect(playSolo(h)).toBe(true);
@@ -135,14 +135,19 @@ describe("testing bots", () => {
     expect(h.state.hostId).toBe(h.ids.get("x"));
   });
 
-  it("bot doodles are valid drawings and guesses are short text", () => {
+  it("bot doodles are valid drawings (some animated) and guesses are short text", () => {
     const rng = createRng(42);
+    let animated = 0;
     for (let i = 0; i < 200; i++) {
-      expect(checkDrawing(botDoodle(rng))).toBeNull();
+      const d = botDoodle(rng);
+      expect(checkDrawing(d)).toBeNull();
+      if (d.frames?.length) animated++;
       const g = botGuess("A dragon at the dentist", rng);
       expect(g.length).toBeGreaterThan(0);
       expect(g.length).toBeLessThanOrEqual(80);
     }
     expect(botGuess("", rng).length).toBeGreaterThan(0);
+    expect(animated).toBeGreaterThan(30);
+    expect(animated).toBeLessThan(120);
   });
 });

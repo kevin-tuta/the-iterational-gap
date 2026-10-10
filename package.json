@@ -13,6 +13,7 @@
     "lint": "eslint . && node scripts/check-boundaries.mjs",
     "boundaries": "node scripts/check-boundaries.mjs",
     "check": "pnpm typecheck && pnpm lint && pnpm test",
+    "release:check": "pnpm check && pnpm client:build && pnpm client:e2e",
     "drawing:dev": "pnpm --filter @dtg/drawing-lab dev",
     "drawing:build": "pnpm --filter @dtg/drawing-lab build",
     "client:build": "pnpm --filter @dtg/client build",

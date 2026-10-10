@@ -3,7 +3,7 @@ import type { Drawing, Emoji, PlayerId, Reaction, Settings, StepId } from "@dtg/
 import { lookupRoom, roomSocketUrl } from "./api.js";
 import { RoomConnection } from "./net/connection.js";
 import { initialView, roomReducer, type RoomView } from "./room-state.js";
-import { sessionSeat } from "./seat.js";
+import { forgetSeat, rememberSeat, sessionSeat } from "./seat.js";
 
 export interface RoomActions {
   startGame(): void;
@@ -48,7 +48,14 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
     const seat = sessionSeat(code);
     // A big screen has no seat to remember.
     const loadToken = role === "player" ? seat.loadToken : () => null;
-    const saveToken = role === "player" ? seat.saveToken : () => undefined;
+    // Players also remember the seat on the device, so they can return after closing the tab or leaving.
+    const saveToken =
+      role === "player"
+        ? (t: string | null) => {
+            seat.saveToken(t);
+            if (t && name) rememberSeat(code, { token: t, name });
+          }
+        : () => undefined;
 
     let checkTimer: ReturnType<typeof setTimeout> | null = null;
     const stopChecking = () => {
@@ -64,7 +71,10 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
       loadToken,
       saveToken,
       onMessage: (message) => dispatch({ type: "message", message }),
-      onFatal: (fatalCode, message) => dispatch({ type: "fatal", fatal: { code: fatalCode, message } }),
+      onFatal: (fatalCode, message) => {
+        if (fatalCode === "kicked" || fatalCode === "badToken") forgetSeat(code);
+        dispatch({ type: "fatal", fatal: { code: fatalCode, message } });
+      },
       onStatus: (status) => {
         dispatch({ type: "status", status });
         reconnecting = status === "reconnecting";
@@ -79,6 +89,7 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
             if (!reconnecting) return;
             if (result === "missing") {
               conn.close();
+              forgetSeat(code);
               dispatch({ type: "fatal", fatal: { code: "roomGone", message: "room closed" } });
             } else {
               checkTimer = setTimeout(check, GONE_CHECK_EVERY_MS);

@@ -39,7 +39,7 @@ export const S = {
     title: (code: string) => `Join room ${code}`,
     nameLabel: "Your name",
     namePlaceholder: "What should we call you?",
-    nameHint: "Shown to everyone in the room. No account needed.",
+    nameHint: "Shown to everyone in the room. No account needed. Coming back? Use the same name to get your seat back.",
     submit: "Join room",
     missingTitle: "Room not found",
     missingBody: (code: string) => `There's no room ${code}. Rooms close after sitting empty for a while. Check the code and try again.`,
@@ -49,6 +49,10 @@ export const S = {
     home: "Back to start",
     connecting: "Joining the room…",
     reconnecting: "Reconnecting…",
+    welcomeBack: (name: string) => `Welcome back, ${name}`,
+    returnBody: (code: string) => `You were playing in room ${code} on this device. Your seat and your score are waiting.`,
+    returnTo: "Return to game",
+    joinAsNew: "Join as someone new",
   },
 
   lobby: {
@@ -85,8 +89,11 @@ export const S = {
     edit: "Settings",
     editTitle: "Game settings",
     editBody: "Changes show up for everyone straight away.",
-    roundsLabel: "Rounds per story",
-    roundsHint: (playing: number, cap: number) => `With ${plural(playing, "player", "players")}, stories get ${cap} ${cap === 1 ? "round" : "rounds"} (one per player, at most 10).`,
+    roundsLabel: "Generations",
+    generations: (g: number) => plural(g, "generation", "generations"),
+    roundsHint: (g: number, playing: number) =>
+      `Each story: a prompt, then ${plural(g, "drawing", "drawings")} and ${plural(g, "guess", "guesses")} (${1 + 2 * g} steps).` +
+      (1 + 2 * g > playing && playing >= 3 ? " That's more steps than players, so people will see a story again (never twice in a row)." : ""),
     timersLabel: "Timers",
     promptTime: "Write",
     drawTime: "Draw",
@@ -97,7 +104,8 @@ export const S = {
     packLabel: "Prompt pack",
     packs: { classic: "Classic", silly: "Silly", animals: "Animals" } as const,
     votingLabel: "Voting",
-    votings: { both: "Reactions + favourite", reactions: "Reactions only", favourite: "Favourite only", none: "No voting" } as const,
+    votings: { reactions: "Thumbs", both: "Thumbs + favourite", favourite: "Favourite only", none: "No voting" } as const,
+    votingHint: "Thumbs: 👍 +1 and 👎 −1 on any step, and ✓ Match on a guess that got it right (+2 to the drawer and the guesser). Favourite: one pick at the end, +2.",
     familyLabel: "Family mode",
     familyHint: "Filters rude words from names, prompts, guesses and comments.",
     less: (what: string) => `Less ${what}`,
@@ -107,11 +115,11 @@ export const S = {
     addBot: "Add a bot",
     removeBots: (n: number) => `Remove ${plural(n, "bot", "bots")}`,
     done: "Done",
-    rounds: (n: number) => `${n} rounds`,
+    rounds: (g: number) => plural(g, "generation", "generations"),
     draw: (s: number) => `Draw ${s}s`,
     guess: (s: number) => `Guess ${s}s`,
     prompts: { players: "Prompts: players", packs: "Prompts: packs", mix: "Prompts: mix" } as const,
-    voting: { reactions: "Reactions", favourite: "Favourite vote", both: "Reactions and favourite", none: "No voting" } as const,
+    voting: { reactions: "Thumbs", favourite: "Favourite vote", both: "Thumbs + favourite", none: "No voting" } as const,
     family: "Family mode",
   },
 
@@ -133,6 +141,7 @@ export const S = {
     fixAddressBad: "That doesn't look like an address phones can reach.",
     fixAddressReset: "Use the current address",
     connecting: "Connecting to the room…",
+    rejoin: "Join or rejoin",
   },
 
   inGame: {
@@ -161,6 +170,7 @@ export const S = {
     guessHint: "Describe the drawing in a few words.",
     guessPlaceholder: "Your guess",
     blankDrawing: "This drawing is blank. Take a wild guess!",
+    animatedHint: "It's an animation: watch it loop.",
     watchDrawn: "Watch it being drawn",
     timeLeft: (s: number) => `${s} seconds left`,
     sent: "Sent!",
@@ -184,13 +194,18 @@ export const S = {
     toFavourites: "On to the favourites",
     toResults: "See the results",
     waitingFor: (name: string) => `${name} moves the story on`,
-    nailed: "Nailed it",
-    funny: "Funny",
-    reactHint: "Tap to react. Votes count when the story ends.",
+    up: "Thumbs up",
+    down: "Thumbs down",
+    match: "Match",
+    matchLabel: (target: string) => `Matches “${target}”`,
+    matched: "Match!",
+    reactHint: "👍 or 👎 any step, and ✓ Match when a guess got the drawing right. Votes count when the story ends.",
     counting: "Counting the votes…",
     whoDidWhat: "Who did what",
-    points: (n: number) => `+${n}`,
+    points: (n: number) => (n >= 0 ? `+${n}` : `−${-n}`),
+    scoringNote: "👍 +1 · 👎 −1 · a match: +2 to the drawer and the guesser · favourite +2. Best artist and best guesser: most matches.",
     noPoints: "No points this story",
+    frames: (n: number) => `${n} frames`,
     // favourite
     finalVote: "Final vote",
     gameOver: "Game over",
@@ -201,19 +216,33 @@ export const S = {
     // results
     resultsTitle: "Results",
     scoreboard: "Scores",
-    pts: (n: number) => `${n} pts`,
+    pts: (n: number) => `${n < 0 ? "−" : ""}${Math.abs(n)} ${Math.abs(n) === 1 ? "pt" : "pts"}`,
     awardsTitle: "Awards",
     awards: {
-      bestDerailment: "Best derailment",
-      mostFaithfulArtist: "Most faithful artist",
-      sharpestGuesser: "Sharpest guesser",
+      mostLiked: "Most 👍",
+      bestArtist: "Best artist",
+      bestGuesser: "Best guesser",
       crowdFavourite: "Crowd favourite",
+      mostBooed: "Most 👎",
     } as const,
     topFavourite: "Favourite of the game",
     votes: (n: number) => plural(n, "vote", "votes"),
     playAgain: "Play again",
     waitPlayAgain: (name: string) => `Waiting for ${name} to start another game`,
     emojiBar: "Send a reaction",
+  },
+
+  fullscreen: {
+    enter: "Full screen",
+    exit: "Leave full screen",
+  },
+
+  sound: {
+    mute: "Mute music and sound",
+    unmute: "Turn on music and sound",
+    clickForSound: "Click anywhere for sound",
+    themeLabel: "Music",
+    themes: { classical: "Classical", jazz: "Jazz", party: "Party" } as const,
   },
 
   notices: {
@@ -250,11 +279,10 @@ export function fatalText(code: FatalCode): { title: string; body: string; actio
   return table[code] ?? S.fatal.other;
 }
 
-/** One line summarising the host's settings, as short labels. `playing` caps the round count the way the server does. */
-export function settingsLabels(settings: Settings, playing: number): string[] {
-  const rounds = Math.min(settings.generations, Math.max(playing, 3));
+/** One line summarising the host's settings, as short labels. */
+export function settingsLabels(settings: Settings): string[] {
   const labels = [
-    S.settings.rounds(rounds),
+    S.settings.rounds(settings.generations),
     S.settings.draw(settings.drawSeconds),
     S.settings.guess(settings.guessSeconds),
     S.settings.prompts[settings.promptSource],

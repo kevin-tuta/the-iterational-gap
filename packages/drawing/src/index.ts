@@ -9,4 +9,5 @@ export { PressureModel } from "./pressure.js";
 export { recognizeShape } from "./shapes.js";
 export { floodFill } from "./fill.js";
 export { simplify, fitToLimits, quantizePoint } from "./geometry.js";
+export { combineFrames } from "./frames.js";
 export { ColorStore, DEFAULT_PALETTE, colorName, hexToHsv, hsvToHex, normalizeHex, type NamedColor, type Hsv } from "./colors.js";

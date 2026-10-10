@@ -55,3 +55,36 @@ export const sessionSeat = (code: string): Seat => seatFor(code, safe(() => wind
 const LAST_NAME_KEY = "dtg:lastName";
 export const loadLastName = (): string => safe(() => window.localStorage.getItem(LAST_NAME_KEY) ?? "", "");
 export const saveLastName = (name: string): void => safe(() => window.localStorage.setItem(LAST_NAME_KEY, name), undefined);
+
+/**
+ * The seat this device last had in a room, kept in localStorage so it survives closing the tab and even
+ * pressing Leave: coming back to the room (QR code or code) offers "Return to game". Forgotten after a
+ * while, or when the player is removed.
+ */
+export interface RememberedSeat {
+  token: string;
+  name: string;
+}
+const REMEMBER_MS = 12 * 60 * 60 * 1000;
+const rememberKey = (code: string): string => `dtg:seat:${code}`;
+const localStore = (): Storage | null => safe(() => window.localStorage, null);
+
+export function rememberSeat(code: string, seat: RememberedSeat, store: KeyValueStore | null = localStore(), now = Date.now()): void {
+  safe(() => store?.setItem(rememberKey(code), JSON.stringify({ ...seat, at: now })), undefined);
+}
+
+export function recallSeat(code: string, store: KeyValueStore | null = localStore(), now = Date.now()): RememberedSeat | null {
+  const raw = store ? safe(() => store.getItem(rememberKey(code)), null) : null;
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw) as Partial<RememberedSeat & { at: number }>;
+    if (typeof v.token !== "string" || typeof v.name !== "string" || typeof v.at !== "number" || now - v.at > REMEMBER_MS) return null;
+    return { token: v.token, name: v.name };
+  } catch {
+    return null;
+  }
+}
+
+export function forgetSeat(code: string, store: KeyValueStore | null = localStore()): void {
+  safe(() => store?.removeItem(rememberKey(code)), undefined);
+}

@@ -105,6 +105,8 @@ export interface GameState {
   favourites: Record<PlayerId, StepId>;
   scores: Record<PlayerId, number>;
   tallies: Record<PlayerId, Tally>;
+  /** Stories are longer than the player count, so players may work on a story again (never twice in a row). */
+  revisit?: boolean;
   /** Steps that have been unmasked (authors may be shown). */
   unmasked: StepId[];
 }
@@ -130,13 +132,17 @@ export interface VoteRecord {
   reaction: Reaction;
 }
 
+/** What a player earned over a game, for the awards. */
 export interface Tally {
-  nailedDrawings: number;
-  nailedGuesses: number;
-  funny: number;
+  up: number;
+  down: number;
+  /** Their drawings that the next guess matched (as voted). */
+  matchedDrawings: number;
+  /** Their guesses voted a match. */
+  matchedGuesses: number;
   favourites: number;
 }
 
-export const emptyTally = (): Tally => ({ nailedDrawings: 0, nailedGuesses: 0, funny: 0, favourites: 0 });
+export const emptyTally = (): Tally => ({ up: 0, down: 0, matchedDrawings: 0, matchedGuesses: 0, favourites: 0 });
 
 export type EmojiCounts = Partial<Record<Emoji, number>>;

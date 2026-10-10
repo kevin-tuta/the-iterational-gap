@@ -11,6 +11,7 @@ import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, devices, type Page } from "playwright";
+import { PROTOCOL_VERSION } from "@dtg/protocol";
 import { startBackend } from "./backend.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -93,6 +94,28 @@ try {
   await screen.getByText("Kevin").first().waitFor();
   check(await eventually(async () => (await screen.locator(".tile").count()) === 4), "the big screen lists the person and the bots");
 
+  /* ---------------------------------------------------------------- music on the big screen */
+  check(await screen.getByRole("button", { name: "Mute music and sound" }).isVisible(), "the big screen has a music button, top right");
+  await screen.getByRole("button", { name: "Party" }).click();
+  await screen.getByRole("radio", { name: "Jazz" }).click();
+  check(await screen.getByRole("button", { name: "Jazz" }).isVisible(), "the music theme can be changed (classical, jazz, party)");
+  check(await eventually(async () => (await screen.locator(".sound-hint").count()) === 0), "after a click the browser allows sound");
+  const running = await screen.evaluate(async () => {
+    // The page's AudioContext is internal; check that Web Audio runs at all in this browser.
+    const C = window.AudioContext;
+    const c = new C();
+    await c.resume();
+    const ok = c.state === "running";
+    await c.close();
+    return ok;
+  });
+  check(running, "Web Audio runs on the big screen");
+  await screen.getByRole("button", { name: "Mute music and sound" }).click();
+  check(await screen.getByRole("button", { name: "Turn on music and sound" }).isVisible(), "the music button mutes");
+  check((await screen.evaluate(() => localStorage.getItem("dtg:sound"))) === JSON.stringify({ on: false, theme: "jazz" }), "...and the choice is remembered");
+  await screen.getByRole("button", { name: "Turn on music and sound" }).click();
+  await shot(screen, "19-screen-lobby-music.png");
+
   /* ---------------------------------------------------------------- settings: edits show everywhere at once */
   await phone.getByRole("button", { name: "Settings" }).click();
   await phone.getByRole("dialog", { name: "Game settings" }).waitFor();
@@ -102,15 +125,18 @@ try {
   await phone.getByRole("button", { name: "Less draw" }).click();
   check(await eventually(async () => (await chips(screen)).includes("Draw 60s")), "changing the draw time updates the big screen's settings at once");
   check(await eventually(async () => (await phone.locator(".stepper-value").allInnerTexts()).includes("1 min")), "...and the sheet shows the room's new value");
-  await phone.getByRole("radio", { name: "Reactions only" }).click();
-  check(await eventually(async () => (await chips(screen)).includes("Reactions")), "changing voting updates the big screen");
-  await phone.getByRole("radio", { name: "Reactions + favourite" }).click();
+  await phone.getByRole("radio", { name: "Thumbs + favourite" }).click();
+  check(await eventually(async () => (await chips(screen)).includes("Thumbs + favourite")), "turning on the favourite vote updates the big screen");
   await phone.getByRole("button", { name: "Add a bot" }).click();
   check(await eventually(async () => (await phone.locator(".tag.bot").count()) === 4), "Add a bot adds a fourth bot");
   await phone.getByRole("button", { name: "Remove 4 bots" }).click();
   check(await eventually(async () => (await phone.locator(".tag.bot").count()) === 0), "Remove bots clears them");
   for (let i = 0; i < 3; i++) await phone.getByRole("button", { name: "Add a bot" }).click();
   check(await eventually(async () => (await phone.locator(".tag.bot").count()) === 3), "bots can be added back");
+  // Generations: the default is 3 (7 steps); this game uses 2 (prompt, draw, guess, draw, guess).
+  await phone.getByRole("button", { name: "Less generations" }).click();
+  check(await eventually(async () => (await chips(screen)).includes("2 generations")), "changing generations updates the big screen");
+  check((await phone.locator(".settings-sheet").innerText()).includes("(5 steps)"), "the sheet explains how long stories will be");
   await phone.getByRole("button", { name: "Done" }).click();
   check(await eventually(async () => (await chips(phone)).includes("Draw 60s")), "the lobby's own summary shows the change too");
   await shot(phone, "21-phone-lobby-bots.png");
@@ -120,6 +146,10 @@ try {
   await phone.getByLabel("Write a prompt").waitFor({ timeout: 5000 });
   check(await phone.getByRole("timer").isVisible(), "the prompt screen shows a countdown");
   await screen.getByText("Writing prompts").waitFor();
+  check(await screen.locator(".join-corner").isVisible(), "during the game the big screen keeps a QR code and the room code in the corner");
+  check((await screen.locator(".join-corner-code").innerText()).trim() === "SLWB", "...with the room code");
+  check(await phone.getByRole("button", { name: "Full screen" }).first().isVisible(), "phones get a full-screen button where the browser allows it");
+  check(await screen.getByRole("button", { name: "Full screen" }).isVisible(), "...and so does the big screen");
   await shot(phone, "22-phone-prompt.png");
   await phone.getByLabel("Write a prompt").fill("A llama learning to surf");
   await phone.getByRole("button", { name: "Send" }).click();
@@ -147,9 +177,23 @@ try {
   await phone.getByLabel("What is this?").fill("a confused duck");
   await phone.getByRole("button", { name: "Send" }).click();
 
-  // Draw again (round 4, the last of four): this time let the timer run out, to check the auto-submit.
+  // Draw again (round 4, the last of four): an animation this time, and let the timer run out to check the auto-submit.
   await phone.locator(".dw").waitFor({ timeout: 20_000 });
   await scribble(phone);
+  await phone.getByRole("button", { name: "Animate" }).click();
+  check(await eventually(async () => (await phone.locator(".dw .fthumb").count()) === 2), "Animate adds a second frame (a copy of the first)");
+  await phone.mouse.move(0, 0);
+  const paper = (await phone.locator(".dw .dtg-paper").boundingBox())!;
+  await phone.mouse.move(paper.x + paper.width * 0.75, paper.y + paper.height * 0.2);
+  await phone.mouse.down();
+  await phone.mouse.move(paper.x + paper.width * 0.85, paper.y + paper.height * 0.3, { steps: 6 });
+  await phone.mouse.up();
+  await phone.getByRole("button", { name: "Add a frame (copy of this one)" }).click();
+  check((await phone.locator(".dw .onion").evaluate((el) => getComputedStyle(el).display)) === "block", "the previous frame shows faintly underneath (onion skin)");
+  await phone.getByRole("button", { name: "Play animation" }).click();
+  check(await visible(phone, ".dw .flip.on"), "the animation previews on the drawing screen");
+  await shot(phone, "25b-phone-animate.png");
+  await phone.getByRole("button", { name: "Stop preview" }).click();
   const entry = rooms.get("SLWB")!;
   // Let the bots hand in first (they always do before the deadline), so the reveal has their drawings.
   check(await eventually(async () => entry.room.state.game!.submitted.length === 3, 20_000), "the bots hand in their drawings");
@@ -161,13 +205,21 @@ try {
   const meId = entry.room.state.players.find((p) => !p.bot)!.id;
   for (const [conn, ws] of entry.sockets) {
     if (entry.room.state.conns[conn] !== undefined) {
-      ws.send(JSON.stringify({ v: 1, type: "phase", phase: "draw", round: 3, totalRounds: 4, deadline: entry.room.state.deadline, task: entry.room.state.conns[conn] === meId ? { kind: "draw", text: prompt } : null }));
+      ws.send(JSON.stringify({ v: PROTOCOL_VERSION, type: "phase", phase: "draw", round: 3, totalRounds: 5, deadline: entry.room.state.deadline, task: entry.room.state.conns[conn] === meId ? { kind: "draw", text: prompt } : null }));
     }
   }
   check(deadline > entry.room.state.deadline, "(test) deadline pulled in");
   check(await eventually(async () => !(await visible(phone, ".dw")), 8000), "at zero the drawing is handed in automatically");
   const myLast = entry.room.state.game!.chains.flatMap((c) => c.steps).filter((s) => s.author === meId && s.kind === "drawing" && s.round === 3)[0];
   check((myLast?.drawing?.ops.length ?? 0) > 0, "...with the strokes drawn so far (not blank)");
+  check(myLast?.drawing?.frames?.length === 2, "...as a three-frame animation");
+
+  // Guess (round 5, the last of the second generation): someone's drawing, maybe an animation.
+  await phone.getByLabel("What is this?").waitFor({ timeout: 20_000 });
+  check(true, "the second generation goes on: draw, then guess again");
+  await shot(phone, "26b-phone-guess-2.png");
+  await phone.getByLabel("What is this?").fill("a wobbly pizza");
+  await phone.getByRole("button", { name: "Send" }).click();
 
   /* ---------------------------------------------------------------- the reveal */
   await phone.locator(".story-list").waitFor({ timeout: 15_000 });
@@ -180,6 +232,7 @@ try {
   let stories = 0;
   let sawUnmask = false;
   let reacted = false;
+  let matchOffered = false;
   for (let guard = 0; guard < 200; guard++) {
     if (await visible(phone, ".fav-grid")) break;
     if (await visible(phone, ".score-list")) break;
@@ -191,11 +244,19 @@ try {
     const label = (await next.innerText()).trim();
     if (label === "Next" || label === "End story") {
       if (!reacted) {
-        const btn = phone.locator(".react-btn").last();
-        if (await btn.count()) {
-          await btn.click();
-          reacted = (await btn.getAttribute("aria-pressed")) === "true";
+        const up = phone.locator(".react-btn.up").last();
+        const down = phone.locator(".react-btn.down").last();
+        if (await up.count()) {
+          await up.click();
+          await down.click();
+          reacted = (await up.getAttribute("aria-pressed")) === "false" && (await down.getAttribute("aria-pressed")) === "true";
+          await up.click();
         }
+      }
+      const match = phone.locator(".react-btn.match");
+      if (!matchOffered && (await match.count())) {
+        matchOffered = true;
+        await match.first().click();
       }
       await sleep(400);
       if (label === "End story" && stories === 0) {
@@ -217,8 +278,10 @@ try {
     await next.click();
     await sleep(200);
   }
-  check(reacted, "reaction buttons toggle during the reveal");
+  check(reacted, "👍 and 👎 replace each other on a step");
+  check(matchOffered, "a guess after a drawing offers ✓ Match");
   check(sawUnmask && stories === 4, `every story is revealed and unmasked (${stories} of 4)`);
+  check(entry.room.state.game!.chains.every((c) => c.steps.filter((st) => !st.skipped).length === 5), "every story has 5 steps (2 generations)");
 
   /* ---------------------------------------------------------------- favourites and results */
   await phone.locator(".fav-grid").waitFor({ timeout: 5000 });
@@ -244,10 +307,48 @@ try {
   await phone.getByLabel("Write a prompt").waitFor({ timeout: 5000 });
   check(true, "a second game starts");
 
+  /* ---------------------------------------------------------------- coming back after leaving by mistake */
+  await phone.getByLabel("Write a prompt").fill("A goat in a library");
+  await phone.getByRole("button", { name: "Send" }).click();
+  await phone.getByText("Sent!").waitFor();
+  const seatsBefore = entry.room.state.players.length;
+  const myId = entry.room.state.players.find((p) => !p.bot)!.id;
+  entry.room.state.game!.scores[myId] = 5;
+  await phone.getByRole("button", { name: "Leave room" }).click();
+  await phone.getByRole("button", { name: "Tap again to leave" }).click();
+  await phone.waitForURL(`${origin}/`);
+  check(entry.room.state.players.find((p) => p.id === myId)?.status === "left", "leaving mid-game marks the seat as left");
+  await phone.getByLabel("Room code").fill("SLWB");
+  await phone.getByRole("button", { name: "Join", exact: true }).click();
+  await phone.getByText("Welcome back, Kevin").waitFor({ timeout: 5000 });
+  check(true, "typing the room code again offers Return to game");
+  await shot(phone, "36-phone-return.png");
+  await phone.getByRole("button", { name: "Return to game" }).click();
+  check(await eventually(async () => entry.room.state.players.find((p) => p.id === myId)?.connected === true), "Return to game puts the phone back in its own seat");
+  check(entry.room.state.players.length === seatsBefore, "...with no duplicate player");
+  check(entry.room.state.game!.scores[myId] === 5, "...and the score kept");
+  check(await eventually(async () => (await phone.locator("body").innerText()).includes("next guessing round")), "...re-entering at the next guessing round");
+
+  // Another device, same name, while the first is offline: the seat comes back too.
+  await phone.context().close();
+  check(await eventually(async () => entry.room.state.players.find((p) => p.id === myId)?.connected === false), "(closing the phone takes the seat offline)");
+  const other = await open({ ...devices["Pixel 7"] }, `${origin}/SLWB`);
+  await other.getByLabel("Your name").fill("kevin");
+  await other.getByRole("button", { name: "Join room" }).click();
+  check(await eventually(async () => entry.room.state.players.find((p) => p.id === myId)?.connected === true), "joining on another phone with the same name takes back the offline seat");
+  check(entry.room.state.players.length === seatsBefore, "...still no duplicate");
+
   check(errors.length === 0, `no page errors (${errors.slice(0, 3).join(" | ")})`);
 } catch (e) {
   failed++;
   console.log("FAIL unexpected error:", e instanceof Error ? e.stack : e);
+  if (errors.length) console.log("page errors:", errors.slice(0, 5).join("\n"));
+  if (process.env.E2E_DEBUG) {
+    for (const [code, entry] of rooms) {
+      const st = entry.room.state;
+      console.log(`[room ${code}] phase=${st.phase} round=${st.game?.round} open=${st.game?.roundOpen} submitted=${st.game?.submitted.length} deadline=${st.deadline} closeAt=${st.closeAt} now=${Date.now()}`);
+    }
+  }
 } finally {
   await browser.close();
   backend.close();

@@ -1,4 +1,4 @@
-import { BLANK_DRAWING, LIMITS } from "@dtg/protocol";
+import { BLANK_DRAWING, LIMITS, storyLength } from "@dtg/protocol";
 import { drawPrompts } from "../../lib/prompts/packs.js";
 import { freshSchedule, pairKey } from "../../lib/schedule/generate.js";
 import { replanGame } from "../../lib/schedule/replan.js";
@@ -62,7 +62,9 @@ export const rounds: Feature = {
     gameStarting(ctx) {
       const s = ctx.state;
       const players = playingPlayers(s).map((p) => p.id);
-      const total = Math.min(s.settings.generations, players.length, LIMITS.maxGenerations);
+      // A story is the prompt plus a drawing and a guess per generation. With more steps than players,
+      // people come back to a story (never twice in a row).
+      const total = storyLength(s.settings.generations);
       const sched = freshSchedule(players, total, ctx.rng);
       const chains: ChainState[] = [];
       const row0 = sched.rounds[0]!;
@@ -83,6 +85,7 @@ export const rounds: Feature = {
         favourites: {},
         scores: Object.fromEntries(players.map((p) => [p, 0])),
         tallies: Object.fromEntries(players.map((p) => [p, emptyTally()])),
+        revisit: total > players.length,
         unmasked: [],
       };
       s.game = game;

@@ -170,9 +170,9 @@ describe("game data", () => {
     // A step for another story is ignored.
     v = apply(v, serverMsg({ type: "revealStep", story: 1, step: 1, at: 400 }));
     expect(v.story?.stepAts).toHaveLength(3);
-    v = apply(v, serverMsg({ type: "unmask", story: 0, authors: [{ step: "s1", player: "p1" }, { step: "s2", player: "p2" }, { step: "s3", player: "p3" }], points: [{ player: "p2", points: 10 }], reactions: [{ step: "s2", nailed: 1, funny: 0 }] }));
+    v = apply(v, serverMsg({ type: "unmask", story: 0, authors: [{ step: "s1", player: "p1" }, { step: "s2", player: "p2" }, { step: "s3", player: "p3" }], points: [{ player: "p2", points: 10 }], reactions: [{ step: "s2", up: 1, down: 0, match: 0, matched: false }] }));
     expect(v.unmask?.authors.s2).toBe("p2");
-    expect(v.unmask?.reactions.s2).toEqual({ nailed: 1, funny: 0 });
+    expect(v.unmask?.reactions.s2).toEqual({ up: 1, down: 0, match: 0, matched: false });
     // The next story replaces the current one but every step and author is kept.
     v = apply(v, serverMsg({ type: "story", index: 1, total: 2, steps: [{ id: "s4", kind: "prompt", text: "a hat" }], startAt: 500, canAdvance: false }));
     expect(v.unmask).toBeNull();

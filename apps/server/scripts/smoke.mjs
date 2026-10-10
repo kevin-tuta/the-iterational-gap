@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { readFileSync } from "node:fs";
 // Smoke test for a running server (`pnpm server:dev`, or a deployed URL).
 //   node apps/server/scripts/smoke.mjs [baseUrl]      default http://localhost:8787
 // Creates a room, joins two players over WebSocket, checks they see each other, then checks that
@@ -6,7 +7,10 @@
 
 const base = process.argv[2] ?? "http://localhost:8787";
 const wsBase = base.replace(/^http/, "ws");
-const V = 1; // protocol version
+// The protocol version, read from the source so this script never falls behind it.
+const V = Number(
+  /PROTOCOL_VERSION = (\d+)/.exec(readFileSync(new URL("../../../packages/protocol/src/messages.ts", import.meta.url), "utf8"))?.[1] ?? NaN,
+);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0;
 const check = (ok, what) => {

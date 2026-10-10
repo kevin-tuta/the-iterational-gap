@@ -1,5 +1,7 @@
 import {
+  combineFrames,
   DrawingEngine,
+  ReplayRenderer,
   type EngineState,
   MAX_SIZE_PX,
   MIN_SIZE_PX,
@@ -11,8 +13,9 @@ import {
   normalizeHex,
   traceStroke,
 } from "@dtg/drawing";
-import type { Drawing, Point } from "@dtg/protocol";
+import { FRAME_MS, LIMITS, type Drawing, type Point } from "@dtg/protocol";
 import { type IconName, iconSvg, timerRingSvg } from "@dtg/ui";
+import { fullscreenSupported, isFullscreen, onFullscreenChange, toggleFullscreen } from "../fullscreen.js";
 
 /**
  * The drawing screen from the mockups (phone bottom sheet, tablet rails, PC panels) over the real
@@ -83,10 +86,18 @@ export function mountDrawSurface(host: HTMLElement, opts: DrawSurfaceOptions): D
   const barEl = h("div", { class: "bar" }, h("div", { class: "track" }, barFill), barText);
   const penPill = h("button", { class: "pill", type: "button", onclick: () => engine.setPenMode(!engine.state.penMode) });
   const doneBtn = h("button", { class: "done", type: "button", "aria-label": "Submit drawing", onclick: () => finish() }, "Done");
+  const fsBtn = h("button", { class: "fsbtn", type: "button", "aria-label": "Full screen", title: "Full screen", onclick: () => void toggleFullscreen() });
+  const syncFs = (): void => {
+    fsBtn.replaceChildren(icon(isFullscreen() ? "fullscreenExit" : "fullscreen", 20));
+    fsBtn.setAttribute("aria-label", isFullscreen() ? "Leave full screen" : "Full screen");
+  };
+  syncFs();
+  cleanup.push(onFullscreenChange(syncFs));
   const header = h(
     "header",
     { class: "hdr" },
     h("div", { class: "titles" }, labelEl, promptEl),
+    fullscreenSupported() ? fsBtn : null,
     penPill,
     ringEl,
     barEl,
@@ -531,8 +542,130 @@ export function mountDrawSurface(host: HTMLElement, opts: DrawSurfaceOptions): D
   });
   let sessionPenToastShown = false;
 
+  /* ---------------------------------------------------------------- animate: frames */
+
+  // The frame being edited lives in the engine; the others are kept here. Each new frame starts as a copy
+  // of the current one, and the previous frame shows faintly underneath ("onion skin") to line things up.
+  const frames: (Drawing | null)[] = [null];
+  let cur = 0;
+  const onion = h("canvas", { class: "onion", "aria-hidden": "true" });
+  engine.paper.insertBefore(onion, engine.paper.lastChild);
+  const framesBar = h("div", { class: "frames", role: "group", "aria-label": "Animation frames" });
+  stageWrap.after(framesBar);
+  const player = h("canvas", { class: "flip", "aria-label": "Animation preview" });
+  stageWrap.append(player);
+  let playing: ReturnType<typeof setInterval> | null = null;
+
+  const saveCurrent = (): void => {
+    frames[cur] = engine.getDrawing();
+  };
+  const clone = (d: Drawing): Drawing => JSON.parse(JSON.stringify(d)) as Drawing;
+  const finalImage = (d: Drawing, canvas: HTMLCanvasElement, size: number): void => {
+    new ReplayRenderer(d, canvas, size).renderAtDrawingTime(Number.POSITIVE_INFINITY);
+  };
+  const showOnion = (): void => {
+    const prev = cur > 0 ? frames[cur - 1] : null;
+    onion.style.display = prev ? "block" : "none";
+    if (prev) finalImage(prev, onion, 512);
+  };
+  const go = (i: number): void => {
+    stopPreview();
+    saveCurrent();
+    cur = Math.max(0, Math.min(frames.length - 1, i));
+    engine.load(frames[cur]!);
+    showOnion();
+    renderFrames();
+  };
+  const addFrame = (): void => {
+    if (frames.length >= LIMITS.maxFrames) return;
+    stopPreview();
+    saveCurrent();
+    frames.splice(cur + 1, 0, clone(frames[cur]!));
+    cur++;
+    engine.load(frames[cur]!);
+    showOnion();
+    renderFrames();
+    toast(frames.length === 2 ? "Frame 2: change something, it plays as an animation" : `Frame ${cur + 1}`);
+  };
+  const deleteFrame = (): void => {
+    if (frames.length < 2) return;
+    stopPreview();
+    frames.splice(cur, 1);
+    cur = Math.min(cur, frames.length - 1);
+    engine.load(frames[cur]!);
+    showOnion();
+    renderFrames();
+  };
+  function stopPreview(): void {
+    if (playing) clearInterval(playing);
+    playing = null;
+    player.classList.remove("on");
+    renderFrames();
+  }
+  const togglePreview = (): void => {
+    if (playing) return stopPreview();
+    saveCurrent();
+    const images = frames.map((d) => {
+      const c = document.createElement("canvas");
+      finalImage(d!, c, 512);
+      return c;
+    });
+    player.width = 512;
+    player.height = 512;
+    const ctx = player.getContext("2d")!;
+    let i = 0;
+    const show = () => ctx.drawImage(images[i++ % images.length]!, 0, 0);
+    show();
+    player.classList.add("on");
+    playing = setInterval(show, FRAME_MS);
+    renderFrames();
+  };
+  player.addEventListener("click", () => stopPreview());
+  cleanup.push(() => playing && clearInterval(playing));
+
+  const thumbs: HTMLCanvasElement[] = [];
+  function renderFrames(): void {
+    thumbs.length = 0;
+    if (frames.length < 2) {
+      framesBar.replaceChildren(
+        h("button", { class: "fbtn wide", type: "button", title: "Add frames to make a little animation", onclick: () => addFrame() }, icon("frames", 18), "Animate"),
+      );
+      return;
+    }
+    const strip = h("div", { class: "fstrip" });
+    frames.forEach((d, i) => {
+      const c = h("canvas", { class: "fthumb-img" });
+      c.width = 96;
+      c.height = 96;
+      if (i === cur) thumbs.push(c);
+      else if (d) finalImage(d, c, 96);
+      strip.append(h("button", { class: "fthumb", type: "button", "aria-label": `Frame ${i + 1}`, "aria-pressed": String(i === cur), onclick: () => go(i) }, c, h("span", {}, String(i + 1))));
+    });
+    framesBar.replaceChildren(
+      strip,
+      h("button", { class: "fbtn", type: "button", "aria-label": "Add a frame (copy of this one)", disabled: frames.length >= LIMITS.maxFrames, onclick: () => addFrame() }, icon("plus", 20)),
+      h("button", { class: "fbtn", type: "button", "aria-label": playing ? "Stop preview" : "Play animation", onclick: () => togglePreview() }, icon(playing ? "pause" : "play", 18)),
+      h("button", { class: "fbtn", type: "button", "aria-label": `Delete frame ${cur + 1}`, onclick: () => deleteFrame() }, icon("trash", 18)),
+    );
+    updateThumb();
+  }
+  function updateThumb(): void {
+    const c = thumbs[0];
+    if (!c) return;
+    const ctx = c.getContext("2d");
+    if (ctx) ctx.drawImage(engine.snapshot(96), 0, 0);
+  }
+  engine.on(() => {
+    if (frames.length > 1) updateThumb();
+  });
+  renderFrames();
+
   return {
-    getDrawing: () => engine.getDrawing(),
+    getDrawing: () => {
+      if (frames.length < 2) return engine.getDrawing();
+      saveCurrent();
+      return combineFrames(frames.map((d) => d!));
+    },
     setTime(leftMs: number, totalMs: number) {
       const left = Math.max(0, leftMs);
       const sec = Math.ceil(left / 1000);

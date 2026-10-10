@@ -21,8 +21,10 @@ export type RoomEvent =
   | { type: "deadline" }
   | { type: "hostTimeout" }
   | { type: "storyEnded"; story: number }
-  | { type: "storyVotesClosed"; story: number; votes: VoteRecord[] }
-  | { type: "storyScored"; story: number; points: Record<PlayerId, number> }
+  /** `voters`: everyone whose votes for this story arrived (they judge the matches). */
+  | { type: "storyVotesClosed"; story: number; votes: VoteRecord[]; voters: PlayerId[] }
+  /** `matched`: guess steps the room voted a match. */
+  | { type: "storyScored"; story: number; points: Record<PlayerId, number>; matched: StepId[] }
   | { type: "revealComplete" }
   | { type: "favouritesClosed"; picks: Record<PlayerId, StepId> }
   | { type: "gameOver" }

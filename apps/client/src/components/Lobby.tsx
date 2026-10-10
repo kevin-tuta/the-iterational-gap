@@ -6,6 +6,7 @@ import type { JoinBase } from "../use-join-base.js";
 import { Avatar } from "./Avatar.js";
 import { ConfirmButton } from "./ConfirmButton.js";
 import { Icon } from "./Icon.js";
+import { FullscreenButton } from "./FullscreenButton.js";
 import { InviteSheet } from "./InviteSheet.js";
 import { SettingsSheet } from "./SettingsSheet.js";
 import { SettingsSummary } from "./SettingsSummary.js";
@@ -44,6 +45,8 @@ export function Lobby({ code, view, joinBase, onStart, onKick, onLeave, onSettin
             {code}
           </div>
         </div>
+        <span className="grow" />
+        <FullscreenButton />
         <button type="button" className="btn ghost compact" onClick={() => setInviting(true)}>
           <Icon name="qr" />
           {S.lobby.invite}

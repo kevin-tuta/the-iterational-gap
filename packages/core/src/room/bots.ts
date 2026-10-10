@@ -1,8 +1,9 @@
-import { type ClientMessageBody, type Drawing, LIMITS, type Point, type StrokeOp } from "@dtg/protocol";
+import { type ClientMessageBody, type Drawing, type Frame, LIMITS, type Point, type Reaction, type StrokeOp } from "@dtg/protocol";
 import { drawPrompts } from "../lib/prompts/packs.js";
+import { textsMatch } from "../lib/text/match.js";
 import type { Rng } from "../shared/rng.js";
 import type { BotsState, PlayerState, RoomState } from "../shared/types.js";
-import { assignmentOf, chainById, latestText, storySteps, taskFor } from "../shared/view.js";
+import { assignmentOf, chainById, latestText, matchInfo, storySteps, taskFor } from "../shared/view.js";
 
 /**
  * Testing bots: computer players the host can add in the lobby so one person can play a whole game.
@@ -113,11 +114,15 @@ export function botMessage(state: RoomState, bot: PlayerState, rng: Rng): Client
   const r = game.reveal;
   if (state.phase === "unmask" && r?.collecting) {
     const steps = storySteps(chainById(game, r.order[r.story]!));
-    const votes: { step: string; reaction: "nailed" | "funny" }[] = [];
-    for (const st of steps) {
-      if (rng.next() < 0.35) votes.push({ step: st.id, reaction: "nailed" });
-      if (rng.next() < 0.25) votes.push({ step: st.id, reaction: "funny" });
-    }
+    const votes: { step: string; reaction: Reaction }[] = [];
+    steps.forEach((st, i) => {
+      const roll = rng.next();
+      if (roll < 0.4) votes.push({ step: st.id, reaction: "up" });
+      else if (roll < 0.55) votes.push({ step: st.id, reaction: "down" });
+      // Bots judge a match the lenient way people might: same meaning, typos forgiven.
+      const info = matchInfo(steps, i);
+      if (info && st.text && textsMatch(info.target, st.text)) votes.push({ step: st.id, reaction: "match" });
+    });
     return { type: "storyVotes", story: r.story, votes };
   }
   if (state.phase === "favourite") {
@@ -147,24 +152,53 @@ export function botGuess(seen: string, rng: Rng): string {
   return words.join(" ").slice(0, LIMITS.guessMax);
 }
 
-const INKS = ["#111214", "#E4572E", "#2E86AB", "#3BB273", "#F3A712", "#7B2CBF", "#E83F6F"];
+const INKS: readonly string[] = ["#111214", "#E4572E", "#2E86AB", "#3BB273", "#F3A712", "#7B2CBF", "#E83F6F"];
 const q = (n: number): number => Math.round(n * 10_000) / 10_000;
 
-/** A quick doodle of a few shapes, recorded like a person's strokes so it replays as a time-lapse. */
+/**
+ * A quick doodle of a few shapes, recorded like a person's strokes so it replays as a time-lapse. About one
+ * in three is a little animation: the same shapes drifting across 3 or 4 frames.
+ */
 export function botDoodle(rng: Rng): Drawing {
+  const shapes = Array.from({ length: 3 + rng.int(4) }, () => ({
+    cx: 0.25 + rng.next() * 0.5,
+    cy: 0.25 + rng.next() * 0.5,
+    r: 0.08 + rng.next() * 0.22,
+    shape: rng.int(5),
+    n: 24 + rng.int(24),
+    color: INKS[rng.int(INKS.length)]!,
+    size: q(0.006 + rng.next() * 0.014),
+  }));
+  const first = doodleFrame(shapes, 0, rng);
+  if (rng.next() >= 0.35) return { fv: 1, bg: "#ffffff", ops: first.ops, dur: first.dur };
+  const dx = (rng.next() - 0.5) * 0.12;
+  const dy = (rng.next() - 0.5) * 0.12;
+  const frames: Frame[] = [];
+  const count = 2 + rng.int(2);
+  for (let f = 1; f <= count; f++) frames.push(doodleFrame(shapes.map((sh) => ({ ...sh, cx: sh.cx + dx * f, cy: sh.cy + dy * f })), f, rng));
+  return { fv: 1, bg: "#ffffff", ops: first.ops, dur: first.dur, frames };
+}
+
+interface DoodleShape {
+  cx: number;
+  cy: number;
+  r: number;
+  shape: number;
+  n: number;
+  color: string;
+  size: number;
+}
+
+function doodleFrame(shapes: readonly DoodleShape[], frame: number, rng: Rng): Frame {
   const ops: StrokeOp[] = [];
   let t = 0;
-  const count = 3 + rng.int(4);
-  for (let id = 0; id < count; id++) {
-    const cx = 0.25 + rng.next() * 0.5;
-    const cy = 0.25 + rng.next() * 0.5;
-    const r = 0.08 + rng.next() * 0.22;
-    const shape = rng.int(5);
+  for (let id = 0; id < shapes.length; id++) {
+    const { cx, cy, r, shape, n, color, size } = shapes[id]!;
+    const wobble = frame === 0 ? 0 : Math.sin(frame * 1.7 + id) * 0.15;
     const raw: [number, number][] = [];
-    const n = 24 + rng.int(24);
     for (let i = 0; i <= n; i++) {
       const f = i / n;
-      const a = f * Math.PI * 2;
+      const a = f * Math.PI * 2 + wobble;
       if (shape === 0) raw.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.8]); // loop
       else if (shape === 1) raw.push([cx - r + f * 2 * r, cy + (i % 2 ? -1 : 1) * r * 0.3]); // zigzag
       else if (shape === 2) raw.push([cx + Math.cos(a * 2) * r * f, cy + Math.sin(a * 2) * r * f]); // spiral
@@ -182,8 +216,8 @@ export function botDoodle(rng: Rng): Drawing {
       t += 14 + rng.int(10);
       return [q(Math.min(1, Math.max(0, x))), q(Math.min(1, Math.max(0, y))), 0.5 + q(rng.next() * 0.3), t];
     });
-    ops.push({ k: "stroke", id, tool: "pen", color: INKS[rng.int(INKS.length)]!, size: q(0.006 + rng.next() * 0.014), opacity: 1, pts });
+    ops.push({ k: "stroke", id, tool: "pen", color, size, opacity: 1, pts });
     t += 250 + rng.int(400);
   }
-  return { fv: 1, bg: "#ffffff", ops, dur: t };
+  return { ops, dur: t };
 }

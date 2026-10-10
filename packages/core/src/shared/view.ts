@@ -133,6 +133,21 @@ export function playingPlayers(state: RoomState): PlayerState[] {
   return state.players.filter((p) => p.status === "playing");
 }
 
+/**
+ * For a guess right after a drawing: who drew it and the text they drew. Only such a guess can be voted a
+ * "match"; the drawer and the guesser can't judge their own.
+ */
+export function matchInfo(steps: readonly StepState[], index: number): { drawer: PlayerId | null; target: string } | null {
+  const guess = steps[index];
+  const drawing = steps[index - 1];
+  if (!guess || guess.kind !== "guess" || !drawing || drawing.kind !== "drawing") return null;
+  for (let i = index - 2; i >= 0; i--) {
+    const st = steps[i]!;
+    if (st.kind !== "drawing" && st.text !== null) return { drawer: drawing.author, target: st.text };
+  }
+  return null;
+}
+
 /** All non-skipped steps of a chain, in order: the story as revealed. */
 export function storySteps(chain: ChainState): StepState[] {
   return chain.steps.filter((s) => !s.skipped);

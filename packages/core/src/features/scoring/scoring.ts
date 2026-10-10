@@ -1,21 +1,26 @@
-import type { Award, PlayerId } from "@dtg/protocol";
-import { textsMatch } from "../../lib/text/match.js";
+import type { Award, PlayerId, StepId } from "@dtg/protocol";
 import type { Ctx, Feature } from "../../shared/context.js";
 import { emptyTally, type GameState, type Tally } from "../../shared/types.js";
-import { chainById, setPhase, storySteps } from "../../shared/view.js";
+import { chainById, matchInfo, setPhase, storySteps } from "../../shared/view.js";
 
-/** Placeholder values, to tune in playtesting. */
+/** Points, simple enough to explain at the table. */
 export const POINTS = {
-  nailed: 10,
-  funny: 10,
-  cleanHandoff: 15,
-  favourite: 30,
+  /** Each thumbs up on your step. */
+  up: 1,
+  /** Each thumbs down on your step. */
+  down: -1,
+  /** To both the drawer and the guesser when the room votes the guess a match. */
+  match: 2,
+  /** Each favourite vote (when the host turns the favourite vote on). */
+  favourite: 2,
 } as const;
 
 /**
- * Turns closed votes into points and awards. Listens only to events from voting, so either
- * can change without editing the other. Tie-breaking is still undecided in the design, so
- * tied players share an award and a rank.
+ * Turns closed votes into points and awards. Listens only to events from voting, so either can change
+ * without editing the other. Thumbs go to the step's author. A guess right after a drawing is a match when
+ * more than half of the story's voters (not counting the drawer and the guesser) said so; people judge,
+ * so typos and different wording are fine. Scores run for the whole game and start again with the next one.
+ * Tied players share an award and a rank.
  */
 export const scoring: Feature = {
   name: "scoring",
@@ -24,42 +29,40 @@ export const scoring: Feature = {
       const s = ctx.state;
       const game = s.game!;
       const points: Record<PlayerId, number> = {};
+      const matched: StepId[] = [];
       const add = (p: PlayerId | null, n: number) => {
         if (!p || !(p in game.scores)) return;
         game.scores[p] = (game.scores[p] ?? 0) + n;
         points[p] = (points[p] ?? 0) + n;
       };
       if (s.settings.voting !== "none") {
-        const chain = chainById(game, game.reveal!.order[e.story]!);
-        const steps = storySteps(chain);
+        const steps = storySteps(chainById(game, game.reveal!.order[e.story]!));
         const byId = new Map(steps.map((st) => [st.id, st]));
         for (const v of e.votes) {
           const st = byId.get(v.step);
-          if (!st?.author || st.author === v.voter) continue;
-          const t = tally(game, st.author);
-          if (v.reaction === "nailed") {
-            add(st.author, POINTS.nailed);
-            if (st.kind === "drawing") t.nailedDrawings++;
-            else t.nailedGuesses++;
+          if (!st?.author || st.author === v.voter || v.reaction === "match") continue;
+          if (v.reaction === "up") {
+            add(st.author, POINTS.up);
+            tally(game, st.author).up++;
           } else {
-            add(st.author, POINTS.funny);
-            t.funny++;
+            add(st.author, POINTS.down);
+            tally(game, st.author).down++;
           }
         }
-        // Clean handoff: text → drawing → a guess that matches the text.
-        for (let i = 1; i + 1 < steps.length; i++) {
-          const before = steps[i - 1]!;
-          const drawing = steps[i]!;
-          const guess = steps[i + 1]!;
-          if (drawing.kind !== "drawing" || guess.kind !== "guess" || before.kind === "drawing") continue;
-          if (!drawing.drawing?.ops.length) continue;
-          if (before.text && guess.text && textsMatch(before.text, guess.text)) {
-            add(drawing.author, POINTS.cleanHandoff);
-            add(guess.author, POINTS.cleanHandoff);
-          }
-        }
+        steps.forEach((st, i) => {
+          const info = matchInfo(steps, i);
+          if (!info || !st.author) return;
+          const judges = e.voters.filter((p) => p !== st.author && p !== info.drawer);
+          const yes = e.votes.filter((v) => v.step === st.id && v.reaction === "match" && judges.includes(v.voter)).length;
+          if (judges.length === 0 || yes * 2 <= judges.length) return;
+          matched.push(st.id);
+          add(st.author, POINTS.match);
+          add(info.drawer, POINTS.match);
+          tally(game, st.author).matchedGuesses++;
+          if (info.drawer) tally(game, info.drawer).matchedDrawings++;
+        });
       }
-      ctx.emit({ type: "storyScored", story: e.story, points });
+      ctx.emit({ type: "storyScored", story: e.story, points, matched });
     },
 
     favouritesClosed(ctx, e) {
@@ -100,10 +103,11 @@ function announceResults(ctx: Ctx, favouriteCounts: Map<string, number>): void {
       const players = Object.entries(game.tallies).filter(([, t]) => of(t) === max).map(([p]) => p);
       awards.push({ award, players, count: max });
     };
-    best("bestDerailment", (t) => t.funny);
-    best("mostFaithfulArtist", (t) => t.nailedDrawings);
-    best("sharpestGuesser", (t) => t.nailedGuesses);
+    best("mostLiked", (t) => t.up);
+    best("bestArtist", (t) => t.matchedDrawings);
+    best("bestGuesser", (t) => t.matchedGuesses);
     best("crowdFavourite", (t) => t.favourites);
+    best("mostBooed", (t) => t.down);
   }
   setPhase(ctx, "results", null);
   ctx.broadcast({

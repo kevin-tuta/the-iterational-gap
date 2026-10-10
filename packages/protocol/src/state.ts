@@ -56,7 +56,8 @@ export const StoryStepSchema = z.discriminatedUnion("kind", [
 ]);
 export type StoryStep = z.infer<typeof StoryStepSchema>;
 
-export const REACTIONS = ["nailed", "funny"] as const;
+/** Votes during a story: thumbs up (+1) or down (−1) on any step, and "match" on a guess that got the drawing right. */
+export const REACTIONS = ["up", "down", "match"] as const;
 export const ReactionSchema = z.enum(REACTIONS);
 export type Reaction = z.infer<typeof ReactionSchema>;
 
@@ -73,7 +74,7 @@ export const EMOJI_GLYPHS: Record<Emoji, string> = {
   dead: "\u{1F480}",
 };
 
-export const AWARDS = ["bestDerailment", "mostFaithfulArtist", "sharpestGuesser", "crowdFavourite"] as const;
+export const AWARDS = ["mostLiked", "bestArtist", "bestGuesser", "crowdFavourite", "mostBooed"] as const;
 export const AwardSchema = z.enum(AWARDS);
 export type Award = z.infer<typeof AwardSchema>;
 

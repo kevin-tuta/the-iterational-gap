@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { LIMITS, type Drawing } from "@dtg/protocol";
+import { isAnimated, isBlankDrawing, LIMITS, type Drawing } from "@dtg/protocol";
 import { mountDrawSurface, type DrawSurface } from "../draw/draw-surface.js";
 import { useDeadline } from "../game-hooks.js";
 import { presentPlayers, type RoomView } from "../room-state.js";
@@ -129,7 +129,8 @@ export function GuessScreen({ room, drawing }: { room: UseRoom; drawing: Drawing
   const textRef = useRef(text);
   textRef.current = text;
   const trimmed = text.trim();
-  const blank = drawing.ops.length === 0;
+  const blank = isBlankDrawing(drawing);
+  const animated = isAnimated(drawing);
 
   useDeadline(view.deadline, room.serverNow, () => room.submitGuess(textRef.current.trim()));
 
@@ -146,6 +147,8 @@ export function GuessScreen({ room, drawing }: { room: UseRoom; drawing: Drawing
           <DrawingCanvas drawing={drawing} playFrom={replayAt} className="guess-drawing" label="The drawing to guess" />
           {blank ? (
             <p className="muted small center-text">{S.game.blankDrawing}</p>
+          ) : animated ? (
+            <p className="muted small center-text">{S.game.animatedHint}</p>
           ) : (
             <button type="button" className="linkish centered" onClick={() => setReplayAt(performance.now())}>
               <Icon name="play" size={16} /> {S.game.watchDrawn}

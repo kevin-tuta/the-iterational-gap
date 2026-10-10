@@ -217,3 +217,49 @@ shown with its author, reaction counts and the points.
 them), minus your own. A phone that joined mid-reveal sees fewer options; that is acceptable for now.
 
 **Not in this pass:** the comment log, drawn and gallery avatars, GIF export (milestone 6).
+
+## Voting, Animate, music, generations and coming back
+
+**Thumbs and matches replace Nailed it / Funny.** During a story everyone can give any step 👍 (+1 to its
+author) or 👎 (−1), one thumb per step. A guess that follows a drawing also has **✓ Match**: when more than
+half of the people who voted on that story (not counting the drawer and the guesser) say it matched, both
+the drawer and the guesser get +2. People judge, so typos and different wording still count. The favourite
+vote at the end is off unless the host turns it on (Settings → Voting → Thumbs + favourite); each favourite
+vote is +2. Scores run for the whole game and start again with the next one. Awards: most 👍, best artist
+and best guesser (most matches), crowd favourite, most 👎. The old automatic word-matching bonus is gone;
+bots still use the word matcher to decide how they vote on matches. The protocol version went to 2, so a
+page left open from before asks to refresh.
+
+**Animate.** On the drawing screen, **Animate** adds a frame (a copy of the current one) with the previous
+frame showing faintly underneath. Up to 8 frames; the play button previews them. A drawing's extra frames
+travel in `frames` (the first frame stays in `ops`, so a still picture is unchanged). Together the frames
+share one point budget; strokes are simplified across all frames if they pass it. In the reveal an
+animation flips every 0.5 s, three times through from the moment the step starts (the same frame on every
+device), then rests on its last frame; the guesser and the gallery see it loop.
+
+**Music and sound on the big screen only**, made with Web Audio in code: three themes (classical, jazz,
+party) and effects for round starts, the last five seconds, each reveal step, the unmask, a match and the
+results. The note button (top right) mutes everything; the theme menu sits beside it; both are remembered
+on that device. Browsers allow sound only after a click, so the screen says "Click anywhere for sound"
+until then. Music is quieter while stories play.
+
+**Generations are draw-and-guess pairs.** Before, a story had one step per player (nobody touched a story
+twice), so three players only ever got prompt → draw → guess. Now the host sets 1 to 6 generations and
+every story is 1 + 2 × generations steps, whatever the player count. When that is more steps than players,
+people come back to a story: never twice in a row, and the planner prefers someone new while it can. The
+first n rounds still use the zero-repeat constructions.
+
+**Coming back.** The phone remembers its seat for 12 hours, even after **Leave**. Opening the room again (QR
+code or code) shows **Return to game**. On another device, joining with the same name takes back the seat
+if that player is offline (never an online one, never a removed one). A returning player keeps their score;
+mid-round they re-enter at the next guessing round like a late joiner, during the reveal they are straight
+back in, and if no round is left for them they still vote in the reveal. The big screen keeps a small QR
+code and the room code in the corner for the whole game.
+
+**Full screen.** Android and computers allow it: a full-screen button on the lobby, every game screen, the
+drawing screen and the big screen. iPhones don't allow it for web pages, so the button doesn't show there.
+The game is also installable ("Add to Home screen"), and on Android it then opens full screen. The drawing
+screen is pinned to the visible screen height (`100dvh`), so browser toolbars can't push its bottom bar off.
+
+**Release gate.** `pnpm release:check` runs type checks, lint and boundaries, the unit tests (with 2,160
+simulated games), the client build and both browser games. A zip is only handed over when it passes.

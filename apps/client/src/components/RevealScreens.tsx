@@ -29,18 +29,34 @@ function nextLabel(view: RoomView): string {
 /** True while the room is gathering this story's reaction votes (before the authors are shown). */
 const isCollecting = (view: RoomView): boolean => view.phase === "unmask" && view.unmask?.story !== view.story?.index;
 
-function ReactionCounts({ counts }: { counts: { nailed: number; funny: number } | undefined }) {
-  if (!counts || (counts.nailed === 0 && counts.funny === 0)) return null;
+/**
+ * For a guess right after a drawing: the text that was drawn, which the guess may "match". The room applies
+ * the same rule; this only decides where the Match button shows.
+ */
+export function matchTarget(steps: readonly StoryStep[], index: number): string | null {
+  const guess = steps[index];
+  const drawing = steps[index - 1];
+  if (guess?.kind !== "guess" || drawing?.kind !== "drawing") return null;
+  for (let i = index - 2; i >= 0; i--) {
+    const st = steps[i]!;
+    if (st.kind !== "drawing") return st.text;
+  }
+  return null;
+}
+
+function ReactionCounts({ counts }: { counts: { up: number; down: number; match: number; matched: boolean } | undefined }) {
+  if (!counts || (counts.up === 0 && counts.down === 0 && !counts.matched)) return null;
   return (
     <span className="reaction-counts">
-      {counts.nailed > 0 ? <span title={S.game.nailed}>{`🎯 ${counts.nailed}`}</span> : null}
-      {counts.funny > 0 ? <span title={S.game.funny}>{`😂 ${counts.funny}`}</span> : null}
+      {counts.matched ? <span className="match-badge">{`✓ ${S.game.matched}`}</span> : null}
+      {counts.up > 0 ? <span title={S.game.up}>{`👍 ${counts.up}`}</span> : null}
+      {counts.down > 0 ? <span title={S.game.down}>{`👎 ${counts.down}`}</span> : null}
     </span>
   );
 }
 
 function PointsList({ view }: { view: RoomView }) {
-  const points = (view.unmask?.points ?? []).filter((p) => p.points > 0).sort((a, b) => b.points - a.points);
+  const points = (view.unmask?.points ?? []).filter((p) => p.points !== 0).sort((a, b) => b.points - a.points);
   if (points.length === 0) return <p className="muted center-text">{S.game.noPoints}</p>;
   return (
     <ul className="points-list">
@@ -50,7 +66,7 @@ function PointsList({ view }: { view: RoomView }) {
           <li key={p.player}>
             {player ? <Avatar player={player} size={28} /> : null}
             <span className="grow">{playerName(view, p.player)}</span>
-            <strong className="accent">{S.game.points(p.points)}</strong>
+            <strong className={p.points > 0 ? "accent" : "muted"}>{S.game.points(p.points)}</strong>
           </li>
         );
       })}
@@ -105,7 +121,12 @@ export function StoryFlow({ room }: { room: UseRoom }) {
     setVotes((cur) => {
       const next = new Set(cur);
       if (next.has(key)) next.delete(key);
-      else next.add(key);
+      else {
+        next.add(key);
+        // One thumb per step: up and down replace each other.
+        if (reaction === "up") next.delete(`${step}|down`);
+        if (reaction === "down") next.delete(`${step}|up`);
+      }
       return next;
     });
   };
@@ -128,21 +149,8 @@ export function StoryFlow({ room }: { room: UseRoom }) {
             author={unmasked ? playerName(view, unmasked.authors[st.id]) : null}
           >
             {unmasked ? <ReactionCounts counts={unmasked.reactions[st.id]} /> : null}
-            {reactionsOn && st.kind !== "prompt" && !unmasked ? (
-              <div className="react-row" role="group" aria-label={S.game.reactHint}>
-                {(["nailed", "funny"] as const).map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    className="react-btn"
-                    aria-pressed={votes.has(`${st.id}|${r}`)}
-                    disabled={!canVote}
-                    onClick={() => toggle(st.id, r)}
-                  >
-                    {r === "nailed" ? "🎯" : "😂"} {r === "nailed" ? S.game.nailed : S.game.funny}
-                  </button>
-                ))}
-              </div>
+            {reactionsOn && !unmasked ? (
+              <ReactRow step={st.id} target={matchTarget(story.steps, i)} votes={votes} disabled={!canVote} onToggle={toggle} />
             ) : null}
           </StepCard>
           </div>
@@ -175,6 +183,30 @@ export function StoryFlow({ room }: { room: UseRoom }) {
       </footer>
       <EmojiRain burst={view.emoji} />
     </main>
+  );
+}
+
+/** 👍 / 👎 on any step, and ✓ Match on a guess that follows a drawing. */
+function ReactRow(props: { step: StepId; target: string | null; votes: ReadonlySet<string>; disabled: boolean; onToggle: (step: StepId, r: Reaction) => void }) {
+  const { step, target, votes } = props;
+  const btn = (r: Reaction, content: string, label: string) => (
+    <button
+      type="button"
+      className={`react-btn ${r}`}
+      aria-label={label}
+      aria-pressed={votes.has(`${step}|${r}`)}
+      disabled={props.disabled}
+      onClick={() => props.onToggle(step, r)}
+    >
+      {content}
+    </button>
+  );
+  return (
+    <div className="react-row" role="group" aria-label={S.game.reactHint}>
+      {btn("up", "👍", S.game.up)}
+      {btn("down", "👎", S.game.down)}
+      {target !== null ? btn("match", `✓ ${S.game.match}`, S.game.matchLabel(target)) : null}
+    </div>
   );
 }
 
@@ -257,7 +289,8 @@ export function ResultsBoard({ view, big }: { view: RoomView; big?: boolean }) {
             );
           })}
         </ol>
-      </section>
+        {view.settings.voting !== "none" ? <p className="muted small scoring-note">{S.game.scoringNote}</p> : null}
+        </section>
       {results.awards.length ? (
         <section aria-labelledby="awards-title">
           <h2 id="awards-title" className="lbl section-lbl">

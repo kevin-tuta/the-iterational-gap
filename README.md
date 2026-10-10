@@ -35,6 +35,8 @@ Requires Node 22+ and pnpm.
 ```sh
 pnpm install
 pnpm check        # typecheck + lint + boundaries + tests
+pnpm release:check  # everything: check, build the client, then play whole games in Chromium (run before every release)
+                    # GitHub runs the same on every push (.github/workflows/check.yml): ✓ or ✗ next to each commit
 pnpm test         # Vitest: protocol, core unit tests, schedule tests, 2,160 simulated games
 pnpm boundaries   # import-boundary check only (needs no install beyond TypeScript)
 pnpm drawing:dev  # drawing lab on http://localhost:5173 (phones on the same Wi-Fi use your computer's IP)
@@ -43,6 +45,7 @@ pnpm server:dev   # Worker + room Durable Object on http://localhost:8787 (wrang
 pnpm server:smoke # with server:dev running: creates a room, joins two players, checks reconnect
 pnpm client:build # builds apps/client/dist (the Worker serves it, so build before server:dev)
 pnpm client:dev   # same, rebuilding on every change (refresh the page to pick it up)
+pnpm run deploy   # builds the client, then deploys the Worker (Cloudflare runs this; plain `pnpm deploy` is a different pnpm command)
 pnpm client:e2e   # Playwright: the lobby check, then a whole solo game against bots (phone + big screen)
 ```
 
@@ -54,8 +57,8 @@ pnpm server:dev
 ```
 
 Open `http://localhost:8787` and choose **Play solo with bots**: you get a room with three bots and are its
-host. Bots write prompts, draw quick doodles, make (often wrong) guesses and vote, a few seconds after each
-round starts, so a round ends as soon as you hand in. As host you can add or remove bots any time in the
+host. Bots write prompts, draw quick doodles (sometimes little animations), make (often wrong) guesses, vote
+👍/👎 and judge matches, a few seconds after each round starts, so a round ends as soon as you hand in. As host you can add or remove bots any time in the
 lobby under **Settings → Testing**. Open `http://localhost:8787/CODE/screen` in a second window to watch the
 big screen too.
 

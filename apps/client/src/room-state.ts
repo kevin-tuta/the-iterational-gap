@@ -43,7 +43,7 @@ export interface UnmaskView {
   story: number;
   authors: Record<StepId, PlayerId | null>;
   points: ScoreLine[];
-  reactions: Record<StepId, { nailed: number; funny: number }>;
+  reactions: Record<StepId, { up: number; down: number; match: number; matched: boolean }>;
 }
 
 export interface ResultsView {
@@ -184,7 +184,7 @@ function applyMessage(state: RoomView, m: ServerMessage): RoomView {
       const authors = { ...state.authors };
       for (const a of m.authors) authors[a.step] = a.player;
       const reactions: UnmaskView["reactions"] = {};
-      for (const r of m.reactions) reactions[r.step] = { nailed: r.nailed, funny: r.funny };
+      for (const r of m.reactions) reactions[r.step] = { up: r.up, down: r.down, match: r.match, matched: r.matched };
       return { ...state, authors, unmask: { story: m.story, authors: Object.fromEntries(m.authors.map((a) => [a.step, a.player])), points: m.points, reactions } };
     }
     case "results":

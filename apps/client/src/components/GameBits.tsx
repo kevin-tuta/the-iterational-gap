@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { EMOJI, EMOJI_GLYPHS, LIMITS, type Emoji, type PlayerId, type StoryStep } from "@dtg/protocol";
+import { EMOJI, EMOJI_GLYPHS, isAnimated, LIMITS, type Emoji, type PlayerId, type StoryStep } from "@dtg/protocol";
 import { timerRingSvg } from "@dtg/ui";
 import { clock, useTimeLeft } from "../game-hooks.js";
 import type { EmojiBurst } from "../room-state.js";
 import { S } from "../strings.js";
 import { DrawingCanvas } from "./DrawingCanvas.js";
+import { FullscreenButton } from "./FullscreenButton.js";
 
 /** The countdown ring from the mockups, with the time in the middle. Turns red for the last ten seconds. */
 export function Countdown({ deadline, totalMs, serverNow, size = 52 }: { deadline: number | null; totalMs: number; serverNow: () => number; size?: number }) {
@@ -28,6 +29,7 @@ export function GameHeader(props: { label: string; title?: ReactNode; deadline?:
         <div className="lbl">{props.label}</div>
         {props.title ? <h1 className="game-title">{props.title}</h1> : null}
       </div>
+      <FullscreenButton />
       {props.deadline !== undefined ? <Countdown deadline={props.deadline} totalMs={props.totalMs ?? 0} serverNow={props.serverNow} /> : null}
     </header>
   );
@@ -59,7 +61,10 @@ export function StepCard(props: {
   return (
     <article className={`step-card ${step.kind}${props.current ? " current" : ""}${props.big ? " big" : ""}`}>
       <div className="step-meta">
-        <span className="lbl">{kindLabel}</span>
+        <span className="lbl">
+          {kindLabel}
+          {step.kind === "drawing" && isAnimated(step.drawing) ? <span className="frames-tag">{S.game.frames((step.drawing.frames?.length ?? 0) + 1)}</span> : null}
+        </span>
         {props.author ? <span className="step-author">{props.author}</span> : null}
       </div>
       {step.kind === "drawing" ? (

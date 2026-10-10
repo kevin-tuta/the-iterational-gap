@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   BLANK_DRAWING,
+  checkDrawing,
+  countPoints,
+  drawingFrames,
+  isAnimated,
   type ClientMessage,
   DEFAULT_SETTINGS,
   type Drawing,
@@ -33,13 +37,13 @@ const clientSamples: ClientMessage[] = [
   clientMsg({ type: "join", role: "display" }),
   clientMsg({ type: "join", role: "player", name: "Ann", avatar: { kind: "drawn", drawing }, token: "x".repeat(24) }),
   clientMsg({ type: "timeSync", clientSent: 123 }),
-  clientMsg({ type: "updateSettings", settings: { generations: 6, familyMode: true } }),
+  clientMsg({ type: "updateSettings", settings: { generations: 4, familyMode: true } }),
   clientMsg({ type: "startGame" }),
   clientMsg({ type: "submitPrompt", round: 0, text: "A cat on a skateboard" }),
   clientMsg({ type: "submitPrompt", round: 0, text: "", surprise: true }),
   clientMsg({ type: "submitDrawing", round: 1, drawing }),
   clientMsg({ type: "submitGuess", round: 2, text: "skating cat" }),
-  clientMsg({ type: "storyVotes", story: 0, votes: [{ step: "s1", reaction: "funny" }] }),
+  clientMsg({ type: "storyVotes", story: 0, votes: [{ step: "s1", reaction: "up" }, { step: "s2", reaction: "match" }] }),
   clientMsg({ type: "reactions", counts: { laugh: 3, fire: 1 } }),
   clientMsg({ type: "favouriteVote", step: "s4" }),
   clientMsg({ type: "comment", text: "lol" }),
@@ -61,8 +65,8 @@ const serverSamples: ServerMessage[] = [
   serverMsg({ type: "progress", done: 7, total: 8 }),
   serverMsg({ type: "story", index: 0, total: 3, steps: [{ id: "a", kind: "prompt", text: "x" }, { id: "b", kind: "drawing", drawing }], startAt: 5, canAdvance: true }),
   serverMsg({ type: "revealStep", story: 0, step: 1, at: 10 }),
-  serverMsg({ type: "unmask", story: 0, authors: [{ step: "a", player: "p1" }], points: [{ player: "p1", points: 10 }], reactions: [{ step: "a", nailed: 1, funny: 0 }] }),
-  serverMsg({ type: "results", scores: [{ player: "p1", points: 10 }], awards: [{ award: "bestDerailment", players: ["p1"], count: 2 }], favourites: [] }),
+  serverMsg({ type: "unmask", story: 0, authors: [{ step: "a", player: "p1" }], points: [{ player: "p1", points: 10 }], reactions: [{ step: "a", up: 1, down: 0, match: 2, matched: true }] }),
+  serverMsg({ type: "results", scores: [{ player: "p1", points: 10 }], awards: [{ award: "mostLiked", players: ["p1"], count: 2 }], favourites: [] }),
   serverMsg({ type: "commentPosted", from: "p1", name: "K", text: "hi", at: 3 }),
   serverMsg({ type: "reactionsPosted", counts: { laugh: 4 } }),
   serverMsg({ type: "error", code: "notHost", message: "Only the host can do that" }),
@@ -117,6 +121,26 @@ describe("malformed messages are rejected, not crashed on", () => {
     }));
     const r = parseClientMessage({ v: PROTOCOL_VERSION, type: "submitDrawing", round: 1, drawing: { fv: 1, bg: "#ffffff", ops, dur: 10 } });
     expect(r.ok).toBe(false);
+  });
+});
+
+describe("animated drawings", () => {
+  const frame = { ops: [{ k: "stroke" as const, id: 0, tool: "pen" as const, color: "#000000", size: 0.01, opacity: 1, pts: [[0.3, 0.3, 0.5, 0], [0.4, 0.4, 0.5, 50]] as [number, number, number, number][] }], dur: 60 };
+  it("accepts extra frames and counts their points", () => {
+    const d: Drawing = { ...drawing, frames: [frame, frame] };
+    expect(checkDrawing(d)).toBeNull();
+    expect(countPoints(d)).toBe(countPoints(drawing) + 4);
+    expect(drawingFrames(d)).toHaveLength(3);
+    expect(isAnimated(d)).toBe(true);
+    expect(isAnimated(drawing)).toBe(false);
+  });
+  it("rejects too many frames, bad frames, and too many points across frames", () => {
+    expect(checkDrawing({ ...drawing, frames: Array.from({ length: LIMITS.maxFrames }, () => frame) })).not.toBeNull();
+    expect(checkDrawing({ ...drawing, frames: [{ ops: [], dur: 0, extra: 1 }] })).not.toBeNull();
+    const pts = Array.from({ length: LIMITS.maxPointsPerStroke }, (_, i) => [0.5, 0.5, 0.5, i] as [number, number, number, number]);
+    const big = { ops: [{ ...frame.ops[0]!, pts }], dur: 10 };
+    const frames = Array.from({ length: Math.ceil(LIMITS.maxPointsPerDrawing / LIMITS.maxPointsPerStroke) }, () => big);
+    expect(checkDrawing({ ...drawing, frames })).toMatch(/points/);
   });
 });
 

@@ -14,6 +14,7 @@ import { Icon } from "./Icon.js";
 import { QrCode } from "./QrCode.js";
 import { BigFavourite, BigResults, BigRound, BigStory } from "./RevealScreens.js";
 import { FatalScreen, Splash } from "./Screens.js";
+import { SoundControl, useRoomSounds } from "./SoundControl.js";
 import { SettingsSummary } from "./SettingsSummary.js";
 
 /** Column and row counts for the roster grid, handed to the stylesheet as CSS variables. */
@@ -31,6 +32,7 @@ export function BigScreen({ code }: { code: string }) {
   const { view, serverNow } = useRoom({ code, role: "display" });
   const joinBase = useJoinBase();
   useWakeLock(true);
+  useRoomSounds(view, serverNow);
 
   if (view.fatal) return <FatalScreen fatal={view.fatal} big />;
   if (!view.welcomed) return <Splash big text={S.screen.connecting} showExit />;
@@ -38,7 +40,15 @@ export function BigScreen({ code }: { code: string }) {
   return (
     <>
       <ReconnectBanner status={view.status} welcomed={view.welcomed} />
-      {view.phase === "lobby" ? <ScreenLobby code={code} view={view} joinBase={joinBase} /> : <ScreenInGame view={view} serverNow={serverNow} />}
+      <SoundControl />
+      {view.phase === "lobby" ? (
+        <ScreenLobby code={code} view={view} joinBase={joinBase} />
+      ) : (
+        <>
+          <ScreenInGame view={view} serverNow={serverNow} />
+          <JoinCorner code={code} joinBase={joinBase} />
+        </>
+      )}
     </>
   );
 }
@@ -130,4 +140,17 @@ function ScreenInGame({ view, serverNow }: { view: RoomView; serverNow: () => nu
     default:
       return null;
   }
+}
+
+/** During a game: a small QR code and the room code in a corner, so anyone can join late or come back. */
+function JoinCorner({ code, joinBase }: { code: string; joinBase: JoinBase }) {
+  return (
+    <aside className="join-corner" aria-label={S.screen.rejoin}>
+      <QrCode text={joinUrl(joinBase.base, code)} label={`QR code to join room ${code}`} className="qr join-corner-qr" />
+      <div className="join-corner-text">
+        <span className="lbl">{S.screen.rejoin}</span>
+        <span className="join-corner-code">{code}</span>
+      </div>
+    </aside>
+  );
 }

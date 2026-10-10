@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { LIMITS, PROMPT_PACKS, VOTING_MODES, type PromptSource, type Settings } from "@dtg/protocol";
+import { LIMITS, PROMPT_PACKS, type PromptSource, type Settings, type VotingMode } from "@dtg/protocol";
 import { botCount, playingPlayers, presentPlayers, type RoomView } from "../room-state.js";
 import { S } from "../strings.js";
 import { Icon } from "./Icon.js";
@@ -10,6 +10,7 @@ const DRAW_TIMES = [30, 45, 60, 90, 120, 180, 240, 300, 420, 600];
 const GUESS_TIMES = [15, 20, 30, 40, 60, 90, 120, 180];
 /** From "everyone writes" to "nobody writes". */
 const SOURCES: readonly PromptSource[] = ["players", "mix", "packs"];
+const VOTINGS: readonly VotingMode[] = ["reactions", "both", "favourite", "none"];
 
 /** The next or previous value in a list of choices, starting from the closest one to `value`. */
 function stepIn(list: readonly number[], value: number, dir: 1 | -1): number {
@@ -70,7 +71,6 @@ export function SettingsSheet(props: { view: RoomView; onChange: (s: Partial<Set
   const s = view.settings;
   const closeRef = useRef<HTMLButtonElement>(null);
   const playing = playingPlayers(view).length;
-  const cap = Math.min(s.generations, Math.max(playing, LIMITS.minGenerations));
   const bots = botCount(view);
   const full = presentPlayers(view).length >= LIMITS.maxPlayers;
 
@@ -118,13 +118,13 @@ export function SettingsSheet(props: { view: RoomView; onChange: (s: Partial<Set
 
         <Section title={S.settings.roundsLabel}>
           <Stepper
-            label={S.settings.rounds(s.generations)}
+            label={S.settings.generations(s.generations)}
             what={S.settings.roundsLabel.toLowerCase()}
             value={String(s.generations)}
             onLess={s.generations > LIMITS.minGenerations ? () => onChange({ generations: s.generations - 1 }) : null}
             onMore={s.generations < LIMITS.maxGenerations ? () => onChange({ generations: s.generations + 1 }) : null}
           />
-          {cap < s.generations ? <p className="muted small">{S.settings.roundsHint(playing, cap)}</p> : null}
+          <p className="muted small">{S.settings.roundsHint(s.generations, playing)}</p>
         </Section>
 
         <Section title={S.settings.timersLabel}>
@@ -135,7 +135,8 @@ export function SettingsSheet(props: { view: RoomView; onChange: (s: Partial<Set
 
         <Segmented label={S.settings.promptSourceLabel} options={SOURCES} names={S.settings.promptSources} value={s.promptSource} onPick={(promptSource) => onChange({ promptSource })} />
         {s.promptSource !== "players" ? <Segmented label={S.settings.packLabel} options={PROMPT_PACKS} names={S.settings.packs} value={s.pack} onPick={(pack) => onChange({ pack })} /> : null}
-        <Segmented label={S.settings.votingLabel} options={VOTING_MODES} names={S.settings.votings} value={s.voting} onPick={(voting) => onChange({ voting })} />
+        <Segmented label={S.settings.votingLabel} options={VOTINGS} names={S.settings.votings} value={s.voting} onPick={(voting) => onChange({ voting })} />
+        <p className="muted small">{S.settings.votingHint}</p>
 
         <label className="toggle-row">
           <span className="grow">

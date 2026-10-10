@@ -28,6 +28,10 @@ const page = (script) => `<!doctype html>
 <meta name="color-scheme" content="dark">
 <title>Drawing Telephone</title>
 <link rel="icon" href="${favicon}">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&display=swap">
@@ -57,7 +61,23 @@ const options = {
   logLevel: "info",
 };
 
+// "Add to Home screen" on Android opens the game full screen, like an app.
+const iconSvg =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#FF7A45"/><path d="M150 370l16-80 144-144 64 64-144 144z" fill="none" stroke="#111214" stroke-width="30" stroke-linejoin="round"/></svg>';
+const manifest = {
+  name: "Drawing Telephone",
+  short_name: "Drawing Tel.",
+  start_url: "/",
+  display: "fullscreen",
+  orientation: "any",
+  background_color: "#111214",
+  theme_color: "#111214",
+  icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any maskable" }],
+};
+
 function emit(result) {
+  writeFileSync(join(out, "manifest.webmanifest"), JSON.stringify(manifest, null, 2));
+  writeFileSync(join(out, "icon.svg"), iconSvg);
   const file = Object.keys(result.metafile.outputs).map((f) => basename(f)).find((f) => f.endsWith(".js"));
   if (!file) throw new Error("esbuild produced no script");
   writeFileSync(join(out, "index.html"), page(file));

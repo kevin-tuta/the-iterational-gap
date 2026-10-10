@@ -16,16 +16,18 @@ function run(opts: SimOptions) {
   return r;
 }
 
-const allowedRepeats = (n: number, generations: number) => (n % 2 === 1 && generations >= n ? ODD_FULL_REPEATS[n]! : 0);
+/** Repeats allowed for a story of `steps` steps: none, except full-length odd games, and anything once players come back to stories. */
+const allowedRepeats = (n: number, steps: number) => (steps > n ? Number.MAX_SAFE_INTEGER : n % 2 === 1 && steps >= n ? (ODD_FULL_REPEATS[n] ?? n) : 0);
 
 describe("simulated games", () => {
   it("undisturbed games, 3–20 players × 40 seeds: rules hold and repeats are minimal", () => {
     let games = 0;
     for (let n = 3; n <= 20; n++) {
       for (let seed = 1; seed <= 40; seed++) {
-        const generations = 3 + ((seed * 7 + n) % 8);
+        const generations = 1 + ((seed * 7 + n) % 6);
         const r = run({ seed: seed * 1000 + n, players: n, generations, withDisplay: seed % 3 === 0, promptSource: (["players", "packs", "mix"] as const)[seed % 3] });
-        expect(r.repeats).toBeLessThanOrEqual(allowedRepeats(n, Math.min(generations, n)));
+        expect(r.repeats).toBeLessThanOrEqual(allowedRepeats(n, 1 + 2 * generations));
+        expect(r.room.state.game!.totalRounds).toBe(1 + 2 * generations);
         games++;
       }
     }
@@ -40,7 +42,7 @@ describe("simulated games", () => {
         const r = run({
           seed: seed * 7919 + n,
           players: n,
-          generations: 10,
+          generations: 1 + (seed % 6),
           dropRate: (seed % 4) * 0.01,
           rejoinRate: 0.2,
           lateJoiners: seed % 3,

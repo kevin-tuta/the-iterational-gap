@@ -46,7 +46,7 @@ export function replanGame(game: GameState, fromRound: number, rng: Rng): { repe
   for (let r = fromRound; r < game.totalRounds; r++) kinds.push(roundKind(r));
   game.plan = game.plan.slice(0, fromRound);
   if (kinds.length === 0) return { repeats: 0, skips: 0, idles: 0 };
-  const plan = planRounds({ players: game.active, chains: history, usedPairs: [...game.usedPairs, ...extraPairs], rounds: kinds, rng });
+  const plan = planRounds({ players: game.active, chains: history, usedPairs: [...game.usedPairs, ...extraPairs], rounds: kinds, rng, revisit: game.revisit === true });
   for (const row of plan.rounds) {
     const rec: Record<string, string | null> = {};
     for (const [c, p] of Object.entries(row)) rec[c] = p;

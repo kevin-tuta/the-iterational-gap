@@ -6,7 +6,7 @@ export const VOTING_MODES = ["reactions", "favourite", "both", "none"] as const;
 export const PROMPT_PACKS = ["classic", "silly", "animals"] as const;
 
 export const SettingsSchema = z.object({
-  /** Steps per chain including the opening prompt. Capped at the player count and 10. */
+  /** Draw-and-guess pairs after the opening prompt: a story has 1 + 2 × generations steps, whatever the player count. */
   generations: z.number().int().min(LIMITS.minGenerations).max(LIMITS.maxGenerations),
   promptSeconds: z.number().int().min(15).max(180),
   drawSeconds: z.number().int().min(20).max(600),
@@ -21,15 +21,22 @@ export type PromptSource = Settings["promptSource"];
 export type VotingMode = Settings["voting"];
 
 export const DEFAULT_SETTINGS: Settings = {
-  generations: 8,
+  generations: 3,
   promptSeconds: 45,
   drawSeconds: 90,
   guessSeconds: 40,
   promptSource: "mix",
   pack: "classic",
-  voting: "both",
+  // Thumbs (and match) on every step; the end-of-game favourite vote is the host's choice.
+  voting: "reactions",
   familyMode: false,
 };
+
+/** Steps in each story (the opening prompt, then a drawing and a guess per generation). */
+export function storyLength(generations: number): number {
+  const g = Math.min(LIMITS.maxGenerations, Math.max(LIMITS.minGenerations, Math.round(generations)));
+  return 1 + 2 * g;
+}
 
 export function votingHasReactions(v: VotingMode): boolean {
   return v === "reactions" || v === "both";

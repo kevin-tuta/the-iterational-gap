@@ -61,7 +61,7 @@ describe("fresh schedules, 3 to 20 players", () => {
         for (let seed = 1; seed <= 10; seed++) {
           const s = freshSchedule(ids(n), g, createRng(seed + 100 * g + n));
           const a = auditSchedule(s.rounds);
-          expect(a).toEqual({ doubleTouches: 0, doubleBookings: 0, repeats: 0 });
+          expect(a).toEqual({ doubleTouches: 0, doubleBookings: 0, repeats: 0, selfFollows: 0 });
         }
       }
     }
@@ -144,3 +144,26 @@ describe("regeneration", () => {
     expect(plan.rounds[0]![1]).not.toBeNull();
   });
 });
+
+describe("stories longer than the player count", () => {
+  it("3–8 players, up to 13 steps: everyone works every round, nobody follows themselves", () => {
+    for (let n = 3; n <= 8; n++) {
+      for (const steps of [n + 1, 9, 13]) {
+        if (steps <= n) continue;
+        for (let seed = 1; seed <= 15; seed++) {
+          const s = freshSchedule(ids(n), steps, createRng(seed * 31 + n * 7 + steps));
+          expect(s.rounds).toHaveLength(steps);
+          const a = auditSchedule(s.rounds);
+          expect(a.doubleBookings).toBe(0);
+          expect(a.selfFollows).toBe(0);
+          for (const round of s.rounds) {
+            expect(Object.values(round).filter((p) => p !== null)).toHaveLength(n);
+          }
+          // The first n rounds still touch every chain once each.
+          expect(auditSchedule(s.rounds.slice(0, n)).doubleTouches).toBe(0);
+        }
+      }
+    }
+  });
+});
+

@@ -9,7 +9,8 @@ import { ODD_FULL_REPEATS, ODD_FULL_TABLES } from "./odd-tables.js";
  * chain sits a round out). Rules, in priority order:
  *
  *   hard  every active player works on at most one chain per round
- *   hard  no player touches the same chain twice
+ *   hard  no player touches the same chain twice (with `revisit`, for stories longer than the player
+ *         count: never twice in a row, and coming back is avoided while someone new is free)
  *   hard  a chain is only given to someone when it has the content they need
  *         (a guesser needs a drawing to look at)
  *   soft  every player works every round and every chain advances every round
@@ -47,6 +48,8 @@ export interface PlanRequest {
   rng: Rng;
   /** Maximum randomized attempts (default 16). */
   attempts?: number;
+  /** Stories are longer than the player count: a player may come back to a chain, just not right after themselves. */
+  revisit?: boolean;
 }
 
 export type PlannedRound = Record<number, string | null>;
@@ -66,6 +69,8 @@ const REPEAT = 50;
 const SKIP = 1000;
 const SKIP_AGAIN = 400;
 const IDLE = 5000;
+/** Per earlier step on the chain, when coming back to it is allowed. Cheaper than leaving someone idle. */
+const REVISIT = 300;
 
 export const pairKey = (from: string, to: string): string => `${from}>${to}`;
 
@@ -75,7 +80,11 @@ function needsContent(kind: RoundKind, c: { hasText: boolean; hasDrawing: boolea
 
 function planOnce(req: PlanRequest, rng: Rng): PlanResult {
   const players = req.players;
-  const chains = req.chains.map((c) => ({ ...c, touched: new Set(c.touched) }));
+  const chains = req.chains.map((c) => {
+    const touched = new Map<string, number>();
+    for (const p of c.touched) touched.set(p, (touched.get(p) ?? 0) + 1);
+    return { ...c, touched };
+  });
   const used = new Set(req.usedPairs);
   const out: PlannedRound[] = [];
   let repeats = 0;
@@ -95,8 +104,9 @@ function planOnce(req: PlanRequest, rng: Rng): PlanResult {
         if (i < P && j < C) {
           const pl = players[i]!;
           const ch = chains[j]!;
-          if (ch.touched.has(pl) || !needsContent(kind, ch)) row[j] = FORBID;
-          else row[j] = (ch.last !== null && used.has(pairKey(ch.last, pl)) ? REPEAT : 0) + noise;
+          const before = ch.touched.get(pl) ?? 0;
+          if (!needsContent(kind, ch) || ch.last === pl || (before > 0 && !req.revisit)) row[j] = FORBID;
+          else row[j] = before * REVISIT + (ch.last !== null && used.has(pairKey(ch.last, pl)) ? REPEAT : 0) + noise;
         } else if (i >= P && j < C) {
           row[j] = SKIP + SKIP_AGAIN * chains[j]!.skips + noise;
         } else if (i < P && j >= C) {
@@ -122,7 +132,7 @@ function planOnce(req: PlanRequest, rng: Rng): PlanResult {
         if (used.has(k)) repeats++;
         used.add(k);
       }
-      ch.touched.add(pl);
+      ch.touched.set(pl, (ch.touched.get(pl) ?? 0) + 1);
       ch.last = pl;
       if (kind === "draw") ch.hasDrawing = true;
       else ch.hasText = true;
@@ -235,7 +245,7 @@ function cyclicRounds(seats: readonly string[], seq: readonly number[]): Planned
  */
 export function freshSchedule(players: readonly string[], generations: number, rng: Rng): FreshSchedule {
   const n = players.length;
-  if (generations > n) throw new Error(`generations (${generations}) cannot exceed players (${n})`);
+  if (generations > n) return longSchedule(players, generations, rng);
   const seats = shuffle(players, rng);
   if (n % 2 === 0) return { rounds: cyclicRounds(seats, williamsSequence(n).slice(0, generations)), repeats: 0 };
   if (generations <= n - 1) {
@@ -253,8 +263,22 @@ export function freshSchedule(players: readonly string[], generations: number, r
     });
     return { rounds, repeats: ODD_FULL_REPEATS[n] ?? 0 };
   }
-  // Not reachable with the 10-generation cap (odd n ≥ 11 always has generations ≤ n − 1),
-  // but kept so the generator never fails: greedy optimal-assignment planning.
+  // Odd n ≥ 11 at full length (no precomputed table): a perfect cyclic schedule for the first n − 1
+  // rounds, then the last round planned by optimal assignment, which repeats only a few hand-offs.
+  const head = partialSequencing(n, n - 1, rng);
+  if (head) {
+    const rounds = cyclicRounds(seats, head);
+    const chains: ChainHistory[] = Object.keys(rounds[0]!).map((cs) => {
+      const c = Number(cs);
+      const touched = rounds.map((r) => r[c]!).filter((p): p is string => p !== null);
+      return { id: c, touched, last: touched[touched.length - 1] ?? null, hasText: true, hasDrawing: true, skips: 0 };
+    });
+    const usedPairs: string[] = [];
+    for (const ch of chains) for (let i = 1; i < ch.touched.length; i++) usedPairs.push(pairKey(ch.touched[i - 1]!, ch.touched[i]!));
+    const tail = planRounds({ players: seats, chains, usedPairs, rounds: [roundKind(n - 1)], rng, attempts: 60 });
+    return { rounds: [...rounds, ...tail.rounds], repeats: tail.repeats };
+  }
+  // Fallback so the generator never fails: greedy optimal-assignment planning.
   const row0: PlannedRound = {};
   seats.forEach((p, c) => (row0[c] = p));
   const chains: ChainHistory[] = seats.map((p, c) => ({ id: c, touched: [p], last: p, hasText: true, hasDrawing: false, skips: 0 }));
@@ -264,12 +288,36 @@ export function freshSchedule(players: readonly string[], generations: number, r
   return { rounds: [row0, ...plan.rounds], repeats: plan.repeats };
 }
 
+/**
+ * A schedule for stories longer than the player count: the first `n` rounds as usual (everyone touches every
+ * chain once), then more rounds where people come back to chains, never right after themselves.
+ */
+function longSchedule(players: readonly string[], steps: number, rng: Rng): FreshSchedule {
+  const n = players.length;
+  const head = freshSchedule(players, n, rng);
+  const chains: ChainHistory[] = Object.keys(head.rounds[0]!).map((cs) => {
+    const c = Number(cs);
+    const touched = head.rounds.map((r) => r[c]!).filter((p): p is string => p !== null);
+    // After n ≥ 3 rounds every chain holds a prompt and a drawing.
+    return { id: c, touched, last: touched[touched.length - 1] ?? null, hasText: true, hasDrawing: true, skips: 0 };
+  });
+  const usedPairs: string[] = [];
+  for (const ch of chains) for (let i = 1; i < ch.touched.length; i++) usedPairs.push(pairKey(ch.touched[i - 1]!, ch.touched[i]!));
+  const kinds: RoundKind[] = [];
+  for (let r = n; r < steps; r++) kinds.push(roundKind(r));
+  const tail = planRounds({ players, chains, usedPairs, rounds: kinds, rng, attempts: 40, revisit: true });
+  return { rounds: [...head.rounds, ...tail.rounds], repeats: head.repeats + tail.repeats };
+}
+
 /** Counts predecessor repeats and rule violations in a complete schedule (used by tests and simulations). */
 export function auditSchedule(rounds: readonly PlannedRound[]): {
   doubleTouches: number;
   doubleBookings: number;
   repeats: number;
+  /** A player working right after themselves on a chain (never allowed). */
+  selfFollows: number;
 } {
+  let selfFollows = 0;
   const touched = new Map<number, Set<string>>();
   const last = new Map<number, string>();
   const pairs = new Set<string>();
@@ -288,6 +336,7 @@ export function auditSchedule(rounds: readonly PlannedRound[]): {
       t.add(p);
       touched.set(c, t);
       const prev = last.get(c);
+      if (prev === p) selfFollows++;
       if (prev !== undefined) {
         const k = pairKey(prev, p);
         if (pairs.has(k)) repeats++;
@@ -296,5 +345,5 @@ export function auditSchedule(rounds: readonly PlannedRound[]): {
       last.set(c, p);
     }
   }
-  return { doubleTouches, doubleBookings, repeats };
+  return { doubleTouches, doubleBookings, repeats, selfFollows };
 }

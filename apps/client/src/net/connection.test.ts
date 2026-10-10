@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closeCodeFor, serverMsg, DEFAULT_SETTINGS, type ErrorCode, type ServerMessage } from "@dtg/protocol";
+import { PROTOCOL_VERSION, closeCodeFor, serverMsg, DEFAULT_SETTINGS, type ErrorCode, type ServerMessage } from "@dtg/protocol";
 import { RoomConnection, type ConnectionStatus, type SocketLike } from "./connection.js";
 
 class FakeSocket implements SocketLike {
@@ -73,7 +73,7 @@ describe("RoomConnection", () => {
     t.conn.start();
     const s = t.sockets[0]!;
     s.open();
-    expect(s.sent[0]).toEqual({ v: 1, type: "join", role: "player", name: "Ann" });
+    expect(s.sent[0]).toEqual({ v: PROTOCOL_VERSION, type: "join", role: "player", name: "Ann" });
     s.receive(welcome("t".repeat(32)));
     expect(t.token()).toBe("t".repeat(32));
     expect(t.statuses.at(-1)).toBe("open");
@@ -84,7 +84,7 @@ describe("RoomConnection", () => {
     const t = setup({ name: "Ann", token: "x".repeat(32) });
     t.conn.start();
     t.sockets[0]!.open();
-    expect(t.sockets[0]!.sent[0]).toEqual({ v: 1, type: "join", role: "player", name: "Ann", token: "x".repeat(32) });
+    expect(t.sockets[0]!.sent[0]).toEqual({ v: PROTOCOL_VERSION, type: "join", role: "player", name: "Ann", token: "x".repeat(32) });
   });
 
   it("a big screen joins as a display with no name or token", () => {
@@ -105,7 +105,7 @@ describe("RoomConnection", () => {
     });
     conn.start();
     sockets[0]!.open();
-    expect(sockets[0]!.sent[0]).toEqual({ v: 1, type: "join", role: "display" });
+    expect(sockets[0]!.sent[0]).toEqual({ v: PROTOCOL_VERSION, type: "join", role: "display" });
   });
 
   it("reconnects after an ordinary drop and rejoins with the saved token", () => {
@@ -119,7 +119,7 @@ describe("RoomConnection", () => {
       setTimeout(() => {
         expect(t.sockets).toHaveLength(2);
         t.sockets[1]!.open();
-        expect(t.sockets[1]!.sent[0]).toEqual({ v: 1, type: "join", role: "player", name: "Ann", token: "t".repeat(32) });
+        expect(t.sockets[1]!.sent[0]).toEqual({ v: PROTOCOL_VERSION, type: "join", role: "player", name: "Ann", token: "t".repeat(32) });
         resolve();
       }, 5),
     );

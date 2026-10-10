@@ -158,7 +158,7 @@ export function simulate(opts: SimOptions): SimResult {
   send(h0, {
     type: "updateSettings",
     settings: {
-      generations: opts.generations ?? 10,
+      generations: opts.generations ?? 4,
       promptSource: opts.promptSource ?? "mix",
       voting: opts.voting ?? "both",
       drawSeconds: 60,
@@ -251,7 +251,7 @@ export function simulate(opts: SimOptions): SimResult {
         for (const d of players) {
           if (!d.connected || d.votedStory === game.reveal.story || rng.next() < 0.3) continue;
           d.votedStory = game.reveal.story;
-          const votes = d.storySteps.filter(() => rng.next() < 0.4).map((st) => ({ step: st.id, reaction: rng.next() < 0.5 ? ("nailed" as const) : ("funny" as const) }));
+          const votes = d.storySteps.filter(() => rng.next() < 0.4).map((st) => ({ step: st.id, reaction: rng.next() < 0.4 ? ("up" as const) : rng.next() < 0.5 ? ("down" as const) : ("match" as const) }));
           send(d, { type: "storyVotes", story: game.reveal.story, votes });
           if (rng.next() < 0.1) send(d, { type: "reactions", counts: { laugh: 2 } });
         }
@@ -296,7 +296,8 @@ export function simulate(opts: SimOptions): SimResult {
       let haveDrawing = false;
       for (const st of ch.steps) {
         if (st.author) {
-          if (authors.has(st.author)) violations.push(`player ${st.author} touched chain ${ch.id} twice`);
+          if (authors.has(st.author) && !game.revisit) violations.push(`player ${st.author} touched chain ${ch.id} twice`);
+          if (st.author === last && !st.skipped) violations.push(`player ${st.author} followed themselves on chain ${ch.id}`);
           authors.add(st.author);
           const r = byRound.get(st.round) ?? new Set<string>();
           if (r.has(st.author)) violations.push(`player ${st.author} worked two chains in round ${st.round}`);

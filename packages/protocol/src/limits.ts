@@ -2,8 +2,9 @@
 export const LIMITS = {
   minPlayers: 3,
   maxPlayers: 30,
-  maxGenerations: 10,
-  minGenerations: 3,
+  /** Generations = draw-and-guess pairs after the opening prompt, so a story has 1 + 2 × generations steps. */
+  maxGenerations: 6,
+  minGenerations: 1,
   nameMax: 24,
   promptMax: 80,
   guessMax: 80,
@@ -13,7 +14,10 @@ export const LIMITS = {
   /** Minimum gap between emoji-reaction bundles from one player. */
   reactionGapMs: 2000,
   maxOps: 4000,
+  /** Frames in an animated drawing (the picture itself plus up to 7 more). */
+  maxFrames: 8,
   maxPointsPerStroke: 4000,
+  /** Across all frames of a drawing. */
   maxPointsPerDrawing: 24000,
   maxDrawingMs: 30 * 60 * 1000,
   /** Largest encoded message the server accepts (bytes). Cloudflare allows 1 MiB. */

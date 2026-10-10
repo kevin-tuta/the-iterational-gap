@@ -1,14 +1,14 @@
 import { votingHasFavourite, votingHasReactions } from "@dtg/protocol";
 import type { Ctx, Feature } from "../../shared/context.js";
 import type { VoteRecord } from "../../shared/types.js";
-import { chainById, setPhase, storySteps } from "../../shared/view.js";
+import { chainById, matchInfo, setPhase, storySteps } from "../../shared/view.js";
 
 /** How long the room waits for each device's batched story votes. */
 export const VOTE_COLLECT_SECONDS = 6;
 export const FAVOURITE_SECONDS = 40;
 
 /**
- * Quick reactions and the final favourite vote.
+ * Story votes (thumbs up or down on any step, "match" on a guess) and the final favourite vote.
  *
  * Mock votes: every device shows voting controls on every step, including the player's own,
  * and sends those votes like any other. The server discards a vote on your own step here, and
@@ -26,14 +26,26 @@ export const voting: Feature = {
       if (!game || !r || !voter || s.phase !== "unmask" || !r.collecting || msg.story !== r.story) return;
       if (voter.status !== "playing" || game.votedThisStory.includes(voter.id)) return;
       const chain = chainById(game, r.order[r.story]!);
-      const steps = new Map(storySteps(chain).map((st) => [st.id, st]));
-      const seen = new Set<string>();
+      const list = storySteps(chain);
+      const index = new Map(list.map((st, i) => [st.id, i]));
+      const thumbed = new Set<string>();
+      const matched = new Set<string>();
       for (const v of msg.votes) {
-        const st = steps.get(v.step);
-        const key = `${v.step}:${v.reaction}`;
-        if (!st || seen.has(key)) continue;
-        seen.add(key);
-        if (st.author === voter.id) continue; // mock vote: accepted, then discarded
+        const i = index.get(v.step);
+        if (i === undefined) continue;
+        const st = list[i]!;
+        if (v.reaction === "match") {
+          // Only a guess that follows a drawing, once per voter; the drawer and the guesser are mock votes.
+          const info = matchInfo(list, i);
+          if (!info || matched.has(v.step)) continue;
+          matched.add(v.step);
+          if (st.author === voter.id || info.drawer === voter.id) continue;
+        } else {
+          // One thumb per step: the first one counts.
+          if (thumbed.has(v.step)) continue;
+          thumbed.add(v.step);
+          if (st.author === voter.id) continue; // mock vote: accepted, then discarded
+        }
         game.votes.push({ story: r.story, voter: voter.id, step: v.step, reaction: v.reaction });
       }
       game.votedThisStory.push(voter.id);
@@ -66,7 +78,7 @@ export const voting: Feature = {
         setPhase(ctx, "unmask", VOTE_COLLECT_SECONDS);
         ctx.broadcast({ type: "progress", done: 0, total: eligibleVoters(ctx).length });
       } else {
-        ctx.emit({ type: "storyVotesClosed", story: e.story, votes: [] });
+        ctx.emit({ type: "storyVotesClosed", story: e.story, votes: [], voters: [] });
       }
     },
 
@@ -110,7 +122,7 @@ function closeStoryVotes(ctx: Ctx): void {
   ctx.state.closeAt = null;
   ctx.state.deadline = null;
   const votes: VoteRecord[] = game.votes.filter((v) => v.story === r.story);
-  ctx.emit({ type: "storyVotesClosed", story: r.story, votes });
+  ctx.emit({ type: "storyVotesClosed", story: r.story, votes, voters: [...game.votedThisStory] });
 }
 
 function closeFavourites(ctx: Ctx): void {
