@@ -37,8 +37,6 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   /** Clock sync: a few round-trips on join and reconnect. */
   msg("timeSync", { clientSent: z.number() }),
   msg("updateSettings", { settings: SettingsSchema.partial() }),
-  /** Change your own avatar (any phase). */
-  msg("setAvatar", { avatar: AvatarSchema }),
   msg("startGame", {}),
   msg("submitPrompt", {
     round: z.number().int().min(0),
@@ -59,6 +57,10 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   msg("kick", { player: PlayerIdSchema }),
   msg("leave", {}),
   msg("playAgain", {}),
+  /** Testing: the host adds a computer player to the lobby (it prompts, draws, guesses and votes by itself). */
+  msg("addBot", {}),
+  /** Testing: the host removes every computer player from the lobby. */
+  msg("removeBots", {}),
 ]);
 export type ClientMessage = z.infer<typeof ClientMessageSchema>;
 export type ClientMessageType = ClientMessage["type"];

@@ -1,7 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
-import type { Avatar as AvatarData, Drawing, PublicPlayer } from "@dtg/protocol";
-import { renderDrawing } from "@dtg/drawing";
-import { presetSvg } from "../preset-avatars.js";
+import type { PublicPlayer } from "@dtg/protocol";
 
 /** Colour-blind-safe palette (Okabe-Ito). Text colour is chosen per swatch for contrast; the initial, not the colour, identifies a player. */
 const PALETTE = [
@@ -23,50 +20,16 @@ export function swatchFor(id: string): (typeof PALETTE)[number] {
 
 export const initialOf = (name: string): string => Array.from(name.trim())[0]?.toUpperCase() ?? "?";
 
-/** A player's picture: their ready-made or drawn avatar, otherwise a coloured initial. */
+/** A player's picture: their selfie if they sent one, otherwise a coloured initial. (Drawn and gallery avatars arrive with milestone 6.) */
 export function Avatar({ player, size }: { player: PublicPlayer; size: number }) {
-  return <AvatarImage avatar={player.avatar} name={player.name} colorKey={player.id} size={size} />;
-}
-
-/**
- * Any avatar at `size` CSS pixels. The outer element is always `.avatar`, so layouts that resize it
- * (big-screen tiles) resize every kind; the picture inside fills it.
- */
-export function AvatarImage({ avatar, name, colorKey, size }: { avatar: AvatarData | null; name: string; colorKey: string; size: number }) {
   const style = { width: size, height: size, fontSize: Math.round(size * 0.46) };
-  if (avatar?.kind === "preset") {
-    return <span className="avatar pic" style={style} aria-hidden="true" dangerouslySetInnerHTML={{ __html: presetSvg(avatar.id) }} />;
+  if (player.avatar.kind === "selfie") {
+    return <img className="avatar" style={style} src={player.avatar.dataUrl} alt="" />;
   }
-  if (avatar?.kind === "drawn") {
-    return (
-      <span className="avatar pic" style={style} aria-hidden="true">
-        <DrawnPicture drawing={avatar.drawing} />
-      </span>
-    );
-  }
-  const { bg, fg } = swatchFor(colorKey);
+  const { bg, fg } = swatchFor(player.id);
   return (
     <span className="avatar" style={{ ...style, background: bg, color: fg }} aria-hidden="true">
-      {initialOf(name)}
+      {initialOf(player.name)}
     </span>
   );
-}
-
-/** Pixels the drawn avatar is rendered at: sharp up to about 90 CSS px on a 2× screen. */
-const RENDER_PX = 192;
-
-function DrawnPicture({ drawing }: { drawing: Drawing }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  // Roster updates bring a new object each time; repaint only when the picture really changed.
-  const key = useMemo(() => JSON.stringify(drawing), [drawing]);
-  useEffect(() => {
-    const canvas = ref.current;
-    if (!canvas) return;
-    try {
-      renderDrawing(JSON.parse(key) as Drawing, canvas, RENDER_PX);
-    } catch {
-      // A canvas that can't paint (very old browser) just shows the background.
-    }
-  }, [key]);
-  return <canvas ref={ref} width={RENDER_PX} height={RENDER_PX} style={{ background: drawing.bg }} />;
 }

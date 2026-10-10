@@ -66,8 +66,6 @@ export interface SimResult {
   results: Extract<ServerMessage, { type: "results" }> | null;
   repeats: number;
   disrupted: boolean;
-  /** Players dropped for missing rounds who came back as themselves. */
-  returned: number;
 }
 
 const sampleDrawing = (rng: Rng): Drawing => ({
@@ -89,7 +87,6 @@ export function simulate(opts: SimOptions): SimResult {
   let messages = 0;
   let results: SimResult["results"] = null;
   let disrupted = false;
-  let returned = 0;
   const checkedTypes = new Set<string>();
 
   const deliver = (outs: RoomOutput[]) => {
@@ -219,15 +216,9 @@ export function simulate(opts: SimOptions): SimResult {
         disrupted = true;
         deliver(room.handle({ type: "close", conn: d.conn }, now));
       } else if (!d.connected && rng.next() < (opts.rejoinRate ?? 0.3)) {
-        const wasDropped = room.state.players.find((p) => p.id === d.id)?.status === "left";
-        const before = d.id;
         d.conn = `c${++connSeq}`;
         d.connected = true;
         send(d, { type: "join", role: "player", name: d.name, token: d.token! });
-        if (wasDropped) {
-          if (d.id !== before) violations.push(`dropped player ${before} came back as a new player ${d.id}`);
-          else returned++;
-        }
       }
     }
 
@@ -335,5 +326,5 @@ export function simulate(opts: SimOptions): SimResult {
       if (st?.author === v.voter) violations.push("a mock vote was counted");
     }
   }
-  return { room, ticks, finished: room.state.phase === "results", messages, violations, results, repeats, disrupted, returned };
+  return { room, ticks, finished: room.state.phase === "results", messages, violations, results, repeats, disrupted };
 }

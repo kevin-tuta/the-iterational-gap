@@ -18,13 +18,8 @@ export const LIMITS = {
   maxDrawingMs: 30 * 60 * 1000,
   /** Largest encoded message the server accepts (bytes). Cloudflare allows 1 MiB. */
   maxMessageBytes: 900_000,
-  /**
-   * Largest drawn avatar, as JSON characters. Avatars travel in every roster update to every player,
-   * so they are kept small: clients simplify their drawing to fit (see avatarDrawing in @dtg/drawing).
-   */
-  maxAvatarChars: 10_000,
-  /** Minimum gap between avatar changes from one player. */
-  avatarGapMs: 1000,
+  /** A selfie data URL (small JPEG) used only for the current game. */
+  maxSelfieChars: 200_000,
 } as const;
 
 /** Extra time the server waits past a deadline so auto-submits can arrive. */

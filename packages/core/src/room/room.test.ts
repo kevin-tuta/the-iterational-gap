@@ -81,42 +81,6 @@ describe("lobby", () => {
     expect(h.state.players.find((p) => p.id === id)!.connected).toBe(true);
   });
 
-  it("players join with an avatar and can change it; everyone sees the change", () => {
-    const h = new Harness();
-    h.send("c0", { type: "join", role: "player", name: "Ann", avatar: { kind: "preset", id: "fox" } });
-    h.join("c1", "Ben");
-    h.send("tv", { type: "join", role: "display" });
-    expect(h.state.players[0]!.avatar).toEqual({ kind: "preset", id: "fox" });
-    h.clear();
-    h.send("c1", { type: "setAvatar", avatar: { kind: "drawn", drawing: doodle } });
-    expect(h.state.players[1]!.avatar).toEqual({ kind: "drawn", drawing: doodle });
-    for (const c of ["c0", "c1", "tv"]) expect(h.last(c, "roomUpdate")!.players[1]!.avatar.kind).toBe("drawn");
-  });
-
-  it("avatar changes are throttled, and only players have one", () => {
-    const h = new Harness();
-    h.join("c0", "Ann");
-    h.send("tv", { type: "join", role: "display" });
-    h.send("c0", { type: "setAvatar", avatar: { kind: "preset", id: "cat" } });
-    h.send("c0", { type: "setAvatar", avatar: { kind: "preset", id: "dog" } });
-    expect(h.last("c0", "error")!.code).toBe("rateLimited");
-    expect(h.state.players[0]!.avatar).toEqual({ kind: "preset", id: "cat" });
-    h.now += 1000;
-    h.send("c0", { type: "setAvatar", avatar: { kind: "preset", id: "dog" } });
-    expect(h.state.players[0]!.avatar).toEqual({ kind: "preset", id: "dog" });
-    h.send("tv", { type: "setAvatar", avatar: { kind: "preset", id: "cat" } });
-    expect(h.last("tv", "error")!.code).toBe("notAllowed");
-  });
-
-  it("a returning player keeps the avatar they had", () => {
-    const h = new Harness();
-    h.send("c0", { type: "join", role: "player", name: "Ann", avatar: { kind: "preset", id: "owl" } });
-    const tok = h.tokens.get("c0")!;
-    h.close("c0");
-    h.send("c0b", { type: "join", role: "player", name: "Ann", token: tok });
-    expect(h.state.players[0]!.avatar).toEqual({ kind: "preset", id: "owl" });
-  });
-
   it("host role passes on after a grace period, or at once if the host leaves", () => {
     const { h } = lobbyWith(3);
     h.close("c0");
@@ -253,90 +217,6 @@ describe("rounds", () => {
     expect(drawers[0]).not.toBe("late");
   });
 
-  it("a player dropped for missing rounds comes back as themselves and re-enters like a late joiner", () => {
-    const { h, conns } = lobbyWith(7, 4);
-    h.send("c0", { type: "updateSettings", settings: { generations: 7 } });
-    h.send("c0", { type: "startGame" });
-    expect(h.state.game!.totalRounds).toBe(7);
-    const id = h.ids.get("c6")!;
-    const tok = h.tokens.get("c6")!;
-    h.close("c6"); // phone dies
-    const others = conns.slice(0, 6);
-    const finishRound = (): void => {
-      const round = h.state.game!.round;
-      playRound(h, others);
-      while (h.state.game!.round === round && h.room.nextAlarm() !== null) h.runToAlarm();
-    };
-    finishRound(); // prompts: missed 1
-    expect(h.state.players.find((p) => p.id === id)!.status).toBe("playing");
-    finishRound(); // draw: missed 2, counted as gone
-    const gone = h.state.players.find((p) => p.id === id)!;
-    expect(gone.status).toBe("left");
-    expect(h.state.game!.active).not.toContain(id);
-    h.state.game!.scores[id] = 7; // stand-in for points earned before the drop
-
-    // Back, with the token the phone remembered: same seat, no new player.
-    h.send("c6b", { type: "join", role: "player", name: "Player6", token: tok });
-    expect(h.last("c6b", "welcome")!.you).toBe(id);
-    expect(h.state.players).toHaveLength(7);
-    const back = h.state.players.find((p) => p.id === id)!;
-    expect(back.status).toBe("waiting");
-    expect(back.name).toBe("Player6");
-    expect(back.connected).toBe(true);
-    expect(h.state.game!.pendingJoin).toContain(id);
-
-    // We are in a guessing round already, so they enter at the next one.
-    expect(h.state.phase).toBe("guess");
-    expect(h.last("c6b", "phase")!.task).toEqual({ kind: "wait", reason: "lateJoin" });
-    finishRound(); // guess
-    finishRound(); // draw → next guess: they enter
-    expect(h.state.phase).toBe("guess");
-    expect(h.state.players.find((p) => p.id === id)!.status).toBe("playing");
-    expect(h.state.game!.active).toContain(id);
-    expect(h.last("c6b", "phase")!.task!.kind).toBe("prompt");
-    expect(h.state.game!.scores[id]).toBe(7);
-  });
-
-  it("a player who left mid-game can come back as themselves", () => {
-    const { h, conns } = lobbyWith(4);
-    h.send("c0", { type: "startGame" });
-    playRound(h, conns);
-    const id = h.ids.get("c3")!;
-    const tok = h.tokens.get("c3")!;
-    h.send("c3", { type: "leave" });
-    expect(h.state.players.find((p) => p.id === id)!.status).toBe("left");
-    h.send("c3b", { type: "join", role: "player", name: "Someone", token: tok });
-    expect(h.last("c3b", "welcome")!.you).toBe(id);
-    expect(h.state.players.find((p) => p.id === id)!.name).toBe("Player3");
-    expect(h.state.players).toHaveLength(4);
-  });
-
-  it("a returning player whose name was taken meanwhile gets a unique one", () => {
-    const { h, conns } = lobbyWith(4);
-    h.send("c0", { type: "startGame" });
-    playRound(h, conns);
-    const tok = h.tokens.get("c3")!;
-    h.send("c3", { type: "leave" });
-    h.join("new", "Player3");
-    h.send("c3b", { type: "join", role: "player", token: tok });
-    const names = h.state.players.filter((p) => p.status !== "left").map((p) => p.name);
-    expect(new Set(names.map((n) => n.toLowerCase())).size).toBe(names.length);
-  });
-
-  it("a big screen or phone that reconnects mid-round gets the round's progress at once", () => {
-    const { h } = lobbyWith(3);
-    h.send("tv", { type: "join", role: "display" });
-    h.send("c0", { type: "startGame" });
-    h.send("c1", { type: "submitPrompt", round: 0, text: "a cat" });
-    h.close("tv");
-    h.send("tv2", { type: "join", role: "display" });
-    expect(h.last("tv2", "progress")).toMatchObject({ done: 1, total: 3 });
-    const tok = h.tokens.get("c2")!;
-    h.close("c2");
-    h.send("c2b", { type: "join", role: "player", token: tok });
-    expect(h.last("c2b", "progress")).toMatchObject({ done: 1, total: 3 });
-  });
-
   it("restores from persisted state mid-game", () => {
     const { h, conns } = lobbyWith(4);
     h.send("c0", { type: "startGame" });
@@ -441,13 +321,13 @@ describe("reveal and voting", () => {
     expect(unmask.points).toHaveLength(2);
   });
 
-  it("play again returns everyone to the lobby and keeps their avatars", () => {
+  it("play again returns everyone to the lobby and forgets selfies", () => {
     const { h } = playToReveal(3, "none");
-    h.state.players[0]!.avatar = { kind: "preset", id: "owl" };
+    h.state.players[0]!.avatar = { kind: "selfie", dataUrl: "data:image/jpeg;base64,AAAA" };
     for (let s = 0; s < 3; s++) for (let i = 0; i < 4; i++) h.send("c0", { type: "advanceReveal" });
     h.send("c0", { type: "playAgain" });
     expect(h.state.phase).toBe("lobby");
     expect(h.state.game).toBeNull();
-    expect(h.state.players[0]!.avatar).toEqual({ kind: "preset", id: "owl" });
+    expect(h.state.players[0]!.avatar).toEqual({ kind: "none" });
   });
 });

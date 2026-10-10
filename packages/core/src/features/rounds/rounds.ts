@@ -7,7 +7,6 @@ import type { Ctx, Feature, Sender } from "../../shared/context.js";
 import type { ChainState, GameState, StepState } from "../../shared/types.js";
 import { emptyTally } from "../../shared/types.js";
 import {
-  progressMessage,
   assignedPlayers,
   assignmentOf,
   chainById,
@@ -208,8 +207,9 @@ function markSubmitted(ctx: Ctx, player: string): void {
 }
 
 function broadcastProgress(ctx: Ctx): void {
-  const message = progressMessage(ctx.state);
-  if (message) ctx.broadcast(message);
+  const game = ctx.state.game!;
+  const assigned = assignedPlayers(game);
+  ctx.broadcast({ type: "progress", done: assigned.filter((p) => game.submitted.includes(p)).length, total: assigned.length });
 }
 
 function currentSteps(game: GameState): StepState[] {

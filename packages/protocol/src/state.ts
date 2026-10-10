@@ -10,22 +10,16 @@ export type PlayerId = z.infer<typeof PlayerIdSchema>;
 export const StepIdSchema = z.string().min(1).max(32);
 export type StepId = z.infer<typeof StepIdSchema>;
 
-/** Ready-made avatars that ship with the game (pictures live in the client; only the id travels). */
-export const PRESET_AVATARS = [
-  "cat", "dog", "bear", "frog", "owl", "fox", "panda", "bunny",
-  "robot", "alien", "ghost", "monster", "pumpkin", "octopus", "penguin", "sun",
-] as const;
-export type PresetAvatar = (typeof PRESET_AVATARS)[number];
-
-/** Players draw their own avatar or pick a ready-made one. No photos: nothing personal leaves the device. */
 export const AvatarSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("none") }),
-  z.object({ kind: z.literal("preset"), id: z.enum(PRESET_AVATARS) }),
-  /** Reserved for a shared gallery of drawn avatars (not built yet). */
+  /** A drawn avatar picked from the gallery (stored anonymously in R2). */
   z.object({ kind: z.literal("gallery"), id: z.string().min(1).max(64) }),
+  /** A freshly drawn avatar; saved to the gallery without a name. */
+  z.object({ kind: z.literal("drawn"), drawing: DrawingSchema }),
+  /** A selfie for this game only; never stored after the game. */
   z.object({
-    kind: z.literal("drawn"),
-    drawing: DrawingSchema.refine((d) => JSON.stringify(d).length <= LIMITS.maxAvatarChars, { message: "avatar drawing too large" }),
+    kind: z.literal("selfie"),
+    dataUrl: z.string().max(LIMITS.maxSelfieChars).regex(/^data:image\/(jpeg|webp|png);base64,/),
   }),
 ]);
 export type Avatar = z.infer<typeof AvatarSchema>;
@@ -41,6 +35,8 @@ export const PublicPlayerSchema = z.object({
   connected: z.boolean(),
   /** "waiting" = joined mid-game and enters at the next guessing round (or next game); "left" = gone for good but still credited in the reveal. */
   status: z.enum(["playing", "waiting", "left"]),
+  /** A computer player added for testing. */
+  bot: z.boolean().optional(),
 });
 export type PublicPlayer = z.infer<typeof PublicPlayerSchema>;
 

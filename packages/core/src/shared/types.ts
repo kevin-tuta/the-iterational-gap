@@ -25,6 +25,20 @@ export interface RoomState {
   game: GameState | null;
   /** Reconnect tokens of kicked players; they cannot rejoin this room. */
   banned: string[];
+  /** Testing bots: what each bot will do next and when (absent in rooms saved before bots existed). */
+  bots?: BotsState;
+}
+
+/** A bot's next move: `key` names the task ("r3" = round 3, "v2" = votes on story 2, "fav") so it is done once per game. */
+export interface BotPlan {
+  key: string;
+  at: number;
+}
+
+export interface BotsState {
+  plan: Record<PlayerId, BotPlan>;
+  /** The last task key each bot finished. Cleared in the lobby, so keys never carry over between games. */
+  done: Record<PlayerId, string>;
 }
 
 export interface PlayerState {
@@ -41,8 +55,8 @@ export interface PlayerState {
   missed: number;
   lastCommentAt: number;
   lastReactionAt: number;
-  /** Missing in rooms saved before avatars could be changed; read as 0. */
-  lastAvatarAt?: number;
+  /** A computer player added for testing: never connected over a socket, never host. */
+  bot?: boolean;
 }
 
 export type StepKind = "prompt" | "drawing" | "guess";

@@ -30,9 +30,8 @@ export const ICONS = {
   check: '<path d="M5 12l5 5 9-10"/>',
   leave: '<path d="M10 4H5v16h5 M15 8l4 4-4 4 M19 12H9"/>',
   share: '<path d="M12 15V4 M8 8l4-4 4 4 M5 13v7h14v-7"/>',
-  sliders: '<path d="M4 7h10 M18 7h2 M4 17h4 M12 17h8 M16 4v6 M10 14v6"/>',
-  expand: '<path d="M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5"/>',
-  shrink: '<path d="M9 4v5H4 M20 9h-5V4 M15 20v-5h5 M4 15h5v5"/>',
+  sliders: '<path d="M4 7h10 M18 7h2 M4 17h4 M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+  bot: '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4 M9 13h.01 M15 13h.01"/>',
 } as const;
 
 export type IconName = keyof typeof ICONS;

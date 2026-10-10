@@ -1,5 +1,4 @@
 import {
-  type Avatar,
   clientMsg,
   errorCodeFromClose,
   parseServerMessage,
@@ -27,8 +26,6 @@ export interface ConnectionOptions {
   url: string;
   role: "player" | "display";
   name?: string;
-  /** The avatar to join with (read at each join, so a change made meanwhile is used). */
-  getAvatar?: () => Avatar | null;
   /** Where the secret reconnect token is kept (sessionStorage in the browser). */
   loadToken(): string | null;
   saveToken(token: string | null): void;
@@ -121,12 +118,10 @@ export class RoomConnection {
       if (this.socket !== socket) return;
       this.attempt = 0;
       const token = this.opts.loadToken();
-      const avatar = this.opts.getAvatar?.() ?? null;
       this.send({
         type: "join",
         role: this.opts.role,
         ...(this.opts.name !== undefined ? { name: this.opts.name } : {}),
-        ...(avatar ? { avatar } : {}),
         ...(token ? { token } : {}),
       });
     };

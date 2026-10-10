@@ -8,6 +8,5 @@ export { PointerRouter, type PointerSample, type RouterSink } from "./gestures.j
 export { PressureModel } from "./pressure.js";
 export { recognizeShape } from "./shapes.js";
 export { floodFill } from "./fill.js";
-export { avatarDrawing, renderDrawing } from "./avatar.js";
 export { simplify, fitToLimits, quantizePoint } from "./geometry.js";
 export { ColorStore, DEFAULT_PALETTE, colorName, hexToHsv, hsvToHex, normalizeHex, type NamedColor, type Hsv } from "./colors.js";

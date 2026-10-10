@@ -9,16 +9,13 @@
  * intercepted by Playwright and wired straight into `Room.handle`. (The Cloudflare adapter itself is
  * covered by `pnpm server:smoke`.) Screenshots land in apps/client/e2e/shots/.
  */
-import { createServer } from "node:http";
-import { mkdirSync, readFileSync, existsSync } from "node:fs";
-import { dirname, extname, join } from "node:path";
+import { mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium, devices, type BrowserContext, type Page, type WebSocketRoute } from "playwright";
-import { Room, type RoomOutput } from "@dtg/core";
-import { closeCodeFor } from "@dtg/protocol";
+import { chromium, devices, type BrowserContext, type Page } from "playwright";
+import { startBackend } from "./backend.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const dist = join(here, "..", "dist");
 const shots = join(here, "shots");
 mkdirSync(shots, { recursive: true });
 
@@ -29,68 +26,8 @@ const check = (ok: boolean, what: string): void => {
 };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/* ------------------------------------------------------------------ fake backend over the real Room */
-
-const rooms = new Map<string, { room: Room; sockets: Map<string, WebSocketRoute> }>();
-let nextCode = 0;
-const CODES = ["BCDF", "GHJK", "MNPQ", "RSTV"];
-let connSeq = 0;
-
-function deliver(code: string, outputs: RoomOutput[]): void {
-  const entry = rooms.get(code);
-  if (!entry) return;
-  for (const o of outputs) {
-    const ws = entry.sockets.get(o.conn);
-    if (!ws) continue;
-    if (o.type === "send") ws.send(JSON.stringify(o.message));
-    else {
-      entry.sockets.delete(o.conn);
-      ws.close({ code: closeCodeFor(o.code), reason: o.reason });
-    }
-  }
-}
-const feed = (code: string, conn: string, data: unknown): void => {
-  const entry = rooms.get(code);
-  if (entry) deliver(code, entry.room.handle({ type: "message", conn, data: JSON.stringify(data) }, Date.now()));
-};
-
-const server = createServer((req, res) => {
-  const url = new URL(req.url ?? "/", "http://x");
-  const json = (status: number, body: unknown) => {
-    res.writeHead(status, { "content-type": "application/json" });
-    res.end(JSON.stringify(body));
-  };
-  if (url.pathname === "/api/rooms" && req.method === "POST") {
-    const code = CODES[nextCode++]!;
-    rooms.set(code, { room: Room.create({ seed: 7 + nextCode }), sockets: new Map() });
-    return json(200, { code });
-  }
-  const m = /^\/api\/rooms\/([A-Z]{4})$/.exec(url.pathname);
-  if (m) return json(200, { exists: rooms.has(m[1]!) });
-  // Static files, with the single-page fallback the Worker's asset config provides.
-  let file = join(dist, url.pathname);
-  if (!existsSync(file) || extname(file) === "") file = join(dist, "index.html");
-  const type = { ".js": "text/javascript", ".html": "text/html" }[extname(file)] ?? "application/octet-stream";
-  res.writeHead(200, { "content-type": type });
-  res.end(readFileSync(file));
-});
-await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
-const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-
-async function wire(ctx: BrowserContext): Promise<void> {
-  await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
-  await ctx.routeWebSocket(/\/api\/rooms\/[A-Z]{4}\/ws/, (ws) => {
-    const code = /\/rooms\/([A-Z]{4})\/ws/.exec(ws.url())![1]!;
-    const conn = `c${++connSeq}`;
-    const entry = rooms.get(code);
-    if (!entry) return void ws.close({ code: 1006 });
-    entry.sockets.set(conn, ws);
-    ws.onMessage((data) => feed(code, conn, JSON.parse(String(data))));
-    ws.onClose(() => {
-      if (entry.sockets.delete(conn)) deliver(code, entry.room.handle({ type: "close", conn }, Date.now()));
-    });
-  });
-}
+const backend = await startBackend({ codes: ["BCDF", "GHJK", "MNPQ", "RSTV"] });
+const { origin, rooms, feed, wire } = backend;
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -260,14 +197,14 @@ try {
 
   // Start the game: every device leaves the lobby
   await phoneA.getByRole("button", { name: "Start game" }).click();
-  await phoneA.getByText("Game in progress").waitFor({ timeout: 4000 });
-  await screen.getByText("Game in progress").waitFor({ timeout: 4000 });
+  await phoneA.getByText("Write a prompt").first().waitFor({ timeout: 4000 });
+  await screen.getByText("Writing prompts").waitFor({ timeout: 4000 });
   check(true, "starting moves phones and big screen out of the lobby");
   await screen.screenshot({ path: join(shots, "09-screen-in-game.png") });
 
   // Big screen disconnect/reload keeps working
   await screen.reload();
-  await screen.getByText("Game in progress").waitFor({ timeout: 4000 });
+  await screen.getByText("Writing prompts").waitFor({ timeout: 4000 });
   check(true, "a reloaded big screen picks up the game in progress");
 
   // Unknown room and bad path
@@ -284,7 +221,7 @@ try {
   console.log("FAIL unexpected error:", e instanceof Error ? e.message : e);
 } finally {
   await browser.close();
-  server.close();
+  backend.close();
 }
 console.log(failed ? `\n${failed} check(s) failed` : "\nAll checks passed");
 process.exit(failed ? 1 : 0);

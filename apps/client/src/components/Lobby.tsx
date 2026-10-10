@@ -1,12 +1,11 @@
-import { useState, type ReactNode } from "react";
-import { LIMITS, type Avatar as AvatarData, type PlayerId, type PublicPlayer, type Settings } from "@dtg/protocol";
+import { useCallback, useState } from "react";
+import { LIMITS, type PlayerId, type PublicPlayer, type Settings } from "@dtg/protocol";
 import { hostOf, isHost, playingPlayers, presentPlayers, type RoomView } from "../room-state.js";
 import { S } from "../strings.js";
 import type { JoinBase } from "../use-join-base.js";
 import { Avatar } from "./Avatar.js";
 import { ConfirmButton } from "./ConfirmButton.js";
 import { Icon } from "./Icon.js";
-import { AvatarPicker } from "./AvatarPicker.js";
 import { InviteSheet } from "./InviteSheet.js";
 import { SettingsSheet } from "./SettingsSheet.js";
 import { SettingsSummary } from "./SettingsSummary.js";
@@ -19,16 +18,17 @@ interface LobbyProps {
   onKick: (player: PlayerId) => void;
   onLeave: () => void;
   onSettings: (settings: Partial<Settings>) => void;
-  onAvatar: (avatar: AvatarData) => void;
-  /** Shown above Leave in the footer (the full-screen button). */
-  extra?: ReactNode;
+  onAddBot: () => void;
+  onRemoveBots: () => void;
 }
 
 /** The player's lobby: who is here (live), the settings, and either Start (host) or a waiting note. */
-export function Lobby({ code, view, joinBase, onStart, onKick, onLeave, onSettings, onAvatar, extra }: LobbyProps) {
-  const [sheet, setSheet] = useState<"invite" | "settings" | "avatar" | null>(null);
-  const close = (): void => setSheet(null);
-  const me = view.players.find((p) => p.id === view.you) ?? null;
+export function Lobby({ code, view, joinBase, onStart, onKick, onLeave, onSettings, onAddBot, onRemoveBots }: LobbyProps) {
+  const [inviting, setInviting] = useState(false);
+  const [editing, setEditing] = useState(false);
+  // Stable callbacks: the sheets focus their close button when these change, which must not happen on every roster update.
+  const closeInvite = useCallback(() => setInviting(false), []);
+  const closeSettings = useCallback(() => setEditing(false), []);
   const imHost = isHost(view);
   const host = hostOf(view);
   const present = presentPlayers(view);
@@ -44,7 +44,7 @@ export function Lobby({ code, view, joinBase, onStart, onKick, onLeave, onSettin
             {code}
           </div>
         </div>
-        <button type="button" className="btn ghost compact" onClick={() => setSheet("invite")}>
+        <button type="button" className="btn ghost compact" onClick={() => setInviting(true)}>
           <Icon name="qr" />
           {S.lobby.invite}
         </button>
@@ -56,28 +56,20 @@ export function Lobby({ code, view, joinBase, onStart, onKick, onLeave, onSettin
         </h2>
         <ul className="roster-list">
           {present.map((p) => (
-            <PlayerRow
-              key={p.id}
-              player={p}
-              isYou={p.id === view.you}
-              isHost={p.id === view.hostId}
-              canKick={imHost && p.id !== view.you}
-              onKick={onKick}
-              onEditAvatar={() => setSheet("avatar")}
-            />
+            <PlayerRow key={p.id} player={p} isYou={p.id === view.you} isHost={p.id === view.hostId} canKick={imHost && p.id !== view.you} onKick={onKick} />
           ))}
         </ul>
       </section>
 
-      <div className="settings-line">
+      <section className="settings-block" aria-label={S.settings.title}>
         <SettingsSummary view={view} />
         {imHost ? (
-          <button type="button" className="btn ghost compact" onClick={() => setSheet("settings")}>
-            <Icon name="sliders" />
+          <button type="button" className="btn ghost compact settings-btn" onClick={() => setEditing(true)}>
+            <Icon name="sliders" size={18} />
             {S.settings.edit}
           </button>
         ) : null}
-      </div>
+      </section>
 
       <footer className="lobby-foot">
         {imHost ? (
@@ -95,45 +87,27 @@ export function Lobby({ code, view, joinBase, onStart, onKick, onLeave, onSettin
             {host ? S.lobby.waitingForHost(host.name) : S.lobby.waitingForHostUnknown}
           </p>
         )}
-        {extra}
         <ConfirmButton className="linkish centered" label={<><Icon name="leave" size={16} /> {S.lobby.leave}</>} armedLabel={S.lobby.leaveConfirm} onConfirm={onLeave} />
       </footer>
 
-      {sheet === "invite" ? <InviteSheet code={code} joinBase={joinBase} onClose={close} /> : null}
-      {sheet === "settings" && imHost ? <SettingsSheet settings={view.settings} playing={playingPlayers(view).length} onChange={onSettings} onClose={close} /> : null}
-      {sheet === "avatar" && me ? (
-        <AvatarPicker
-          current={me.avatar}
-          name={me.name}
-          onPick={(a) => {
-            onAvatar(a);
-            close();
-          }}
-          onClose={close}
-        />
+      {inviting ? <InviteSheet code={code} joinBase={joinBase} onClose={closeInvite} /> : null}
+      {editing && imHost ? (
+        <SettingsSheet view={view} onChange={onSettings} onAddBot={onAddBot} onRemoveBots={onRemoveBots} onClose={closeSettings} />
       ) : null}
     </main>
   );
 }
 
-function PlayerRow(props: { player: PublicPlayer; isYou: boolean; isHost: boolean; canKick: boolean; onKick: (id: PlayerId) => void; onEditAvatar: () => void }) {
+function PlayerRow(props: { player: PublicPlayer; isYou: boolean; isHost: boolean; canKick: boolean; onKick: (id: PlayerId) => void }) {
   const { player } = props;
   return (
     <li className={`player-row${player.connected ? "" : " offline"}`}>
-      {props.isYou ? (
-        <button type="button" className="avatar-edit" aria-label={S.avatar.change} onClick={props.onEditAvatar}>
-          <Avatar player={player} size={44} />
-          <span className="avatar-edit-badge" aria-hidden="true">
-            <Icon name="pencil" size={12} />
-          </span>
-        </button>
-      ) : (
-        <Avatar player={player} size={44} />
-      )}
+      <Avatar player={player} size={44} />
       <div className="player-main">
         <span className="player-name">{player.name}</span>
         <span className="tags">
           {props.isYou ? <span className="tag you">{S.lobby.you}</span> : null}
+          {player.bot ? <span className="tag bot">{S.lobby.bot}</span> : null}
           {props.isHost ? (
             <span className="tag host">
               <Icon name="crown" size={13} />

@@ -1,19 +1,79 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { LIMITS, PROMPT_PACKS, PROMPT_SOURCES, VOTING_MODES, type Settings } from "@dtg/protocol";
+import { LIMITS, PROMPT_PACKS, VOTING_MODES, type PromptSource, type Settings } from "@dtg/protocol";
+import { botCount, playingPlayers, presentPlayers, type RoomView } from "../room-state.js";
 import { S } from "../strings.js";
 import { Icon } from "./Icon.js";
 
-/** Timer choices offered (all inside the server's limits). */
-const PROMPT_TIMES = [30, 45, 60, 90] as const;
-const DRAW_TIMES = [60, 90, 120, 180] as const;
-const GUESS_TIMES = [20, 30, 40, 60] as const;
+/** Timer choices, inside the ranges the server accepts. */
+const PROMPT_TIMES = [15, 30, 45, 60, 90, 120, 180];
+const DRAW_TIMES = [30, 45, 60, 90, 120, 180, 240, 300, 420, 600];
+const GUESS_TIMES = [15, 20, 30, 40, 60, 90, 120, 180];
+/** From "everyone writes" to "nobody writes". */
+const SOURCES: readonly PromptSource[] = ["players", "mix", "packs"];
+
+/** The next or previous value in a list of choices, starting from the closest one to `value`. */
+function stepIn(list: readonly number[], value: number, dir: 1 | -1): number {
+  let i = 0;
+  for (let k = 1; k < list.length; k++) if (Math.abs(list[k]! - value) < Math.abs(list[i]! - value)) i = k;
+  return list[Math.max(0, Math.min(list.length - 1, i + dir))]!;
+}
+
+function Stepper(props: { label: string; value: string; what: string; onLess: (() => void) | null; onMore: (() => void) | null }) {
+  return (
+    <div className="stepper">
+      <span className="stepper-label">{props.label}</span>
+      <div className="stepper-ctl">
+        <button type="button" className="icon-btn ring-btn" aria-label={S.settings.less(props.what)} disabled={!props.onLess} onClick={props.onLess ?? undefined}>
+          <Icon name="minus" />
+        </button>
+        <output className="stepper-value" aria-live="polite">
+          {props.value}
+        </output>
+        <button type="button" className="icon-btn ring-btn" aria-label={S.settings.more(props.what)} disabled={!props.onMore} onClick={props.onMore ?? undefined}>
+          <Icon name="plus" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Segmented<T extends string>(props: { label: string; options: readonly T[]; names: Record<T, string>; value: T; onPick: (v: T) => void }) {
+  return (
+    <fieldset className="field">
+      <legend className="lbl">{props.label}</legend>
+      <div className="segmented" role="radiogroup" aria-label={props.label}>
+        {props.options.map((o) => (
+          <button key={o} type="button" role="radio" aria-checked={props.value === o} className="seg-opt" onClick={() => props.onPick(o)}>
+            {props.names[o]}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="field">
+      <h3 className="lbl">{title}</h3>
+      {children}
+    </section>
+  );
+}
 
 /**
- * The host's settings, changed live: each tap is sent to the room at once and everyone's lobby (and
- * the big screen) updates. What is shown always comes from the room, so it is never out of date.
+ * The host's settings, as a bottom sheet. Every change goes to the room at once and the sheet shows
+ * the room's settings (not a local copy), so what you see is what everyone else sees.
  */
-export function SettingsSheet({ settings, playing, onChange, onClose }: { settings: Settings; playing: number; onChange: (s: Partial<Settings>) => void; onClose: () => void }) {
+export function SettingsSheet(props: { view: RoomView; onChange: (s: Partial<Settings>) => void; onAddBot: () => void; onRemoveBots: () => void; onClose: () => void }) {
+  const { view, onChange, onClose } = props;
+  const s = view.settings;
   const closeRef = useRef<HTMLButtonElement>(null);
+  const playing = playingPlayers(view).length;
+  const cap = Math.min(s.generations, Math.max(playing, LIMITS.minGenerations));
+  const bots = botCount(view);
+  const full = presentPlayers(view).length >= LIMITS.maxPlayers;
+
   useEffect(() => {
     closeRef.current?.focus();
     const onKey = (e: KeyboardEvent): void => {
@@ -23,109 +83,86 @@ export function SettingsSheet({ settings, playing, onChange, onClose }: { settin
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  // The server caps a game at one round per player (a chain can't come back to someone), minimum 3.
-  const cap = Math.max(LIMITS.minGenerations, Math.min(LIMITS.maxGenerations, playing));
-  const rounds = Math.min(settings.generations, cap);
+  const timer = (key: "promptSeconds" | "drawSeconds" | "guessSeconds", list: readonly number[], label: string) => {
+    const v = s[key];
+    const less = stepIn(list, v, -1);
+    const more = stepIn(list, v, 1);
+    const set = (n: number): void => {
+      const patch: Partial<Settings> = {};
+      patch[key] = n;
+      onChange(patch);
+    };
+    return (
+      <Stepper
+        label={label}
+        what={label.toLowerCase()}
+        value={S.settings.seconds(v)}
+        onLess={less < v ? () => set(less) : null}
+        onMore={more > v ? () => set(more) : null}
+      />
+    );
+  };
 
   return (
     <div className="scrim" onClick={onClose}>
       <div className="sheet settings-sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-head">
           <h2 id="settings-title" className="card-title">
-            {S.settings.title}
+            {S.settings.editTitle}
           </h2>
           <button ref={closeRef} type="button" className="icon-btn" aria-label={S.lobby.close} onClick={onClose}>
             <Icon name="close" />
           </button>
         </div>
+        <p className="muted small">{S.settings.editBody}</p>
 
-        <Field label={S.settings.roundsLabel} hint={settings.generations > cap ? S.settings.roundsCapped(rounds, playing) : S.settings.roundsHint}>
-          <div className="stepper">
-            <button type="button" className="step-btn" aria-label={S.settings.fewer} disabled={settings.generations <= LIMITS.minGenerations} onClick={() => onChange({ generations: settings.generations - 1 })}>
-              −
-            </button>
-            <output className="step-value" aria-live="polite">
-              {settings.generations}
-            </output>
-            <button type="button" className="step-btn" aria-label={S.settings.more} disabled={settings.generations >= LIMITS.maxGenerations} onClick={() => onChange({ generations: settings.generations + 1 })}>
-              +
-            </button>
-          </div>
-        </Field>
+        <Section title={S.settings.roundsLabel}>
+          <Stepper
+            label={S.settings.rounds(s.generations)}
+            what={S.settings.roundsLabel.toLowerCase()}
+            value={String(s.generations)}
+            onLess={s.generations > LIMITS.minGenerations ? () => onChange({ generations: s.generations - 1 }) : null}
+            onMore={s.generations < LIMITS.maxGenerations ? () => onChange({ generations: s.generations + 1 }) : null}
+          />
+          {cap < s.generations ? <p className="muted small">{S.settings.roundsHint(playing, cap)}</p> : null}
+        </Section>
 
-        <Field label={S.settings.promptsLabel}>
-          <Choice name="promptSource" value={settings.promptSource} options={PROMPT_SOURCES.map((v) => ({ value: v, label: S.settings.promptSource[v] }))} onChange={(v) => onChange({ promptSource: v })} />
-          <p className="muted small">{S.settings.promptSourceHint[settings.promptSource]}</p>
-        </Field>
+        <Section title={S.settings.timersLabel}>
+          {s.promptSource !== "packs" ? timer("promptSeconds", PROMPT_TIMES, S.settings.promptTime) : null}
+          {timer("drawSeconds", DRAW_TIMES, S.settings.drawTime)}
+          {timer("guessSeconds", GUESS_TIMES, S.settings.guessTime)}
+        </Section>
 
-        {settings.promptSource !== "players" ? (
-          <Field label={S.settings.packLabel}>
-            <Choice name="pack" value={settings.pack} options={PROMPT_PACKS.map((v) => ({ value: v, label: S.settings.pack[v] }))} onChange={(v) => onChange({ pack: v })} />
-          </Field>
-        ) : null}
+        <Segmented label={S.settings.promptSourceLabel} options={SOURCES} names={S.settings.promptSources} value={s.promptSource} onPick={(promptSource) => onChange({ promptSource })} />
+        {s.promptSource !== "players" ? <Segmented label={S.settings.packLabel} options={PROMPT_PACKS} names={S.settings.packs} value={s.pack} onPick={(pack) => onChange({ pack })} /> : null}
+        <Segmented label={S.settings.votingLabel} options={VOTING_MODES} names={S.settings.votings} value={s.voting} onPick={(voting) => onChange({ voting })} />
 
-        <Field label={S.settings.timersLabel}>
-          {settings.promptSource !== "packs" ? (
-            <TimerRow label={S.settings.promptTime} value={settings.promptSeconds} options={PROMPT_TIMES} onChange={(v) => onChange({ promptSeconds: v })} />
-          ) : null}
-          <TimerRow label={S.settings.drawTime} value={settings.drawSeconds} options={DRAW_TIMES} onChange={(v) => onChange({ drawSeconds: v })} />
-          <TimerRow label={S.settings.guessTime} value={settings.guessSeconds} options={GUESS_TIMES} onChange={(v) => onChange({ guessSeconds: v })} />
-        </Field>
-
-        <Field label={S.settings.votingLabel}>
-          <Choice name="voting" value={settings.voting} options={VOTING_MODES.map((v) => ({ value: v, label: S.settings.votingShort[v] }))} onChange={(v) => onChange({ voting: v })} />
-        </Field>
-
-        <label className="switch-row">
-          <span>
-            <span className="switch-title">{S.settings.family}</span>
-            <span className="muted small switch-hint">{S.settings.familyHint}</span>
+        <label className="toggle-row">
+          <span className="grow">
+            <span className="toggle-title">{S.settings.familyLabel}</span>
+            <span className="muted small block">{S.settings.familyHint}</span>
           </span>
-          <input type="checkbox" role="switch" className="switch" checked={settings.familyMode} onChange={(e) => onChange({ familyMode: e.target.checked })} />
+          <input type="checkbox" role="switch" className="switch" checked={s.familyMode} onChange={(e) => onChange({ familyMode: e.target.checked })} />
         </label>
 
-        <button type="button" className="btn primary big" onClick={onClose}>
+        <Section title={S.settings.testingLabel}>
+          <p className="muted small">{S.settings.testingHint}</p>
+          <div className="row">
+            <button type="button" className="btn ghost compact grow" disabled={full} onClick={props.onAddBot}>
+              <Icon name="plus" size={18} />
+              {S.settings.addBot}
+            </button>
+            {bots > 0 ? (
+              <button type="button" className="btn ghost compact grow" onClick={props.onRemoveBots}>
+                {S.settings.removeBots(bots)}
+              </button>
+            ) : null}
+          </div>
+        </Section>
+
+        <button type="button" className="btn primary" onClick={onClose}>
           {S.settings.done}
         </button>
-      </div>
-    </div>
-  );
-}
-
-function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
-  return (
-    <section className="field" aria-label={label}>
-      <h3 className="lbl">{label}</h3>
-      {children}
-      {hint ? <p className="muted small">{hint}</p> : null}
-    </section>
-  );
-}
-
-function Choice<T extends string>({ name, value, options, onChange }: { name: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
-  return (
-    <div className="segmented wrap" role="radiogroup" aria-label={name}>
-      {options.map((o) => (
-        <button key={o.value} type="button" role="radio" aria-checked={o.value === value} className="seg" onClick={() => o.value !== value && onChange(o.value)}>
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function TimerRow({ label, value, options, onChange }: { label: string; value: number; options: readonly number[]; onChange: (v: number) => void }) {
-  // A value set some other way (older room) still shows, as an extra choice.
-  const all = options.includes(value) ? options : [...options, value].sort((a, b) => a - b);
-  return (
-    <div className="timer-row">
-      <span className="timer-label">{label}</span>
-      <div className="segmented" role="radiogroup" aria-label={label}>
-        {all.map((s) => (
-          <button key={s} type="button" role="radio" aria-checked={s === value} className="seg" onClick={() => s !== value && onChange(s)}>
-            {S.settings.seconds(s)}
-          </button>
-        ))}
       </div>
     </div>
   );

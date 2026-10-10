@@ -32,9 +32,6 @@ const clientSamples: ClientMessage[] = [
   clientMsg({ type: "join", role: "player", name: "Kevin", avatar: { kind: "none" } }),
   clientMsg({ type: "join", role: "display" }),
   clientMsg({ type: "join", role: "player", name: "Ann", avatar: { kind: "drawn", drawing }, token: "x".repeat(24) }),
-  clientMsg({ type: "join", role: "player", name: "Bo", avatar: { kind: "preset", id: "owl" } }),
-  clientMsg({ type: "setAvatar", avatar: { kind: "preset", id: "robot" } }),
-  clientMsg({ type: "setAvatar", avatar: { kind: "drawn", drawing } }),
   clientMsg({ type: "timeSync", clientSent: 123 }),
   clientMsg({ type: "updateSettings", settings: { generations: 6, familyMode: true } }),
   clientMsg({ type: "startGame" }),
@@ -50,13 +47,15 @@ const clientSamples: ClientMessage[] = [
   clientMsg({ type: "kick", player: "p2" }),
   clientMsg({ type: "leave" }),
   clientMsg({ type: "playAgain" }),
+  clientMsg({ type: "addBot" }),
+  clientMsg({ type: "removeBots" }),
 ];
 
 const room = { phase: "lobby" as const, players: [], hostId: null, settings: DEFAULT_SETTINGS, round: 0, totalRounds: 0, deadline: null };
 const serverSamples: ServerMessage[] = [
   serverMsg({ type: "welcome", you: "p1", token: "t".repeat(24), room, serverNow: 1 }),
   serverMsg({ type: "timeSync", clientSent: 1, serverNow: 2 }),
-  serverMsg({ type: "roomUpdate", players: [{ id: "p1", name: "K", avatar: { kind: "none" }, connected: true, status: "playing" }], hostId: "p1", settings: DEFAULT_SETTINGS }),
+  serverMsg({ type: "roomUpdate", players: [{ id: "p1", name: "K", avatar: { kind: "none" }, connected: true, status: "playing" }, { id: "p2", name: "Bot Bea", avatar: { kind: "none" }, connected: true, status: "playing", bot: true }], hostId: "p1", settings: DEFAULT_SETTINGS }),
   serverMsg({ type: "phase", phase: "draw", round: 1, totalRounds: 8, deadline: 99, task: { kind: "draw", text: "a dog" } }),
   serverMsg({ type: "phase", phase: "guess", round: 2, totalRounds: 8, deadline: 99, task: { kind: "guess", drawing } }),
   serverMsg({ type: "progress", done: 7, total: 8 }),
@@ -98,9 +97,7 @@ describe("malformed messages are rejected, not crashed on", () => {
     JSON.stringify({ v: PROTOCOL_VERSION, type: "submitDrawing", round: 1, drawing: { ...BLANK_DRAWING, ops: [{ k: "stroke", id: 0, tool: "laser", color: "#000000", size: 0.01, opacity: 1, pts: [[0, 0, 0, 0]] }] } }),
     JSON.stringify({ v: PROTOCOL_VERSION, type: "submitGuess", round: -1, text: "x" }),
     JSON.stringify({ v: PROTOCOL_VERSION, type: "updateSettings", settings: { generations: 50 } }),
-    JSON.stringify({ v: PROTOCOL_VERSION, type: "join", role: "player", avatar: { kind: "selfie", dataUrl: "data:image/jpeg;base64,AAAA" } }),
-    JSON.stringify({ v: PROTOCOL_VERSION, type: "setAvatar", avatar: { kind: "preset", id: "dragon-made-up" } }),
-    JSON.stringify({ v: PROTOCOL_VERSION, type: "setAvatar", avatar: { kind: "drawn", drawing: { ...BLANK_DRAWING, ops: Array.from({ length: 60 }, (_, i) => ({ k: "stroke", id: i, tool: "pen", color: "#000000", size: 0.01, opacity: 1, pts: Array.from({ length: 10 }, (_, j) => [j / 10, i / 60, 0.5, j]) })) } } }),
+    JSON.stringify({ v: PROTOCOL_VERSION, type: "join", role: "player", avatar: { kind: "selfie", dataUrl: "javascript:alert(1)" } }),
     "x".repeat(LIMITS.maxMessageBytes + 1),
   ];
   it.each(bad.map((b, i) => [i, b] as const))("case %i", (_i, b) => {

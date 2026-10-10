@@ -6,11 +6,11 @@ import { Icon } from "./Icon.js";
 
 export function Home() {
   const [code, setCode] = useState("");
-  const [busy, setBusy] = useState<"play" | "screen" | null>(null);
+  const [busy, setBusy] = useState<"play" | "screen" | "solo" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const ready = code.length === 4;
 
-  const create = async (as: "play" | "screen"): Promise<void> => {
+  const create = async (as: "play" | "screen" | "solo"): Promise<void> => {
     setBusy(as);
     setError(null);
     const result = await createRoom();
@@ -19,7 +19,7 @@ export function Home() {
       setError(result.reason === "rateLimited" ? S.home.createRateLimited : S.home.createFailed);
       return;
     }
-    navigate(as === "play" ? playerPath(result.code) : screenPath(result.code));
+    navigate(as === "screen" ? screenPath(result.code) : as === "solo" ? `${playerPath(result.code)}?bots=3` : playerPath(result.code));
   };
 
   const join = (e: FormEvent): void => {
@@ -88,6 +88,15 @@ export function Home() {
               {error}
             </p>
           ) : null}
+        </section>
+
+        <section className="card">
+          <h2 className="card-title">{S.home.soloTitle}</h2>
+          <p className="muted">{S.home.soloBody}</p>
+          <button type="button" className="btn ghost" disabled={busy !== null} onClick={() => void create("solo")}>
+            <Icon name="bot" />
+            {busy === "solo" ? S.home.creating : S.home.soloPlay}
+          </button>
         </section>
       </div>
     </main>

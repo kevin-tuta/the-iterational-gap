@@ -1,4 +1,4 @@
-# The Iterational Gap
+# Drawing Telephone Game
 
 A browser party game where prompts mutate as they pass between players as drawings and guesses,
 then every chain is replayed as a time-lapse story. See `docs/` for the Design Plan, Coding Plan
@@ -23,7 +23,8 @@ packages/
 apps/
   drawing-lab/  Standalone drawing test page (milestone 2); dist/drawing-lab.html opens offline
   server/       Cloudflare Worker + room Durable Object: RoomHost holds the logic, RoomDO is the Cloudflare adapter (milestone 3)
-  client/       React web app: lobby, join by name, QR code, big-screen view (milestone 3); play screens come next
+  client/       React web app: lobby with host settings, the prompt/draw/guess rounds, the synced reveal,
+                voting and results, on phones and the big screen; testing bots for solo play
 boundaries.json   Which package may import which (single source of truth)
 ```
 
@@ -42,8 +43,21 @@ pnpm server:dev   # Worker + room Durable Object on http://localhost:8787 (wrang
 pnpm server:smoke # with server:dev running: creates a room, joins two players, checks reconnect
 pnpm client:build # builds apps/client/dist (the Worker serves it, so build before server:dev)
 pnpm client:dev   # same, rebuilding on every change (refresh the page to pick it up)
-pnpm client:e2e   # Playwright: big screen + several phones in one room, against the real room logic
+pnpm client:e2e   # Playwright: the lobby check, then a whole solo game against bots (phone + big screen)
 ```
+
+### Playing on your own (testing bots)
+
+```sh
+pnpm client:build
+pnpm server:dev
+```
+
+Open `http://localhost:8787` and choose **Play solo with bots**: you get a room with three bots and are its
+host. Bots write prompts, draw quick doodles, make (often wrong) guesses and vote, a few seconds after each
+round starts, so a round ends as soon as you hand in. As host you can add or remove bots any time in the
+lobby under **Settings → Testing**. Open `http://localhost:8787/CODE/screen` in a second window to watch the
+big screen too.
 
 ### Trying the lobby
 
@@ -72,7 +86,3 @@ const outputs = room.handle({ type: "message", conn: "ws-1", data: rawJson }, Da
 // outputs: { type: "send", conn, message } | { type: "close", conn, code, reason }
 // persist room.state (plain JSON); set one alarm at room.nextAlarm()
 ```
-
-
-
-

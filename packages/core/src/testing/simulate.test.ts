@@ -56,18 +56,4 @@ describe("simulated games", () => {
     expect(games).toBe(1440);
     expect(lateEntered).toBeGreaterThan(100);
   });
-
-  it("long absences, 3–20 players × 30 seeds: players dropped for missing rounds come back as themselves", () => {
-    let games = 0;
-    let returned = 0;
-    for (let n = 3; n <= 20; n++) {
-      for (let seed = 1; seed <= 30; seed++) {
-        const r = run({ seed: seed * 7919 + n, players: n, generations: 3 + ((seed + n) % 8), dropRate: 0.004, rejoinRate: 0.004, withDisplay: seed % 2 === 0 });
-        returned += r.returned;
-        games++;
-      }
-    }
-    expect(games).toBe(540);
-    expect(returned).toBeGreaterThan(50);
-  });
 });

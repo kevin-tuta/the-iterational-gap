@@ -19,6 +19,7 @@ import type { Ctx, EventHandlers, Feature, MessageHandlers, RoomEvent, Sender } 
 import { createRng } from "../shared/rng.js";
 import type { RoomState } from "../shared/types.js";
 import { connsOf, findPlayer } from "../shared/view.js";
+import { BOT_CONN, botMessage, nextBotAt, planBots, takeDueBot } from "./bots.js";
 
 /**
  * Feature order matters only for events several features handle: late-join must add joiners
@@ -55,7 +56,7 @@ export class Room {
 
   /** Earliest time the adapter should call `handle({type: "alarm"})`, or null. */
   nextAlarm(): number | null {
-    const times = [this.state.closeAt, this.state.hostHandoffAt].filter((t): t is number => t !== null);
+    const times = [this.state.closeAt, this.state.hostHandoffAt, nextBotAt(this.state)].filter((t): t is number => t !== null);
     return times.length ? Math.min(...times) : null;
   }
 
@@ -118,16 +119,31 @@ export class Room {
     }
 
     // Drain events in order; handlers may emit more.
-    for (let i = 0; i < queue.length; i++) {
-      if (i > 10_000) throw new Error("event loop runaway");
-      const e = queue[i]!;
-      for (const f of FEATURES) {
-        const h = (f.events as EventHandlers | undefined)?.[e.type] as ((c: Ctx, ev: RoomEvent) => void) | undefined;
-        h?.(ctx, e);
+    let handled = 0;
+    const drain = (): void => {
+      while (queue.length) {
+        if (++handled > 10_000) throw new Error("event loop runaway");
+        const e = queue.shift()!;
+        for (const f of FEATURES) {
+          const h = (f.events as EventHandlers | undefined)?.[e.type] as ((c: Ctx, ev: RoomEvent) => void) | undefined;
+          h?.(ctx, e);
+        }
+      }
+    };
+    drain();
+
+    // Testing bots act on the alarm, one at a time, each through the same handlers as a person.
+    if (input.type === "alarm") {
+      for (let bot = takeDueBot(state, now); bot; bot = takeDueBot(state, now)) {
+        const msg = botMessage(state, bot, rng);
+        if (!msg) continue;
+        this.dispatchAs(ctx, { conn: BOT_CONN + bot.id, player: bot, isDisplay: false }, { v: PROTOCOL_VERSION, ...msg } as ClientMessage);
+        drain();
       }
     }
+    planBots(state, now, rng);
     state.rng = rng.state();
-    return out;
+    return out.filter((o) => !o.conn.startsWith(BOT_CONN));
   }
 
   private dispatch(ctx: Ctx, conn: string, msg: ClientMessage, now: number): void {
@@ -142,6 +158,10 @@ export class Room {
     }
     const playerId = ctx.state.conns[conn] ?? null;
     const sender: Sender = { conn, player: findPlayer(ctx.state, playerId) ?? null, isDisplay: known && playerId === null };
+    this.dispatchAs(ctx, sender, msg);
+  }
+
+  private dispatchAs(ctx: Ctx, sender: Sender, msg: ClientMessage): void {
     for (const f of FEATURES) {
       const h = (f.messages as MessageHandlers | undefined)?.[msg.type] as ((c: Ctx, s: Sender, m: ClientMessage) => void) | undefined;
       if (h) {

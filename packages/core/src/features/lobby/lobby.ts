@@ -3,7 +3,7 @@ import { prepareText, uniqueName } from "../../lib/text/sanitize.js";
 import type { Ctx, Feature } from "../../shared/context.js";
 import { token } from "../../shared/rng.js";
 import type { PlayerState, RoomState } from "../../shared/types.js";
-import { connsOf, findPlayer, isHost, phaseMessage, playingPlayers, progressMessage, roomUpdate, setPhase, snapshot } from "../../shared/view.js";
+import { connsOf, findPlayer, isHost, phaseMessage, playingPlayers, roomUpdate, setPhase, snapshot } from "../../shared/view.js";
 
 /** How long a disconnected host keeps the role before it passes on. */
 export const HOST_GRACE_MS = 12_000;
@@ -19,7 +19,7 @@ export const lobby: Feature = {
       if (msg.role === "display") {
         s.conns[from.conn] = null;
         ctx.send(from.conn, { type: "welcome", you: null, token: null, room: snapshot(s), serverNow: ctx.now });
-        sendPhase(ctx, from.conn, null);
+        ctx.send(from.conn, phaseMessage(s, null));
         return;
       }
 
@@ -36,29 +36,12 @@ export const lobby: Feature = {
           existing.connected = true;
           existing.missed = 0;
           ctx.send(from.conn, { type: "welcome", you: existing.id, token: existing.token, room: snapshot(s), serverNow: ctx.now });
-          sendPhase(ctx, from.conn, existing.id);
+          ctx.send(from.conn, phaseMessage(s, existing.id));
           if (!wasConnected) ctx.emit({ type: "playerConnected", player: existing.id });
           ctx.emit({ type: "playerResumed", player: existing.id, conn: from.conn });
           return;
         }
-        if (existing && s.phase !== "lobby") {
-          // Dropped mid-game (missed too many rounds while away) or left: they come back as themselves (same
-          // id, name, avatar and score) and re-enter like a late joiner, at the next round they can join.
-          const present = s.players.filter((p) => p.status !== "left");
-          if (present.length >= LIMITS.maxPlayers) return ctx.close(from.conn, "roomFull", "This room is full");
-          existing.name = uniqueName(existing.name, present.map((p) => p.name));
-          existing.status = "waiting";
-          existing.connected = true;
-          existing.missed = 0;
-          s.conns[from.conn] = existing.id;
-          if (!findPlayer(s, s.hostId)) s.hostId = existing.id;
-          ctx.send(from.conn, { type: "welcome", you: existing.id, token: existing.token, room: snapshot(s), serverNow: ctx.now });
-          sendPhase(ctx, from.conn, existing.id);
-          ctx.broadcast(roomUpdate(s));
-          ctx.emit({ type: "playerJoined", player: existing.id, midGame: true });
-          return;
-        }
-        // Unknown token (room was reset, or the player left before the game): fall through and join fresh.
+        // Unknown token (room was reset, or the player left): fall through and join fresh.
       }
 
       if (!msg.name) return ctx.error(from.conn, "badMessage", "A name is required");
@@ -80,9 +63,10 @@ export const lobby: Feature = {
       };
       s.players.push(player);
       s.conns[from.conn] = player.id;
-      if (!findPlayer(s, s.hostId)) s.hostId = player.id;
+      const host = findPlayer(s, s.hostId);
+      if (!host || host.status === "left" || host.bot) s.hostId = player.id;
       ctx.send(from.conn, { type: "welcome", you: player.id, token: player.token, room: snapshot(s), serverNow: ctx.now });
-      sendPhase(ctx, from.conn, player.id);
+      ctx.send(from.conn, phaseMessage(s, player.id));
       ctx.broadcast(roomUpdate(s));
       ctx.emit({ type: "playerJoined", player: player.id, midGame });
     },
@@ -95,15 +79,6 @@ export const lobby: Feature = {
       if (!merged.success) return ctx.error(from.conn, "badMessage", "Invalid settings");
       s.settings = merged.data;
       ctx.broadcast(roomUpdate(s));
-    },
-
-    setAvatar(ctx, from, msg) {
-      const p = from.player;
-      if (!p || p.status === "left") return ctx.error(from.conn, "notAllowed", "Join the room to set an avatar");
-      if (ctx.now - (p.lastAvatarAt ?? 0) < LIMITS.avatarGapMs) return ctx.error(from.conn, "rateLimited", "Wait a moment before changing your avatar again");
-      p.avatar = msg.avatar;
-      p.lastAvatarAt = ctx.now;
-      ctx.broadcast(roomUpdate(ctx.state));
     },
 
     startGame(ctx, from) {
@@ -132,6 +107,39 @@ export const lobby: Feature = {
       const id = from.player.id;
       for (const c of connsOf(ctx.state, id)) delete ctx.state.conns[c];
       ctx.emit({ type: "playerRemoved", player: id, reason: "left" });
+    },
+
+    addBot(ctx, from) {
+      const s = ctx.state;
+      if (!isHost(s, from.player)) return ctx.error(from.conn, "notHost", "Only the host can add bots");
+      if (s.phase !== "lobby") return ctx.error(from.conn, "wrongPhase", "Bots can only join in the lobby");
+      const present = s.players.filter((p) => p.status !== "left");
+      if (present.length >= LIMITS.maxPlayers) return ctx.error(from.conn, "roomFull", "This room is full");
+      const taken = present.map((p) => p.name);
+      const free = BOT_NAMES.filter((n) => !taken.includes(n));
+      const name = uniqueName(free[ctx.rng.int(free.length)] ?? "Bot", taken);
+      s.players.push({
+        id: ctx.nextId("p"),
+        token: token(ctx.rng, 32),
+        name,
+        avatar: { kind: "none" },
+        order: s.seq,
+        connected: true,
+        status: "playing",
+        missed: 0,
+        lastCommentAt: 0,
+        lastReactionAt: 0,
+        bot: true,
+      });
+      ctx.broadcast(roomUpdate(s));
+    },
+
+    removeBots(ctx, from) {
+      const s = ctx.state;
+      if (!isHost(s, from.player)) return ctx.error(from.conn, "notHost", "Only the host can remove bots");
+      if (s.phase !== "lobby") return ctx.error(from.conn, "wrongPhase", "Bots can only leave in the lobby");
+      s.players = s.players.filter((p) => !p.bot);
+      ctx.broadcast(roomUpdate(s));
     },
 
     playAgain(ctx, from) {
@@ -180,6 +188,8 @@ export const lobby: Feature = {
       for (const p of s.players) {
         p.status = "playing";
         p.missed = 0;
+        // Selfies are for one game only.
+        if (p.avatar.kind === "selfie") p.avatar = { kind: "none" };
       }
       s.game = null;
       setPhase(ctx, "lobby", null);
@@ -188,12 +198,19 @@ export const lobby: Feature = {
   },
 };
 
-/** Gives the host role to the longest-present connected player (or anyone left). */
+/** Testing bots' names (each gets a different one while there are enough). */
+export const BOT_NAMES = ["Robo Rita", "Bot Benny", "Pixel Pat", "Doodle Dan", "Sketchy Sam", "Crayon Cleo", "Scribble Sue", "Inky Ivan", "Glitch Gus", "Beep Bea"];
+
+/**
+ * Gives the host role to the longest-present connected person (or anyone left). Bots are never host:
+ * when only bots remain, a host who is merely offline keeps the role so they get it back on return.
+ */
 function passHost(ctx: Ctx): void {
   const s: RoomState = ctx.state;
-  const candidates = s.players.filter((p) => p.status !== "left" && p.id !== s.hostId).sort((a, b) => a.order - b.order);
+  const candidates = s.players.filter((p) => p.status !== "left" && !p.bot && p.id !== s.hostId).sort((a, b) => a.order - b.order);
   const next = candidates.find((p) => p.connected) ?? candidates[0] ?? null;
-  s.hostId = next?.id ?? null;
+  const current = findPlayer(s, s.hostId);
+  s.hostId = next?.id ?? (current && current.status !== "left" && !current.bot ? current.id : null);
   s.hostHandoffAt = null;
   ctx.broadcast(roomUpdate(s));
 }
@@ -218,11 +235,4 @@ export function initialRoomState(seed: number, settings: Settings = DEFAULT_SETT
     game: null,
     banned: [],
   };
-}
-
-/** The current phase for one connection, plus the round's progress so a screen that (re)joins mid-round shows it at once. */
-function sendPhase(ctx: Ctx, conn: string, player: PlayerState["id"] | null): void {
-  ctx.send(conn, phaseMessage(ctx.state, player));
-  const progress = progressMessage(ctx.state);
-  if (progress) ctx.send(conn, progress);
 }

@@ -24,7 +24,7 @@ export function connsOf(state: RoomState, player: PlayerId): string[] {
 }
 
 export function publicPlayers(state: RoomState): PublicPlayer[] {
-  return state.players.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, connected: p.connected, status: p.status }));
+  return state.players.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, connected: p.connected, status: p.status, ...(p.bot ? { bot: true } : {}) }));
 }
 
 export function roomUpdate(state: RoomState): ServerMessageBody {
@@ -65,14 +65,6 @@ export function assignmentOf(game: GameState, player: PlayerId): number | null {
 export function assignedPlayers(game: GameState): PlayerId[] {
   const row = game.plan[game.round] ?? {};
   return Object.values(row).filter((p): p is PlayerId => p !== null);
-}
-
-/** How many of this round's tasks are in, or null when no round is open. */
-export function progressMessage(state: RoomState): ServerMessageBody | null {
-  const game = state.game;
-  if (!game?.roundOpen) return null;
-  const assigned = assignedPlayers(game);
-  return { type: "progress", done: assigned.filter((p) => game.submitted.includes(p)).length, total: assigned.length };
 }
 
 export function latestText(chain: ChainState): string | null {

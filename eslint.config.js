@@ -26,7 +26,7 @@ const perPackage = Object.values(boundaries.packages).map((p) => {
 });
 
 export default tseslint.config(
-  { ignores: ["**/dist/**", "**/node_modules/**", "**/.wrangler/**", "docs/**", "**/*.d.ts"] },
+  { ignores: ["**/dist/**", "**/node_modules/**", "docs/**", "**/*.d.ts"] },
   js.configs.recommended,
   ...tseslint.configs.strict,
   {

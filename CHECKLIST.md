@@ -1,7 +1,7 @@
 # Build checklist
 
 Ticked items are built and pass their tests. Milestones follow the Coding Plan; each ends with a
-gate that must pass before the next one starts. Last updated: 2026-10-10.
+gate that must pass before the next one starts. Last updated: 2026-10-10 (play screens and testing bots).
 
 To try milestone 2 on your devices, open the Drawing Lab page (or `apps/drawing-lab/dist/drawing-lab.html`).
 
@@ -75,33 +75,40 @@ Server pass (done, gate passed):
 - [x] Unit tests for codes, rate limiter, store and `RoomHost` (`pnpm check` passes on a real machine)
 - [x] **Server gate:** `pnpm install`, `pnpm check`, `pnpm server:dev`, then `pnpm server:smoke` all pass on your Mac (passed 2026-10-10)
 
-Client pass (not started):
+Client pass:
 
 - [x] QR code for the room link (SVG, drawn from the `qrcode` package's matrix; decodes in the browser check)
 - [x] Client network layer (`apps/client/src/net`): clock sync (lowest-latency of ~5 `timeSync` round-trips; 4 tests, logic checked with Node) and `RoomConnection` (join, reconnect token, backoff reconnect, `wake()` for iOS resume, fatal close codes). Type-checks against `protocol`
 - [x] Client: lobby screens and joining with names (React app, `apps/client`): home, name form, live player list, host Start and Remove, leave, invite sheet, reconnect banner, and a full-page message for each way a connection can end
 - [x] Big-screen view (`/CODE/screen`): code, QR, live roster up to 30 players, status line, screen kept awake
+- [x] Host settings editor (rounds, timers, prompt source and pack, voting, family mode): changes go to the room at once and every lobby and the big screen update live
+- [x] Testing bots: the host adds or removes computer players in the lobby (Settings → Testing), or starts with **Play solo with bots** on the home page
 - [ ] **Gate:** several devices join one room and see each other appear live (automated version passes against the real room logic; waiting for your phones and a real big screen)
 
 ## Milestone 4 — First playable loop
 
-- [ ] Prompt, draw and guess screens with synced countdowns and auto-submit
-- [ ] Wake Lock during rounds; seamless reconnection when iOS suspends the browser
-- [ ] **Gate:** a full game runs from lobby to the last generation without stalling
+- [x] Prompt, draw and guess screens with the server's countdown and auto-submit at zero (the drawing screen is the drawing lab's, mounted in the game)
+- [x] Waiting screen with live progress; sitting-out and late-joiner notes
+- [x] Big screen during rounds: phase, timer and progress (never anyone's work)
+- [x] Wake Lock during the game on phones; a reconnect keeps the round's screen (and the drawing in progress)
+- [x] Automated: a whole game in Chromium, one phone against three bots with a big screen watching, including the auto-submit (`pnpm client:e2e`)
+- [ ] **Gate:** a full game runs from lobby to the last generation without stalling (passes against bots; waiting for a game with your devices)
 
 ## Milestone 5 — Reveal and voting
 
-- [ ] Synced time-lapse stories on the big screen and devices
-- [ ] Reactions during playback, unmask, favourite vote and results screens
-- [ ] **Gate:** everyone watches the same story at the same moment and the votes count correctly
+- [x] Stories replay step by step in lockstep on phones and the big screen (server start times, same time-lapse cap everywhere)
+- [x] Nailed it / Funny reactions during playback, sent as one batch when the story ends; floating emoji
+- [x] Unmask with authors, reaction counts and points; host or the story's starter paces it
+- [x] Favourite vote (your own steps aren't offered) and results with ranks, awards and the favourite of the game
+- [x] Play again
+- [ ] **Gate:** everyone watches the same story at the same moment and the votes count correctly (automated with bots; waiting for real devices)
 
 ## Milestone 6 — Extras
 
 - [ ] Late-joiner and host hand-off screens
 - [ ] Comment log UI
-- [x] Avatars: draw your own or pick a ready-made one; remembered per device (selfies dropped by decision)
-- [ ] Avatar gallery in R2
-- [x] Family mode toggle UI (in the host settings sheet)
+- [ ] Avatars: selfie capture, drawn avatars, gallery in R2
+- [x] Family mode toggle UI (in the host's Settings sheet)
 - [ ] GIF export (in a background worker)
 
 ## Milestone 7 — Polish

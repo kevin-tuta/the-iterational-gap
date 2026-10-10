@@ -1,20 +1,26 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
-import type { Avatar, PlayerId, Settings } from "@dtg/protocol";
-import { loadAvatar, saveAvatar } from "./avatar-store.js";
+import type { Drawing, Emoji, PlayerId, Reaction, Settings, StepId } from "@dtg/protocol";
 import { lookupRoom, roomSocketUrl } from "./api.js";
 import { RoomConnection } from "./net/connection.js";
 import { initialView, roomReducer, type RoomView } from "./room-state.js";
-import { roomSeat } from "./seat.js";
-import { answerForSeat } from "./seat-presence.js";
+import { sessionSeat } from "./seat.js";
 
 export interface RoomActions {
   startGame(): void;
+  updateSettings(settings: Partial<Settings>): void;
+  addBot(): void;
+  removeBots(): void;
+  submitPrompt(text: string, surprise?: boolean): void;
+  submitDrawing(drawing: Drawing): void;
+  submitGuess(text: string): void;
+  advanceReveal(): void;
+  storyVotes(story: number, votes: { step: StepId; reaction: Reaction }[]): void;
+  sendEmoji(counts: Partial<Record<Emoji, number>>): void;
+  favouriteVote(step: StepId): void;
+  /** The server's clock (epoch ms), from the clock sync. */
+  serverNow(): number;
   kick(player: PlayerId): void;
   playAgain(): void;
-  /** Host only: change some settings (lobby only); everyone sees it at once. */
-  updateSettings(settings: Partial<Settings>): void;
-  /** Change this player's avatar, and remember it on this device for future rooms. */
-  setAvatar(avatar: Avatar): void;
   /** Tells the room this player is leaving for good and forgets the seat. */
   leave(): void;
   dismissNotice(): void;
@@ -30,7 +36,7 @@ const GONE_CHECK_EVERY_MS = 10_000;
 
 /**
  * One live connection to a room, as React state. Players pass their name; a big screen passes
- * `role: "display"` and no name. The connection keeps the reconnect token (see seat.ts), retries
+ * `role: "display"` and no name. The connection keeps the reconnect token in sessionStorage, retries
  * with backoff, and is woken when the page becomes visible again (iOS suspends sockets in the background).
  */
 export function useRoom(args: { code: string; role: "player" | "display"; name?: string }): UseRoom {
@@ -39,7 +45,7 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
   const connRef = useRef<RoomConnection | null>(null);
 
   useEffect(() => {
-    const seat = roomSeat(code);
+    const seat = sessionSeat(code);
     // A big screen has no seat to remember.
     const loadToken = role === "player" ? seat.loadToken : () => null;
     const saveToken = role === "player" ? seat.saveToken : () => undefined;
@@ -55,7 +61,6 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
       url: roomSocketUrl(code, window.location),
       role,
       ...(name !== undefined ? { name } : {}),
-      ...(role === "player" ? { getAvatar: loadAvatar } : {}),
       loadToken,
       saveToken,
       onMessage: (message) => dispatch({ type: "message", message }),
@@ -85,8 +90,6 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
     });
     connRef.current = conn;
     conn.start();
-    // Tell other tabs in this browser that this seat is taken, so they don't take it over.
-    const stopAnswering = role === "player" ? answerForSeat(seat.loadToken) : () => undefined;
 
     const wake = (): void => {
       if (document.visibilityState === "visible") conn.wake();
@@ -100,29 +103,63 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
       window.removeEventListener("online", wake);
       window.removeEventListener("pageshow", wake);
       stopChecking();
-      stopAnswering();
       // Keep the token: navigating away or refreshing is not leaving.
       conn.disconnect();
       connRef.current = null;
     };
   }, [code, role, name]);
 
-  const startGame = useCallback(() => void connRef.current?.send({ type: "startGame" }), []);
-  const kick = useCallback((player: PlayerId) => void connRef.current?.send({ type: "kick", player }), []);
-  const playAgain = useCallback(() => void connRef.current?.send({ type: "playAgain" }), []);
-  const updateSettings = useCallback((settings: Partial<Settings>) => void connRef.current?.send({ type: "updateSettings", settings }), []);
-  const setAvatar = useCallback((avatar: Avatar) => {
-    saveAvatar(avatar);
-    connRef.current?.send({ type: "setAvatar", avatar });
-  }, []);
+  const send = useCallback((body: Parameters<RoomConnection["send"]>[0]): boolean => connRef.current?.send(body) ?? false, []);
+  const startGame = useCallback(() => void send({ type: "startGame" }), [send]);
+  const updateSettings = useCallback((settings: Partial<Settings>) => void send({ type: "updateSettings", settings }), [send]);
+  const addBot = useCallback(() => void send({ type: "addBot" }), [send]);
+  const removeBots = useCallback(() => void send({ type: "removeBots" }), [send]);
+  // The round is read at send time from the latest view, so an auto-submit at the deadline names the right round.
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const handIn = useCallback(
+    (make: (round: number) => Parameters<RoomConnection["send"]>[0]) => {
+      const round = viewRef.current.round;
+      if (send(make(round))) dispatch({ type: "submitted", round });
+    },
+    [send],
+  );
+  const submitPrompt = useCallback((text: string, surprise?: boolean) => handIn((round) => ({ type: "submitPrompt", round, text, ...(surprise ? { surprise } : {}) })), [handIn]);
+  const submitDrawing = useCallback((drawing: Drawing) => handIn((round) => ({ type: "submitDrawing", round, drawing })), [handIn]);
+  const submitGuess = useCallback((text: string) => handIn((round) => ({ type: "submitGuess", round, text })), [handIn]);
+  const advanceReveal = useCallback(() => void send({ type: "advanceReveal" }), [send]);
+  const storyVotes = useCallback((story: number, votes: { step: StepId; reaction: Reaction }[]) => void send({ type: "storyVotes", story, votes }), [send]);
+  const sendEmoji = useCallback((counts: Partial<Record<Emoji, number>>) => void send({ type: "reactions", counts }), [send]);
+  const favouriteVote = useCallback((step: StepId) => void send({ type: "favouriteVote", step }), [send]);
+  const serverNow = useCallback(() => connRef.current?.clock.serverNow() ?? Date.now(), []);
+  const kick = useCallback((player: PlayerId) => void send({ type: "kick", player }), [send]);
+  const playAgain = useCallback(() => void send({ type: "playAgain" }), [send]);
   const dismissNotice = useCallback(() => dispatch({ type: "dismissNotice" }), []);
   const leave = useCallback(() => {
     const conn = connRef.current;
     if (!conn) return;
     conn.send({ type: "leave" });
     conn.close(); // also forgets the token
-    roomSeat(code).clear();
+    sessionSeat(code).clear();
   }, [code]);
 
-  return { view, startGame, kick, playAgain, updateSettings, setAvatar, leave, dismissNotice };
+  return {
+    view,
+    startGame,
+    updateSettings,
+    addBot,
+    removeBots,
+    submitPrompt,
+    submitDrawing,
+    submitGuess,
+    advanceReveal,
+    storyVotes,
+    sendEmoji,
+    favouriteVote,
+    serverNow,
+    kick,
+    playAgain,
+    leave,
+    dismissNotice,
+  };
 }

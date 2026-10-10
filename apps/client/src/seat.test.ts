@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deviceSeatFor, seatFor, type KeyValueStore } from "./seat.js";
+import { seatFor, type KeyValueStore } from "./seat.js";
 
 const memory = (): KeyValueStore & { data: Map<string, string> } => {
   const data = new Map<string, string>();
@@ -56,65 +56,5 @@ describe("seat storage", () => {
       expect(seat.loadToken()).toBeNull();
       seat.clear();
     }
-  });
-});
-
-describe("device seat (tab copy written through to the device copy)", () => {
-  it("writes go to both copies, reads come from the tab only", () => {
-    const tab = memory();
-    const device = memory();
-    const seat = deviceSeatFor("ABCD", tab, device);
-    seat.saveToken("t1");
-    seat.saveName("Ann");
-    expect(seat.loadToken()).toBe("t1");
-    expect(seatFor("ABCD", device).loadToken()).toBe("t1");
-    expect(seatFor("ABCD", device).loadName()).toBe("Ann");
-    // A tab that already has its own seat reports nothing to adopt.
-    expect(seat.remembered()).toBeNull();
-  });
-
-  it("a new tab (or a reopened browser) sees the device's seat and can adopt it", () => {
-    const device = memory();
-    deviceSeatFor("ABCD", memory(), device).saveToken("t1");
-    deviceSeatFor("ABCD", memory(), device).saveName("Ann");
-
-    const fresh = deviceSeatFor("ABCD", memory(), device);
-    expect(fresh.loadToken()).toBeNull(); // not resumed until adopted
-    expect(fresh.remembered()).toEqual({ token: "t1", name: "Ann" });
-    fresh.adopt();
-    expect(fresh.loadToken()).toBe("t1");
-    expect(fresh.loadName()).toBe("Ann");
-    expect(fresh.remembered()).toBeNull();
-  });
-
-  it("remembers nothing for another room, and nothing half-saved", () => {
-    const device = memory();
-    deviceSeatFor("ABCD", memory(), device).saveName("Ann"); // name but no token yet
-    expect(deviceSeatFor("ABCD", memory(), device).remembered()).toBeNull();
-    expect(deviceSeatFor("BCDF", memory(), device).remembered()).toBeNull();
-  });
-
-  it("clear forgets the seat on the tab and the device (leaving the room)", () => {
-    const tab = memory();
-    const device = memory();
-    const seat = deviceSeatFor("ABCD", tab, device);
-    seat.saveToken("t1");
-    seat.saveName("Ann");
-    seat.clear();
-    expect(tab.data.size).toBe(0);
-    expect(device.data.size).toBe(0);
-    expect(deviceSeatFor("ABCD", memory(), device).remembered()).toBeNull();
-  });
-
-  it("works when either storage is unavailable", () => {
-    const seat = deviceSeatFor("ABCD", null, memory());
-    seat.saveToken("t1");
-    seat.saveName("Ann");
-    expect(seat.loadToken()).toBeNull();
-    expect(seat.remembered()).toEqual({ token: "t1", name: "Ann" });
-    const noDevice = deviceSeatFor("ABCD", memory(), null);
-    noDevice.saveToken("t1");
-    expect(noDevice.loadToken()).toBe("t1");
-    expect(noDevice.remembered()).toBeNull();
   });
 });

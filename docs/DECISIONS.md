@@ -181,41 +181,39 @@ Durable Object adapter (that is `pnpm server:smoke`). The e2e file imports core 
 `apps/client/e2e/`.
 
 
-## 2026-10-10 — Name, reconnection, focus mode, settings and avatars
+## Milestones 4 and 5 — Play screens, reveal and testing bots
 
-**Name.** The game is called *The Iterational Gap* (Worker `the-iterational-gap`, so the address is
-`the-iterational-gap.<subdomain>.workers.dev`). Internal package names (`@dtg/…`) and storage keys (`dtg:…`)
-keep the old prefix: players never see them, and changing the keys would forget saved seats and avatars.
+**Settings are edited by the host in the lobby.** Before this pass the lobby only showed the settings, so
+nothing could change them. Now the host has a Settings sheet; every change is sent at once, and the sheet
+shows the room's settings rather than a local copy, so the host's sheet, every lobby and the big screen
+always agree. Rounds per story can be set from 3 to 10; the sheet says when the player count caps it.
 
-**A seat survives the tab.** The reconnect token and name are written to both sessionStorage (this tab) and
-localStorage (this device). A new tab with no seat of its own adopts the device's seat, unless another open tab
-answers on a BroadcastChannel that it holds it (`seat-presence.ts`). On a phone the old tab is closed or
-suspended and never answers, so re-scanning the QR code drops the player straight back in; on a computer with
-several test tabs the live tabs answer, and the new tab asks for a name (with "Continue as … here").
+**Testing bots live in core, not the client.** A bot is a player with `bot: true` and no socket. The room
+works out what each bot owes (a prompt, a drawing, a guess, its reactions, a favourite), plans it a few
+seconds out on the room's one alarm (never after the round's deadline), and then feeds the bot's message
+through the same handlers a person's message goes through. So bots exercise the real rules, run on the
+Durable Object like everything else, and need no device. Bots draw quick shape doodles (recorded like real
+strokes so they replay), guess the text they would have seen with a word or two swapped, and vote at
+random. Bots are never host: if the host's phone drops, they keep the role until they come back. The host
+adds and removes bots in the lobby only (`addBot`, `removeBots`; kicking one also works).
 
-**Dropped players come back as themselves.** A player removed for missing two rounds (or who left) and returns
-with their token gets their id, name, avatar and score back, and re-enters like a late joiner at the next
-guessing round that leaves room for a drawing. Their name is made unique again if someone took it meanwhile.
+**The drawing screen is the drawing lab's UI, moved into the client** as plain DOM (`apps/client/src/draw`),
+mounted by the draw screen and torn down when the drawing is handed in. Its styles are scoped under `.dw`.
+The lab keeps its own copy as the standalone test page.
 
-**Progress on (re)join.** Every join and rejoin also receives the round's `progress`, so a reloaded big screen
-shows "1 / 3" straight away instead of waiting for the next submission.
+**Handing in is remembered per round** in the device's state, so a reconnect (which re-sends the round)
+doesn't ask again. An unfinished drawing survives a reconnect because the screen stays mounted.
 
-**Focus mode.** During a game: back asks "Leave the game?" (a spare history entry absorbs it), closing or
-reloading warns, and pinch/double-tap zoom, pull-to-refresh, edge-swipe, long-press menus and text selection are
-off (`html.guarded`). The screen stays awake for players too. Where the Fullscreen API exists (Android, iPad,
-computers) there is a Play full screen button and, in a game, a one-tap bar to go back in. iPhones have no page
-full screen, so the client is also an installable Home Screen app (manifest and icons written by `build.mjs`);
-iPhone players see a tip on the join screen. The Home Screen app has its own storage, so the tip says to join
-from inside it.
+**Auto-submit happens at the deadline the server sent**, measured on the synced clock; the server's 2.5 s
+grace covers the trip. Whatever is on the canvas or in the box is sent; an empty prompt gets a pack prompt.
 
-**Host settings screen.** A Settings sheet in the host's lobby edits every setting live (each tap is an
-`updateSettings`; what is shown always comes from the room). It explains the round cap (one round per player,
-minimum 3) and hides the writing timer when prompts come from a pack.
+**The reveal on phones builds the story down the page**; the newest step plays its time-lapse from the
+server's start time (capped at 8 s on every device, so all screens show the same frame). Reactions are
+toggles kept on the phone and sent as one batch when the story ends, as the room expects. On the big
+screen the newest step is large with the story so far in a column beside it; at the unmask every step is
+shown with its author, reaction counts and the points.
 
-**Avatars: draw or pick, no photos.** Selfies were removed from the protocol: nothing personal leaves the
-device. Players pick one of 16 ready-made avatars (original SVG characters in `preset-avatars.ts`; only the id
-travels) or draw one with the drawing engine. Drawn avatars are compacted by `avatarDrawing` (visible ops only,
-no timing, rounded, simplified) to at most `LIMITS.maxAvatarChars` (10,000 characters), because every roster
-update carries every avatar; worst case is about 300 KB for a full room. `setAvatar` changes it at any time,
-at most once a second. The device remembers its avatar in localStorage and offers it in every new room. The
-shared gallery of drawn avatars (R2) is still to come.
+**The favourite vote lists drawings and guesses the phone has seen** in this game (the room doesn't re-send
+them), minus your own. A phone that joined mid-reveal sees fewer options; that is acceptable for now.
+
+**Not in this pass:** the comment log, drawn and gallery avatars, GIF export (milestone 6).
