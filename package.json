@@ -20,8 +20,11 @@
     "client:e2e": "pnpm --filter @dtg/client e2e",
     "server:dev": "pnpm --filter @dtg/server dev",
     "server:dev:lan": "pnpm --filter @dtg/server dev:lan",
-    "server:smoke": "node apps/server/scripts/smoke.mjs"
-  },
+    "server:smoke": "node apps/server/scripts/smoke.mjs",
+    "server:dev:lan": "pnpm --filter @dtg/server dev:lan",
+    "deploy": "pnpm client:build && pnpm --filter @dtg/server deploy"
+  }
+},
   "devDependencies": {
     "@eslint/js": "^9.30.0",
     "eslint": "^9.30.0",
