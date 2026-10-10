@@ -21,10 +21,8 @@
     "server:dev": "pnpm --filter @dtg/server dev",
     "server:dev:lan": "pnpm --filter @dtg/server dev:lan",
     "server:smoke": "node apps/server/scripts/smoke.mjs",
-    "server:dev:lan": "pnpm --filter @dtg/server dev:lan",
-    "deploy": "pnpm client:build && pnpm --filter @dtg/server deploy"
-  }
-},
+    "deploy": "pnpm client:build && pnpm --filter @dtg/server run deploy"
+  },
   "devDependencies": {
     "@eslint/js": "^9.30.0",
     "eslint": "^9.30.0",
