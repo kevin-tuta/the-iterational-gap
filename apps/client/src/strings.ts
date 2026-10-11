@@ -73,6 +73,7 @@ export const S = {
     needMore: (n: number) => `Need ${plural(n, "more player", "more players")} to start`,
     waitingForHost: (name: string) => `Waiting for ${name} to start the game`,
     waitingForHostUnknown: "Waiting for a host…",
+    waitingForScreen: "Waiting for the big screen to start the game",
     offlineNote: (n: number) => `${plural(n, "player is", "players are")} offline right now`,
     leave: "Leave room",
     leaveConfirm: "Tap again to leave",
@@ -142,6 +143,10 @@ export const S = {
     fixAddressReset: "Use the current address",
     connecting: "Connecting to the room…",
     rejoin: "Join or rejoin",
+    youHost: "This screen is the host. Start when everyone's in.",
+    youHostNeedMore: (n: number) => `This screen is the host. ${plural(n, "more player", "more players")} needed (or add bots in Settings).`,
+    start: "Start game",
+    settings: "Settings",
   },
 
   inGame: {
@@ -194,6 +199,7 @@ export const S = {
     toFavourites: "On to the favourites",
     toResults: "See the results",
     waitingFor: (name: string) => `${name} moves the story on`,
+    screenMovesOn: "The big screen moves the story on",
     up: "Thumbs up",
     down: "Thumbs down",
     match: "Match",
@@ -229,6 +235,8 @@ export const S = {
     votes: (n: number) => plural(n, "vote", "votes"),
     playAgain: "Play again",
     waitPlayAgain: (name: string) => `Waiting for ${name} to start another game`,
+    waitScreenPlayAgain: "Waiting for the big screen to start another game",
+    keyHint: "Space or → for next",
     emojiBar: "Send a reaction",
   },
 
@@ -242,7 +250,7 @@ export const S = {
     unmute: "Turn on music and sound",
     clickForSound: "Click anywhere for sound",
     themeLabel: "Music",
-    themes: { classical: "Classical", jazz: "Jazz", party: "Party" } as const,
+    themes: { lofi: "Lofi", classical: "Classical", jazz: "Jazz", party: "Party" } as const,
   },
 
   notices: {

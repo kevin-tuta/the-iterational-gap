@@ -2,8 +2,8 @@ import { useEffect, useRef } from "react";
 import { ReplayPlayer, ReplayRenderer } from "@dtg/drawing";
 import { drawingFrames, FRAME_MS, isAnimated, REVEAL_LOOPS, type Drawing } from "@dtg/protocol";
 
-/** Time-lapse length cap in the reveal; the same everywhere so every device shows the same frame. */
-export const REVEAL_REPLAY_MS = 8000;
+/** A still drawing replays as a time-lapse of about this long (the same everywhere, so every device shows the same frame). */
+export const REVEAL_REPLAY_MS = 1500;
 
 /** Pixel size for a canvas shown at `box` CSS pixels. */
 const sizeFor = (box: number): number => Math.round(Math.min(1200, Math.max(320, box * Math.min(window.devicePixelRatio || 1, 2))) / 8) * 8;

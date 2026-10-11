@@ -236,4 +236,42 @@ ${scopeCss(raw, ".dw")}
 .dw .fbtn{height:44px;min-width:44px;padding:0 10px;border-radius:12px;border:1px solid var(--c-control);background:var(--c-raised);display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:600;cursor:pointer;flex-shrink:0}
 .dw .fbtn:disabled{opacity:.35;cursor:default}
 .dw .fbtn.wide{padding:0 14px}
-@media (min-width:${T}px){.dw .frames{justify-content:center;padding:4px 20px 10px}}`;
+@media (min-width:${T}px){.dw .frames{justify-content:center;padding:4px 20px 10px}}
+.dw .flabel{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--c-text-muted)}
+.dw .chipframes{flex-shrink:0;font-size:12px;font-weight:700;color:var(--c-accent)}
+.dw .chipframes:empty{display:none}
+
+/* ---------- phones, upright or sideways: the canvas fills the screen; tools open from the tools button ---------- */
+.dw.phone{--hdr:62px;--bar:72px}
+.dw.phone .app{display:block}
+.dw.phone .mid{position:absolute;inset:0;display:block}
+.dw.phone .center{position:absolute;inset:0;display:block}
+.dw.phone .rail,.dw.phone .rrail,.dw.phone .pcpanel,.dw.phone .pill,.dw.phone .pcfoot,.dw.phone .popover,.dw.phone .swrow,.dw.phone .hint,.dw.phone .bar,.dw.phone .pcdone{display:none!important}
+.dw.phone .stagewrap{position:absolute;margin:0;aspect-ratio:auto;left:max(6px,env(safe-area-inset-left));right:max(6px,env(safe-area-inset-right));top:calc(var(--hdr) + env(safe-area-inset-top));bottom:calc(var(--bar) + env(safe-area-inset-bottom))}
+.dw.phone .hdr{position:absolute;left:0;right:0;top:0;z-index:6;display:flex;align-items:center;gap:10px;height:auto;padding:calc(6px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 6px max(12px,env(safe-area-inset-left));border:0;background:transparent}
+.dw.phone .hdr .titles{display:block;min-width:0}
+.dw.phone .hdr .lbl{font-size:10px}
+.dw.phone .hdr .prompt{font-size:18px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dw.phone .ring{display:grid;width:44px;height:44px;flex-shrink:0}
+.dw.phone .ring svg{width:44px;height:44px}
+.dw.phone .ring span{font-size:12px}
+.dw.phone .fsbtn{width:36px;height:36px}
+.dw.phone .bottom{position:absolute;left:0;right:0;bottom:0;z-index:6;display:flex;align-items:center;gap:8px;padding:8px max(12px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));border:0;background:transparent}
+.dw.phone .bottom .sq{width:46px;height:52px}
+.dw.phone .bottom .chip{height:52px}
+.dw.phone .bottom .done{height:52px;padding:0 18px}
+.dw.phone .dsheet{left:0;right:0;width:auto;margin:0;max-height:92%}
+.dw.phone .frames{padding:0 0 14px;flex-wrap:wrap;justify-content:flex-start}
+.dw.phone .toast,.dw.phone .dtoast{top:calc(var(--hdr) + 8px + env(safe-area-inset-top))}
+/* Sideways: prompt and timer down the left, tools down the right, the canvas full height in between. */
+.dw.phone.land{--side:clamp(132px,calc((100vw - 100dvh) / 2),240px)}
+.dw.phone.land .stagewrap{top:max(4px,env(safe-area-inset-top));bottom:max(4px,env(safe-area-inset-bottom));left:calc(var(--side) + env(safe-area-inset-left));right:calc(var(--side) + env(safe-area-inset-right))}
+.dw.phone.land .hdr{right:auto;bottom:0;width:calc(var(--side) + env(safe-area-inset-left));flex-direction:column;align-items:flex-start;justify-content:flex-start;padding:max(10px,env(safe-area-inset-top)) 10px 10px max(10px,env(safe-area-inset-left))}
+.dw.phone.land .hdr .titles{width:100%}
+.dw.phone.land .hdr .prompt{white-space:normal;font-size:16px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical}
+.dw.phone.land .bottom{left:auto;top:0;width:calc(var(--side) + env(safe-area-inset-right));display:grid;grid-template-columns:1fr 1fr;align-content:center;gap:8px;padding:10px max(10px,env(safe-area-inset-right)) 10px 10px}
+.dw.phone.land .bottom .sq{width:100%}
+.dw.phone.land .bottom .chip,.dw.phone.land .bottom .done{grid-column:1 / -1;width:100%}
+.dw.phone.land .bottom .chip .name,.dw.phone.land .bottom .chip .chev{display:none}
+.dw.phone.land .dsheet{left:auto;right:0;top:0;bottom:0;width:min(400px,70vw);max-height:none;border-radius:24px 0 0 24px;transform:translateX(105%)}
+.dw.phone.land .dsheet.open{transform:none}`;

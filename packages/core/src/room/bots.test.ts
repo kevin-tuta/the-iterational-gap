@@ -28,12 +28,12 @@ function playSolo(h: Harness, maxSteps = 2000): boolean {
       else if (task?.kind === "draw") h.send("me", { type: "submitDrawing", round, drawing: doodle });
       else if (task?.kind === "guess") h.send("me", { type: "submitGuess", round, text: "a cat" });
     } else if (s.phase === "reveal") {
-      h.send("me", { type: "advanceReveal" });
+      h.advance("me");
     } else if (s.phase === "unmask" && game.reveal?.collecting && !game.votedThisStory.includes(h.ids.get("me")!)) {
       const story = h.last("me", "story")!;
       h.send("me", { type: "storyVotes", story: story.index, votes: [{ step: story.steps[0]!.id, reaction: "up" }] });
     } else if (s.phase === "unmask" && !game.reveal?.collecting) {
-      h.send("me", { type: "advanceReveal" });
+      h.advance("me");
     } else if (s.phase === "favourite" && !(h.ids.get("me")! in game.favourites)) {
       const mine = h.ids.get("me");
       const pick = game.chains.flatMap((c) => c.steps).find((st) => st.author && st.author !== mine && !st.skipped);

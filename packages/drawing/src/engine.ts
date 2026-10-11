@@ -475,6 +475,11 @@ export class DrawingEngine {
     el.addEventListener("contextmenu", noMenu);
     // Safari: stop page pinch-zoom gestures over the canvas.
     el.addEventListener("gesturestart", noMenu);
+    el.addEventListener("gesturechange", noMenu);
+    // iOS: touch-action alone doesn't always stop the browser's own handling (scrolling the page behind,
+    // the long-press magnifier, text selection), which cancels the pointer mid-stroke. Claim the touches.
+    el.addEventListener("touchstart", noMenu, { passive: false });
+    el.addEventListener("touchmove", noMenu, { passive: false });
     window.addEventListener("blur", onBlur);
     this.cleanup.push(() => {
       el.removeEventListener("pointerdown", onDown);
@@ -484,6 +489,9 @@ export class DrawingEngine {
       el.removeEventListener("wheel", onWheel);
       el.removeEventListener("contextmenu", noMenu);
       el.removeEventListener("gesturestart", noMenu);
+      el.removeEventListener("gesturechange", noMenu);
+      el.removeEventListener("touchstart", noMenu);
+      el.removeEventListener("touchmove", noMenu);
       window.removeEventListener("blur", onBlur);
     });
   }

@@ -62,8 +62,9 @@ const welcome = (token: string): ServerMessage =>
   serverMsg({
     type: "welcome",
     you: "p1",
+    screen: null,
     token,
-    room: { phase: "lobby", players: [], hostId: "p1", settings: DEFAULT_SETTINGS, round: 0, totalRounds: 0, deadline: null },
+    room: { phase: "lobby", players: [], hostId: "p1", hostScreen: null, settings: DEFAULT_SETTINGS, round: 0, totalRounds: 0, deadline: null },
     serverNow: 5000,
   });
 

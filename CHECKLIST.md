@@ -112,8 +112,15 @@ Client pass:
 - [x] Return to game after leaving by mistake (same device, or same name on another device); score kept
 - [x] QR code and room code stay on the big screen throughout the game
 - [x] Full-screen button (Android, computers), installable web app that opens full screen on Android
+- [x] The big screen is the host whenever one is connected (settings, bots, start, remove players, Next, Play again); a phone hosts only without one
 - [x] `pnpm release:check`: everything, including two browser games, before each release
 - [x] GitHub check (`.github/workflows/check.yml`): the same on every push
+- [x] Drawing screen fills the phone in portrait and landscape; tools only in the sheet; no zoom buttons
+- [ ] iPhone finger drawing reliable (palm threshold fixed; confirm on your iPhone 17)
+- [x] New frames start as a copy or blank
+- [x] Next only after a step has been up 5 seconds (countdown on the button)
+- [x] Time-lapse of a still drawing about 1.5 s
+- [x] Lofi music theme (synthesized; Lofi Girl's own tracks aren't licensed for this) and reverb on all themes
 
 ## Milestone 6 — Extras
 

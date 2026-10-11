@@ -118,3 +118,32 @@ describe("pointer routing", () => {
     expect(log).not.toContain("undo");
   });
 });
+
+describe("finger sizes on phones", () => {
+  it("draws with a wide fingertip (iPhone reports ~50 px) when no pen is in use", () => {
+    const log: string[] = [];
+    const r = new PointerRouter({
+      strokeStart: () => log.push("start"),
+      strokeMove: () => log.push("move"),
+      strokeEnd: () => log.push("end"),
+      strokeCancel: () => log.push("cancel"),
+      pan: () => undefined,
+      zoom: () => undefined,
+      undo: () => undefined,
+      redo: () => undefined,
+      penDetected: () => undefined,
+    });
+    const finger = (x: number, t: number) => ({ id: 1, kind: "touch" as const, x, y: 50, t, pressure: 0.5, width: 52, height: 48, button: 0, tilt: 0 });
+    r.down(finger(10, 0));
+    r.move(finger(20, 16));
+    r.up(finger(30, 32));
+    expect(log).toEqual(["start", "move", "end"]);
+    // With a pen in use, the same contact is a resting hand.
+    r.penMode = true;
+    log.length = 0;
+    r.down(finger(10, 100));
+    r.up(finger(10, 120));
+    expect(log).toEqual([]);
+  });
+});
+

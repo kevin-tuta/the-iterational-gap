@@ -16,6 +16,7 @@ const snapshot = (players: PublicPlayer[], hostId: string | null): RoomSnapshot 
   phase: "lobby",
   players,
   hostId,
+  hostScreen: null,
   settings: DEFAULT_SETTINGS,
   round: 0,
   totalRounds: 0,
@@ -23,7 +24,7 @@ const snapshot = (players: PublicPlayer[], hostId: string | null): RoomSnapshot 
 });
 
 const welcome = (you: string | null, players: PublicPlayer[], hostId: string | null): ServerMessage =>
-  serverMsg({ type: "welcome", you, token: you ? "t".repeat(32) : null, room: snapshot(players, hostId), serverNow: 1000 });
+  serverMsg({ type: "welcome", you, screen: null, token: you ? "t".repeat(32) : null, room: snapshot(players, hostId), serverNow: 1000 });
 
 const apply = (state: RoomView, message: ServerMessage): RoomView => roomReducer(state, { type: "message", message });
 
@@ -59,6 +60,7 @@ describe("room view reducer", () => {
         type: "roomUpdate",
         players: [player("p1", "Ann"), player("p2", "Ben"), player("p3", "Cy")],
         hostId: "p1",
+        hostScreen: null,
         settings: { ...DEFAULT_SETTINGS, familyMode: true },
       }),
     );
@@ -69,7 +71,7 @@ describe("room view reducer", () => {
 
   it("host hand-off moves the crown", () => {
     let v = apply(initialView(), welcome("p2", [player("p1", "Ann"), player("p2", "Ben")], "p1"));
-    v = apply(v, serverMsg({ type: "roomUpdate", players: v.players, hostId: "p2", settings: v.settings }));
+    v = apply(v, serverMsg({ type: "roomUpdate", players: v.players, hostId: "p2", hostScreen: null, settings: v.settings }));
     expect(isHost(v)).toBe(true);
   });
 
@@ -123,7 +125,7 @@ describe("room view reducer", () => {
 
   it("settings changed by the host replace the old ones (the lobby summary follows)", () => {
     let v = apply(initialView(), welcome("p2", [player("p1", "Ann"), player("p2", "Ben")], "p1"));
-    v = apply(v, serverMsg({ type: "roomUpdate", players: v.players, hostId: "p1", settings: { ...DEFAULT_SETTINGS, drawSeconds: 60, voting: "none" } }));
+    v = apply(v, serverMsg({ type: "roomUpdate", players: v.players, hostId: "p1", hostScreen: null, settings: { ...DEFAULT_SETTINGS, drawSeconds: 60, voting: "none" } }));
     expect(v.settings.drawSeconds).toBe(60);
     expect(v.settings.voting).toBe("none");
   });
@@ -170,7 +172,7 @@ describe("game data", () => {
     // A step for another story is ignored.
     v = apply(v, serverMsg({ type: "revealStep", story: 1, step: 1, at: 400 }));
     expect(v.story?.stepAts).toHaveLength(3);
-    v = apply(v, serverMsg({ type: "unmask", story: 0, authors: [{ step: "s1", player: "p1" }, { step: "s2", player: "p2" }, { step: "s3", player: "p3" }], points: [{ player: "p2", points: 10 }], reactions: [{ step: "s2", up: 1, down: 0, match: 0, matched: false }] }));
+    v = apply(v, serverMsg({ type: "unmask", story: 0, at: 450, authors: [{ step: "s1", player: "p1" }, { step: "s2", player: "p2" }, { step: "s3", player: "p3" }], points: [{ player: "p2", points: 10 }], reactions: [{ step: "s2", up: 1, down: 0, match: 0, matched: false }] }));
     expect(v.unmask?.authors.s2).toBe("p2");
     expect(v.unmask?.reactions.s2).toEqual({ up: 1, down: 0, match: 0, matched: false });
     // The next story replaces the current one but every step and author is kept.

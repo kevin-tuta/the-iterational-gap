@@ -263,3 +263,45 @@ screen is pinned to the visible screen height (`100dvh`), so browser toolbars ca
 
 **Release gate.** `pnpm release:check` runs type checks, lint and boundaries, the unit tests (with 2,160
 simulated games), the client build and both browser games. A zip is only handed over when it passes.
+
+## The big screen hosts
+
+**Whenever a big screen is connected, it is the host.** The first screen to join a room takes the host role
+(from a phone, if one had it); phones then only play. The hosting screen has Settings (and bots), Start
+game, a Remove button on each player tile, Next during the reveal (also Space, Enter or → on its keyboard)
+and Play again. A story's starter can still tap Next on their phone. Without a big screen (playing solo, or
+"Host and play on this device") a phone hosts as before.
+
+**Screens have tokens too.** A refresh or a sleeping laptop keeps the host role: the screen reconnects with
+the token kept in its tab, and the role waits 12 seconds for it. If it stays away, another connected screen
+hosts, or else the longest-present person. A screen that rejoins during the reveal gets the story in
+progress. The protocol carries `hostScreen` in the room snapshot and `roomUpdate`, and `screen` (the
+screen's own id) in `welcome`.
+
+## Phone drawing, reveal pacing and lofi
+
+**The drawing screen fills every phone, upright or sideways.** Below 700 px wide (or under 520 px tall) the
+drawing screen switches to a phone layout: a slim header (prompt, full-screen, timer) and a bottom bar (undo,
+redo, the tools chip, Done) on top of the paper; sideways, the header moves left and the bar right, and the
+paper takes the full height. Colours, brushes and frames live in the tools sheet, opened from the chip (it
+slides up, or in from the right when sideways). The zoom buttons are gone: pinch still zooms.
+
+**Fingers draw on iPhones.** iOS reports fingertips 45–75 px wide; the palm filter treated those as a resting
+hand and dropped strokes now and then. Without a pen, only contacts over 80 px count as a palm (44 px once a
+pen has been used). The drawing area also blocks Safari's own pinch and scroll gestures.
+
+**Frames start as a copy or blank.** "Copy frame" copies the frame you're on; "Blank frame" starts empty with
+the previous frame faintly underneath. The tools chip shows which frame you're on (2/3). On a phone, Play
+closes the tools sheet so you see the preview; tap the picture to stop.
+
+**Nobody can skip a step before it has been up 5 seconds** (`REVEAL_MIN_SHOW_MS`). The room refuses Next
+earlier, and Next shows a countdown ("Next (3)"). The same holds for the unmask, whose time now travels in
+`unmask.at` (protocol v3).
+
+**A still drawing's time-lapse takes about 1.5 seconds** in the reveal and on the guess screen.
+
+**Music: a lofi theme, synthesized.** Lofi Girl's tracks belong to their artists and labels and aren't
+licensed for use in other apps, so we don't use them. Instead there is a new default "Lofi" theme made the
+same way as the others (swung drums, soft 7th and 9th chords, a lazy melody that changes each loop, a dull
+low-pass and vinyl crackle), and all themes got a soft reverb.
+

@@ -1,6 +1,6 @@
 import type { ClientMessageOf, ClientMessageType, ErrorCode, PlayerId, ServerMessageBody, StepId } from "@dtg/protocol";
 import type { Rng } from "./rng.js";
-import type { PlayerState, RoomState, VoteRecord } from "./types.js";
+import type { PlayerState, RoomState, ScreenState, VoteRecord } from "./types.js";
 
 /**
  * Events are how features talk to each other. A feature never calls another feature:
@@ -13,6 +13,10 @@ export type RoomEvent =
   /** A player re-attached on a new connection (refresh, app switch, iOS resume). */
   | { type: "playerResumed"; player: PlayerId; conn: string }
   | { type: "playerDisconnected"; player: PlayerId }
+  /** A big screen's last connection closed. */
+  | { type: "screenDisconnected"; screen: string }
+  /** A big screen (re)joined on this connection: it needs the story in progress, if any. */
+  | { type: "screenJoined"; conn: string }
   | { type: "playerRemoved"; player: PlayerId; reason: "left" | "kicked" | "gone" }
   | { type: "gameStarting" }
   | { type: "roundStarting"; round: number }
@@ -51,6 +55,8 @@ export interface Sender {
   /** null for a display or a connection that has not joined yet. */
   player: PlayerState | null;
   isDisplay: boolean;
+  /** The big screen behind this connection, if it is one. */
+  screen: ScreenState | null;
 }
 
 export type MessageHandlers = {

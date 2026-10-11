@@ -262,6 +262,18 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .award{display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:var(--r-md);background:var(--c-panel);border:1px solid var(--c-line)}
 .top-fav .step-card{max-width:420px}
 
+/* big screen as host */
+.screen-host-actions{display:flex;gap:clamp(8px,1vw,16px);margin-top:clamp(6px,1vh,14px)}
+.screen-host-actions .btn{height:clamp(48px,4.4vw,76px);font-size:clamp(16px,1.4vw,26px);padding:0 clamp(16px,1.6vw,30px)}
+.screen-start{flex:1}
+.tile-kick{position:absolute;top:6px;right:6px;min-width:28px;height:28px;padding:0 8px;border-radius:999px;border:1px solid var(--c-control);background:var(--c-bg);color:var(--c-text-muted);font-size:14px;font-weight:700;opacity:0;transition:opacity .15s}
+.tile:hover .tile-kick,.tile-kick:focus-visible,.tile-kick.armed{opacity:1}
+.tile-kick.armed{background:var(--c-danger);border-color:var(--c-danger);color:var(--c-on-accent)}
+@media (hover:none){.tile-kick{opacity:.8}}
+.tile-bot{position:absolute;bottom:6px;right:8px;font-size:clamp(9px,.7vw,13px);font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--c-accent)}
+.host-bar{position:fixed;right:clamp(12px,1.6vw,32px);bottom:clamp(12px,1.6vw,32px);z-index:30;display:flex;align-items:center;gap:clamp(10px,1vw,18px)}
+.big-next{height:clamp(56px,5vw,88px);min-width:clamp(160px,14vw,280px);font-size:clamp(18px,1.6vw,30px)}
+
 /* big screen: join corner during the game (bottom left) */
 .join-corner{position:fixed;left:clamp(10px,1.2vw,24px);bottom:clamp(10px,1.2vw,24px);z-index:30;display:flex;align-items:center;gap:clamp(8px,.8vw,14px);padding:clamp(6px,.6vw,10px);padding-right:clamp(10px,1vw,18px);border-radius:var(--r-md);background:rgba(22,23,26,.92);border:1px solid var(--c-line);backdrop-filter:blur(6px)}
 .join-corner-qr{width:clamp(64px,6.5vw,128px);border-radius:8px}
@@ -324,6 +336,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .results .step-card.big .step-text{font-size:clamp(22px,2.4vw,48px);padding:clamp(8px,2vh,24px) 0}
 .results .step-card.big .step-drawing{width:min(100%,calc(100dvh - 520px),520px);min-width:160px;margin:0 auto}
 .scoring-note{margin-top:8px}
+.results.big .top-fav .step-drawing{width:clamp(140px,calc(100dvh - 640px),440px)}
+.results.big .top-fav .step-card{padding:clamp(8px,.8vw,16px)}
 @media (max-aspect-ratio:1/1),(max-width:800px){.big-unmask,.results.big{grid-template-columns:1fr}}
 
 ${drawCss}

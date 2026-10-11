@@ -1,4 +1,4 @@
-import { type ClientMessageBody, PROTOCOL_VERSION, type ServerMessage, type ServerMessageType } from "@dtg/protocol";
+import { type ClientMessageBody, PROTOCOL_VERSION, REVEAL_MIN_SHOW_MS, type ServerMessage, type ServerMessageType } from "@dtg/protocol";
 import { Room, type RoomOutput } from "../room/room.js";
 
 /** A hand-driven room for unit tests: named connections, a controllable clock and an inbox per connection. */
@@ -56,6 +56,12 @@ export class Harness {
     this.now += ms;
     const a = this.room.nextAlarm();
     if (a !== null && this.now >= a) this.take(this.room.handle({ type: "alarm" }, this.now));
+  }
+
+  /** Moves the reveal on as `conn`, after the minimum time each step must show (as a real host would wait; the lead before a story starts included). */
+  advance(conn: string): void {
+    this.tick(REVEAL_MIN_SHOW_MS + 1600);
+    this.send(conn, { type: "advanceReveal" });
   }
 
   /** Runs the clock forward until the next alarm fires. */

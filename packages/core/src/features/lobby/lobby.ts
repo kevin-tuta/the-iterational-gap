@@ -2,8 +2,8 @@ import { DEFAULT_SETTINGS, LIMITS, SettingsSchema, type Settings } from "@dtg/pr
 import { prepareText, uniqueName } from "../../lib/text/sanitize.js";
 import type { Ctx, Feature } from "../../shared/context.js";
 import { token } from "../../shared/rng.js";
-import type { PlayerState, RoomState } from "../../shared/types.js";
-import { connsOf, findPlayer, isHost, phaseMessage, playingPlayers, roomUpdate, setPhase, snapshot } from "../../shared/view.js";
+import type { PlayerState, RoomState, ScreenState } from "../../shared/types.js";
+import { canHost, connsOf, findPlayer, findScreen, phaseMessage, playingPlayers, roomUpdate, screenConnsOf, setPhase, snapshot } from "../../shared/view.js";
 
 /** How long a disconnected host keeps the role before it passes on. */
 export const HOST_GRACE_MS = 12_000;
@@ -16,12 +16,7 @@ export const lobby: Feature = {
       const s = ctx.state;
       if (from.player || from.isDisplay) return ctx.error(from.conn, "notAllowed", "Already joined");
 
-      if (msg.role === "display") {
-        s.conns[from.conn] = null;
-        ctx.send(from.conn, { type: "welcome", you: null, token: null, room: snapshot(s), serverNow: ctx.now });
-        ctx.send(from.conn, phaseMessage(s, null));
-        return;
-      }
+      if (msg.role === "display") return joinScreen(ctx, from.conn, msg.token);
 
       if (msg.token) {
         if (s.banned.includes(msg.token)) return ctx.close(from.conn, "kicked", "You were removed from this room");
@@ -57,8 +52,8 @@ export const lobby: Feature = {
       s.players.push(player);
       s.conns[from.conn] = player.id;
       const host = findPlayer(s, s.hostId);
-      if (!host || host.status === "left" || host.bot) s.hostId = player.id;
-      ctx.send(from.conn, { type: "welcome", you: player.id, token: player.token, room: snapshot(s), serverNow: ctx.now });
+      if (!s.hostScreen && (!host || host.status === "left" || host.bot)) s.hostId = player.id;
+      ctx.send(from.conn, { type: "welcome", you: player.id, screen: null, token: player.token, room: snapshot(s), serverNow: ctx.now });
       ctx.send(from.conn, phaseMessage(s, player.id));
       ctx.broadcast(roomUpdate(s));
       ctx.emit({ type: "playerJoined", player: player.id, midGame });
@@ -66,7 +61,7 @@ export const lobby: Feature = {
 
     updateSettings(ctx, from, msg) {
       const s = ctx.state;
-      if (!isHost(s, from.player)) return ctx.error(from.conn, "notHost", "Only the host can change settings");
+      if (!canHost(s, from)) return ctx.error(from.conn, "notHost", "Only the host can change settings");
       if (s.phase !== "lobby") return ctx.error(from.conn, "wrongPhase", "Settings can only change in the lobby");
       const merged = SettingsSchema.safeParse({ ...s.settings, ...stripUndefined(msg.settings) });
       if (!merged.success) return ctx.error(from.conn, "badMessage", "Invalid settings");
@@ -76,7 +71,7 @@ export const lobby: Feature = {
 
     startGame(ctx, from) {
       const s = ctx.state;
-      if (!isHost(s, from.player)) return ctx.error(from.conn, "notHost", "Only the host can start");
+      if (!canHost(s, from)) return ctx.error(from.conn, "notHost", "Only the host can start");
       if (s.phase !== "lobby") return ctx.error(from.conn, "wrongPhase", "The game has already started");
       if (playingPlayers(s).length < LIMITS.minPlayers) return ctx.error(from.conn, "tooFewPlayers", `At least ${LIMITS.minPlayers} players are needed`);
       ctx.emit({ type: "gameStarting" });
@@ -84,7 +79,7 @@ export const lobby: Feature = {
 
     kick(ctx, from, msg) {
       const s = ctx.state;
-      if (!isHost(s, from.player)) return ctx.error(from.conn, "notHost", "Only the host can remove players");
+      if (!canHost(s, from)) return ctx.error(from.conn, "notHost", "Only the host can remove players");
       const target = findPlayer(s, msg.player);
       if (!target || target.id === from.player?.id || target.status === "left") return ctx.error(from.conn, "notAllowed", "Cannot remove that player");
       s.banned.push(target.token);
@@ -104,7 +99,7 @@ export const lobby: Feature = {
 
     addBot(ctx, from) {
       const s = ctx.state;
-      if (!isHost(s, from.player)) return ctx.error(from.conn, "notHost", "Only the host can add bots");
+      if (!canHost(s, from)) return ctx.error(from.conn, "notHost", "Only the host can add bots");
       if (s.phase !== "lobby") return ctx.error(from.conn, "wrongPhase", "Bots can only join in the lobby");
       const present = s.players.filter((p) => p.status !== "left");
       if (present.length >= LIMITS.maxPlayers) return ctx.error(from.conn, "roomFull", "This room is full");
@@ -129,14 +124,14 @@ export const lobby: Feature = {
 
     removeBots(ctx, from) {
       const s = ctx.state;
-      if (!isHost(s, from.player)) return ctx.error(from.conn, "notHost", "Only the host can remove bots");
+      if (!canHost(s, from)) return ctx.error(from.conn, "notHost", "Only the host can remove bots");
       if (s.phase !== "lobby") return ctx.error(from.conn, "wrongPhase", "Bots can only leave in the lobby");
       s.players = s.players.filter((p) => !p.bot);
       ctx.broadcast(roomUpdate(s));
     },
 
     playAgain(ctx, from) {
-      if (!isHost(ctx.state, from.player)) return ctx.error(from.conn, "notHost", "Only the host can start a new game");
+      if (!canHost(ctx.state, from)) return ctx.error(from.conn, "notHost", "Only the host can start a new game");
       if (ctx.state.phase !== "results") return ctx.error(from.conn, "wrongPhase", "The game is not over yet");
       ctx.emit({ type: "backToLobby" });
     },
@@ -166,9 +161,27 @@ export const lobby: Feature = {
 
     hostTimeout(ctx) {
       const s = ctx.state;
+      if (s.hostScreen) {
+        if (findScreen(s, s.hostScreen)?.connected) return;
+        // The hosting screen is gone: another screen hosts, or else a person.
+        const next = (s.screens ?? []).filter((x) => x.connected).sort((a, b) => a.order - b.order)[0];
+        s.hostScreen = next?.id ?? null;
+        if (!next) passHost(ctx);
+        ctx.broadcast(roomUpdate(s));
+        return;
+      }
       const host = findPlayer(s, s.hostId);
       if (host?.connected) return;
       passHost(ctx);
+    },
+
+    screenDisconnected(ctx, e) {
+      const s = ctx.state;
+      const screen = findScreen(s, e.screen);
+      if (!screen || screenConnsOf(s, screen.id).length > 0) return;
+      screen.connected = false;
+      // A refresh or a sleeping laptop shouldn't lose the host role: it passes on only if the screen stays away.
+      if (s.hostScreen === screen.id) s.hostHandoffAt = ctx.now + HOST_GRACE_MS;
     },
 
     playerRemoved(ctx, e) {
@@ -198,6 +211,40 @@ export const lobby: Feature = {
   },
 };
 
+/**
+ * A big screen joins (or comes back with its token). Whenever a screen is connected, a screen hosts: the
+ * first one to join takes the role from a player, and a hosting screen that comes back keeps it.
+ */
+function joinScreen(ctx: Ctx, conn: string, tok: string | undefined): void {
+  const s = ctx.state;
+  const screens = (s.screens ??= []);
+  s.screenConns ??= {};
+  let screen: ScreenState | undefined = tok ? screens.find((x) => x.token === tok) : undefined;
+  if (screen) {
+    for (const c of screenConnsOf(s, screen.id)) {
+      delete s.conns[c];
+      delete s.screenConns[c];
+      ctx.close(c, "notAllowed", "Opened on another tab or device");
+    }
+  } else {
+    screen = { id: ctx.nextId("d"), token: token(ctx.rng, 32), order: s.seq, connected: true };
+    screens.push(screen);
+  }
+  screen.connected = true;
+  s.conns[conn] = null;
+  s.screenConns[conn] = screen.id;
+  const hostChanged = !s.hostScreen || !findScreen(s, s.hostScreen);
+  if (hostChanged) {
+    s.hostScreen = screen.id;
+    s.hostId = null;
+  }
+  if (s.hostScreen === screen.id) s.hostHandoffAt = null;
+  ctx.send(conn, { type: "welcome", you: null, screen: screen.id, token: screen.token, room: snapshot(s), serverNow: ctx.now });
+  ctx.send(conn, phaseMessage(s, null));
+  if (hostChanged) ctx.broadcast(roomUpdate(s));
+  ctx.emit({ type: "screenJoined", conn });
+}
+
 const normName = (name: string): string => name.trim().toLowerCase().replace(/\s+/g, " ");
 
 /**
@@ -221,10 +268,10 @@ function reattach(ctx: Ctx, conn: string, p: PlayerState): void {
     const inRounds = s.phase === "prompts" || s.phase === "draw" || s.phase === "guess";
     p.status = inRounds ? "waiting" : "playing";
   }
-  ctx.send(conn, { type: "welcome", you: p.id, token: p.token, room: snapshot(s), serverNow: ctx.now });
+  ctx.send(conn, { type: "welcome", you: p.id, screen: null, token: p.token, room: snapshot(s), serverNow: ctx.now });
   ctx.send(conn, phaseMessage(s, p.id));
   if (returning) {
-    if (!findPlayer(s, s.hostId) || findPlayer(s, s.hostId)?.status === "left") s.hostId = p.id;
+    if (!s.hostScreen && (!findPlayer(s, s.hostId) || findPlayer(s, s.hostId)?.status === "left")) s.hostId = p.id;
     ctx.broadcast(roomUpdate(s));
     if (p.status === "waiting") ctx.emit({ type: "playerJoined", player: p.id, midGame: true });
   } else if (!wasConnected) ctx.emit({ type: "playerConnected", player: p.id });

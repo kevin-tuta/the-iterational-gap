@@ -25,6 +25,12 @@ export interface RoomState {
   game: GameState | null;
   /** Reconnect tokens of kicked players; they cannot rejoin this room. */
   banned: string[];
+  /** Big screens that have joined. Absent in rooms saved before screens could host. */
+  screens?: ScreenState[];
+  /** connection id → big screen id. */
+  screenConns?: Record<string, string>;
+  /** The big screen that hosts (one does whenever one is connected); then `hostId` is null. */
+  hostScreen?: string | null;
   /** Testing bots: what each bot will do next and when (absent in rooms saved before bots existed). */
   bots?: BotsState;
 }
@@ -39,6 +45,15 @@ export interface BotsState {
   plan: Record<PlayerId, BotPlan>;
   /** The last task key each bot finished. Cleared in the lobby, so keys never carry over between games. */
   done: Record<PlayerId, string>;
+}
+
+/** A big-screen display. Its token lets it take its host role back after a refresh. */
+export interface ScreenState {
+  id: string;
+  token: string;
+  /** Join order: the longest-present screen hosts first. */
+  order: number;
+  connected: boolean;
 }
 
 export interface PlayerState {
@@ -123,6 +138,8 @@ export interface RevealState {
   collecting: boolean;
   /** The current story's authors have been revealed. */
   unmasked: boolean;
+  /** When they were (the next story can't start for REVEAL_MIN_SHOW_MS after). */
+  unmaskAt?: number;
 }
 
 export interface VoteRecord {

@@ -153,7 +153,9 @@ export function simulate(opts: SimOptions): SimResult {
     send(disp, { type: "join", role: "display" });
   }
   for (let i = 0; i < opts.players; i++) addDevice(`P${i}`);
-  const host = () => devices.find((d) => d.id && d.id === room.state.hostId && d.connected);
+  // A big screen hosts whenever one is connected; otherwise the host player does.
+  const host = () =>
+    room.state.hostScreen ? devices.find((d) => d.conn === "display") : devices.find((d) => d.id && d.id === room.state.hostId && d.connected);
   const h0 = host()!;
   send(h0, {
     type: "updateSettings",
@@ -243,7 +245,7 @@ export function simulate(opts: SimOptions): SimResult {
 
     // Reveal: someone allowed paces it; votes are batched per story.
     if (s.phase === "reveal") {
-      const pacer = players.find((d) => d.connected && d.canAdvance && d.storyIndex === game?.reveal?.story);
+      const pacer = devices.find((d) => !d.gone && d.connected && d.canAdvance && d.storyIndex === game?.reveal?.story);
       if (pacer && rng.next() < 0.6) send(pacer, { type: "advanceReveal" });
     }
     if (s.phase === "unmask" && game?.reveal) {
@@ -256,7 +258,7 @@ export function simulate(opts: SimOptions): SimResult {
           if (rng.next() < 0.1) send(d, { type: "reactions", counts: { laugh: 2 } });
         }
       } else {
-        const pacer = players.find((d) => d.connected && d.canAdvance);
+        const pacer = devices.find((d) => !d.gone && d.connected && d.canAdvance);
         if (pacer && rng.next() < 0.6) send(pacer, { type: "advanceReveal" });
       }
     }
@@ -273,7 +275,7 @@ export function simulate(opts: SimOptions): SimResult {
     const alarm = room.nextAlarm();
     if (alarm !== null && now >= alarm) deliver(room.handle({ type: "alarm" }, now));
     // If nobody can pace the reveal (host gone and originator gone), the test harness lets time run.
-    if (alarm === null && (s.phase === "reveal" || s.phase === "unmask") && !players.some((d) => d.connected && d.canAdvance)) {
+    if (alarm === null && (s.phase === "reveal" || s.phase === "unmask") && !devices.some((d) => !d.gone && d.connected && d.canAdvance)) {
       // reconnect everyone so someone can advance
       for (const d of players) if (!d.connected) {
         d.conn = `c${++connSeq}`;

@@ -41,6 +41,8 @@ export interface StoryView {
 
 export interface UnmaskView {
   story: number;
+  /** Server time the authors were shown. */
+  at: number;
   authors: Record<StepId, PlayerId | null>;
   points: ScoreLine[];
   reactions: Record<StepId, { up: number; down: number; match: number; matched: boolean }>;
@@ -65,6 +67,10 @@ export interface RoomView {
   welcomed: boolean;
   /** This device's player id, or null for a big screen. */
   you: PlayerId | null;
+  /** This big screen's id (null on a phone). */
+  screen: string | null;
+  /** The big screen that hosts, if one does (then `hostId` is null). */
+  hostScreen: string | null;
   phase: Phase;
   round: number;
   totalRounds: number;
@@ -93,6 +99,8 @@ export function initialView(): RoomView {
     status: "connecting",
     welcomed: false,
     you: null,
+    screen: null,
+    hostScreen: null,
     phase: "lobby",
     round: 0,
     totalRounds: 0,
@@ -145,6 +153,8 @@ function applyMessage(state: RoomView, m: ServerMessage): RoomView {
         ...state,
         welcomed: true,
         you: m.you,
+        screen: m.screen,
+        hostScreen: m.room.hostScreen,
         phase: m.room.phase,
         round: m.room.round,
         totalRounds: m.room.totalRounds,
@@ -154,7 +164,7 @@ function applyMessage(state: RoomView, m: ServerMessage): RoomView {
         settings: m.room.settings,
       };
     case "roomUpdate":
-      return { ...state, players: m.players, hostId: m.hostId, settings: m.settings };
+      return { ...state, players: m.players, hostId: m.hostId, hostScreen: m.hostScreen, settings: m.settings };
     case "phase": {
       const sameRound = m.phase === state.phase && m.round === state.round;
       const next: RoomView = { ...state, phase: m.phase, round: m.round, totalRounds: m.totalRounds, deadline: m.deadline, task: m.task };
@@ -185,7 +195,7 @@ function applyMessage(state: RoomView, m: ServerMessage): RoomView {
       for (const a of m.authors) authors[a.step] = a.player;
       const reactions: UnmaskView["reactions"] = {};
       for (const r of m.reactions) reactions[r.step] = { up: r.up, down: r.down, match: r.match, matched: r.matched };
-      return { ...state, authors, unmask: { story: m.story, authors: Object.fromEntries(m.authors.map((a) => [a.step, a.player])), points: m.points, reactions } };
+      return { ...state, authors, unmask: { story: m.story, at: m.at, authors: Object.fromEntries(m.authors.map((a) => [a.step, a.player])), points: m.points, reactions } };
     }
     case "results":
       return { ...state, results: { scores: m.scores, awards: m.awards, favourites: m.favourites } };
@@ -208,6 +218,10 @@ const ROUND_PHASES: readonly Phase[] = ["prompts", "draw", "guess"];
 /* ------------------------------------------------------------------ selectors */
 
 export const isHost = (v: RoomView): boolean => v.you !== null && v.hostId === v.you;
+/** A big screen is hosting the room (phones then only play). */
+export const screenHosts = (v: RoomView): boolean => v.hostScreen !== null;
+/** This device is the big screen that hosts. */
+export const isScreenHost = (v: RoomView): boolean => v.screen !== null && v.screen === v.hostScreen;
 export const hostOf = (v: RoomView): PublicPlayer | null => v.players.find((p) => p.id === v.hostId) ?? null;
 /** Players who will take part in the next game: not waiting to join and not gone. */
 export const playingPlayers = (v: RoomView): PublicPlayer[] => v.players.filter((p) => p.status === "playing");

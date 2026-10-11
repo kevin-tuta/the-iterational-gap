@@ -13,7 +13,7 @@ function useSoundState(): void {
 
 /**
  * The big screen's music control, top right: the note mutes and unmutes everything; the theme button
- * picks classical, jazz or party. Browsers only allow sound after a click, so the first click or key
+ * picks lofi, classical, jazz or party. Browsers only allow sound after a click, so the first click or key
  * press anywhere on the page turns it on.
  */
 export function SoundControl() {

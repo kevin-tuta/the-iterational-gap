@@ -8,8 +8,8 @@ import {
   type ServerMessageBody,
   type Task,
 } from "@dtg/protocol";
-import type { Ctx } from "./context.js";
-import type { ChainState, GameState, PlayerState, RoomState, StepState } from "./types.js";
+import type { Ctx, Sender } from "./context.js";
+import type { ChainState, GameState, PlayerState, RoomState, ScreenState, StepState } from "./types.js";
 
 /** Read-only helpers and view builders shared by every feature. */
 
@@ -28,7 +28,24 @@ export function publicPlayers(state: RoomState): PublicPlayer[] {
 }
 
 export function roomUpdate(state: RoomState): ServerMessageBody {
-  return { type: "roomUpdate", players: publicPlayers(state), hostId: state.hostId, settings: state.settings };
+  return { type: "roomUpdate", players: publicPlayers(state), hostId: state.hostId, hostScreen: state.hostScreen ?? null, settings: state.settings };
+}
+
+/** The connection id → big screen id map lives in `conns` as null; screens keep their own list of connections. */
+export function screenConnsOf(state: RoomState, screen: string): string[] {
+  return Object.entries(state.screenConns ?? {})
+    .filter(([, s]) => s === screen)
+    .map(([c]) => c);
+}
+
+export function findScreen(state: RoomState, id: string | null | undefined): ScreenState | undefined {
+  return id ? (state.screens ?? []).find((s) => s.id === id) : undefined;
+}
+
+/** True when this sender hosts: the host player, or the hosting big screen. */
+export function canHost(state: RoomState, from: Sender): boolean {
+  if (from.screen) return (state.hostScreen ?? null) === from.screen.id;
+  return isHost(state, from.player);
 }
 
 export function snapshot(state: RoomState): RoomSnapshot {
@@ -36,6 +53,7 @@ export function snapshot(state: RoomState): RoomSnapshot {
     phase: state.phase,
     players: publicPlayers(state),
     hostId: state.hostId,
+    hostScreen: state.hostScreen ?? null,
     settings: state.settings,
     round: state.game?.round ?? 0,
     totalRounds: state.game?.totalRounds ?? 0,

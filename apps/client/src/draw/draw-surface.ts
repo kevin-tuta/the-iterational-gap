@@ -115,28 +115,26 @@ export function mountDrawSurface(host: HTMLElement, opts: DrawSurfaceOptions): D
   app.append(header, mid);
 
   const engine = new DrawingEngine(stageWrap, { storage, margin: 0 });
-  const phoneQuery = window.matchMedia("(max-width: 699px)");
-  const align = () => engine.setAlign(phoneQuery.matches ? "top" : "center");
-  phoneQuery.addEventListener("change", align);
-  cleanup.push(() => phoneQuery.removeEventListener("change", align));
-  align();
+  // Phones, upright or sideways, get the full-screen layout: the canvas as big as the screen allows, the
+  // prompt and timer in a slim bar, and the tools tucked away until the tools button opens them.
+  const phoneQuery = window.matchMedia("(max-width: 699px), (max-height: 520px)");
+  const landQuery = window.matchMedia("(orientation: landscape)");
+  const applyLayout = (): void => {
+    root.classList.toggle("phone", phoneQuery.matches);
+    root.classList.toggle("land", landQuery.matches);
+    placeFrames();
+    engine.setAlign("center");
+    engine.layout();
+  };
+  phoneQuery.addEventListener("change", applyLayout);
+  landQuery.addEventListener("change", applyLayout);
+  cleanup.push(() => {
+    phoneQuery.removeEventListener("change", applyLayout);
+    landQuery.removeEventListener("change", applyLayout);
+  });
   cleanup.push(engine.bindKeyboard(window));
 
   /* ---------------------------------------------------------------- shared controls */
-
-  function zoomPill(): HTMLElement {
-    const pct = h("span", { class: "pct", "aria-live": "polite" }, "100%");
-    onState((s) => (pct.textContent = `${Math.round(s.zoom * 100)}%`));
-    return h(
-      "div",
-      { class: "zoompill" },
-      h("button", { class: "ib", type: "button", "aria-label": "Zoom out", onclick: () => engine.zoomBy(0.8) }, icon("minus")),
-      pct,
-      h("button", { class: "ib", type: "button", "aria-label": "Zoom in", onclick: () => engine.zoomBy(1.25) }, icon("plus")),
-      h("span", { class: "sep" }),
-      h("button", { class: "ib", type: "button", "aria-label": "Fit canvas to screen", onclick: () => engine.fit() }, icon("fit")),
-    );
-  }
 
   const toolIcon = (t: Tool): IconName => (t === "shapes" ? "shapes" : t === "eyedropper" ? "eyedropper" : t);
 
@@ -333,7 +331,6 @@ export function mountDrawSurface(host: HTMLElement, opts: DrawSurfaceOptions): D
   swatchHosts.push({ el: swRow, kind: "row" });
   const hint = h("div", { class: "hint" });
   center.append(swRow, hint);
-  stageWrap.append(zoomPill());
 
   const undoBtn = h("button", { class: "sq", type: "button", "aria-label": "Undo", onclick: () => engine.undo() }, icon("undo", 26));
   const redoBtn = h("button", { class: "sq", type: "button", "aria-label": "Redo", onclick: () => engine.redo() }, icon("redo", 26));
@@ -341,7 +338,8 @@ export function mountDrawSurface(host: HTMLElement, opts: DrawSurfaceOptions): D
   const chipName = h("span", { class: "name" }, "Pen");
   const chipDot = h("span", { class: "dot" });
   const chipPx = h("span", { class: "px" });
-  const chip = h("button", { class: "chip", type: "button", onclick: () => openSheet(false) }, chipIcon, chipName, chipDot, chipPx, h("span", { class: "chev" }, icon("chevronUp")));
+  const chipFrames = h("span", { class: "chipframes" });
+  const chip = h("button", { class: "chip", type: "button", onclick: () => openSheet(false) }, chipIcon, chipName, chipDot, chipPx, chipFrames, h("span", { class: "chev" }, icon("chevronUp")));
   const phoneDone = h("button", { class: "done", type: "button", onclick: () => finish() }, "Done");
   const bottom = h("div", { class: "bottom" }, undoBtn, redoBtn, chip, phoneDone);
   app.append(bottom);
@@ -369,11 +367,12 @@ export function mountDrawSurface(host: HTMLElement, opts: DrawSurfaceOptions): D
     sheetTools.append(b);
   }
   const sheetPickerBtn = h("button", { class: "sqbtn rainbow sw", type: "button", "aria-label": "Custom colour picker", style: "border-radius:16px", onclick: () => sheetPicker.classList.toggle("open") });
+  const sheetHead = h("div", { class: "sheethead" }, h("h2", {}, "Tools"), h("button", { class: "round", type: "button", "aria-label": "Close tools", onclick: () => closeSheet() }, icon("chevronDown")));
   const sheet = h(
     "div",
     { class: "dsheet", role: "dialog", "aria-label": "Tools" },
     h("div", { class: "grab" }),
-    h("div", { class: "sheethead" }, h("h2", {}, "Tools"), h("button", { class: "round", type: "button", "aria-label": "Close tools", onclick: () => closeSheet() }, icon("chevronDown"))),
+    sheetHead,
     sheetTools,
     eraserModes(),
     h("div", { class: "sliders" }, sliders(), preview()),
@@ -468,7 +467,7 @@ export function mountDrawSurface(host: HTMLElement, opts: DrawSurfaceOptions): D
     h("div", { style: "margin-top:14px" }, sliders()),
   );
 
-  const pcfoot = h("div", { class: "pcfoot" }, zoomPill(), h("span", { class: "hintpc" }, "Scroll to zoom · hold Space and drag to pan · [ ] size"));
+  const pcfoot = h("div", { class: "pcfoot" }, h("span", { class: "hintpc" }, "Scroll to zoom · hold Space and drag to pan · [ ] size"));
   center.append(pcfoot);
 
   /* ---------------------------------------------------------------- state sync */
@@ -544,14 +543,19 @@ export function mountDrawSurface(host: HTMLElement, opts: DrawSurfaceOptions): D
 
   /* ---------------------------------------------------------------- animate: frames */
 
-  // The frame being edited lives in the engine; the others are kept here. Each new frame starts as a copy
-  // of the current one, and the previous frame shows faintly underneath ("onion skin") to line things up.
+  // The frame being edited lives in the engine; the others are kept here. A new frame is either a copy of
+  // the current one or a blank page; the previous frame shows faintly underneath ("onion skin") to line
+  // things up.
   const frames: (Drawing | null)[] = [null];
   let cur = 0;
   const onion = h("canvas", { class: "onion", "aria-hidden": "true" });
   engine.paper.insertBefore(onion, engine.paper.lastChild);
   const framesBar = h("div", { class: "frames", role: "group", "aria-label": "Animation frames" });
-  stageWrap.after(framesBar);
+  // On phones the frames live in the tools sheet (the screen is all canvas); elsewhere under the canvas.
+  function placeFrames(): void {
+    if (phoneQuery.matches) sheetHead.after(framesBar);
+    else stageWrap.after(framesBar);
+  }
   const player = h("canvas", { class: "flip", "aria-label": "Animation preview" });
   stageWrap.append(player);
   let playing: ReturnType<typeof setInterval> | null = null;
@@ -576,16 +580,17 @@ export function mountDrawSurface(host: HTMLElement, opts: DrawSurfaceOptions): D
     showOnion();
     renderFrames();
   };
-  const addFrame = (): void => {
+  const addFrame = (blank: boolean): void => {
     if (frames.length >= LIMITS.maxFrames) return;
     stopPreview();
     saveCurrent();
-    frames.splice(cur + 1, 0, clone(frames[cur]!));
+    const base = frames[cur]!;
+    frames.splice(cur + 1, 0, blank ? { fv: 1, bg: base.bg, ops: [], dur: 0 } : clone(base));
     cur++;
     engine.load(frames[cur]!);
     showOnion();
     renderFrames();
-    toast(frames.length === 2 ? "Frame 2: change something, it plays as an animation" : `Frame ${cur + 1}`);
+    toast(blank ? `Frame ${cur + 1}: blank, with the last frame faintly underneath` : `Frame ${cur + 1}: a copy, change something`);
   };
   const deleteFrame = (): void => {
     if (frames.length < 2) return;
@@ -617,6 +622,8 @@ export function mountDrawSurface(host: HTMLElement, opts: DrawSurfaceOptions): D
     const show = () => ctx.drawImage(images[i++ % images.length]!, 0, 0);
     show();
     player.classList.add("on");
+    // On a phone the tools sheet covers the paper: close it so the preview is seen (tap the picture to stop).
+    if (root.classList.contains("phone")) closeSheet();
     playing = setInterval(show, FRAME_MS);
     renderFrames();
   };
@@ -627,8 +634,11 @@ export function mountDrawSurface(host: HTMLElement, opts: DrawSurfaceOptions): D
   function renderFrames(): void {
     thumbs.length = 0;
     if (frames.length < 2) {
+      chipFrames.textContent = "";
       framesBar.replaceChildren(
-        h("button", { class: "fbtn wide", type: "button", title: "Add frames to make a little animation", onclick: () => addFrame() }, icon("frames", 18), "Animate"),
+        h("span", { class: "flabel" }, icon("frames", 18), "Animate:"),
+        h("button", { class: "fbtn wide", type: "button", title: "Add a second frame that starts as a copy of this one", onclick: () => addFrame(false) }, icon("copy", 18), "Copy frame"),
+        h("button", { class: "fbtn wide", type: "button", title: "Add a second frame that starts blank", onclick: () => addFrame(true) }, icon("plus", 18), "Blank frame"),
       );
       return;
     }
@@ -643,10 +653,12 @@ export function mountDrawSurface(host: HTMLElement, opts: DrawSurfaceOptions): D
     });
     framesBar.replaceChildren(
       strip,
-      h("button", { class: "fbtn", type: "button", "aria-label": "Add a frame (copy of this one)", disabled: frames.length >= LIMITS.maxFrames, onclick: () => addFrame() }, icon("plus", 20)),
+      h("button", { class: "fbtn", type: "button", "aria-label": "Add a frame (copy of this one)", title: "Copy frame", disabled: frames.length >= LIMITS.maxFrames, onclick: () => addFrame(false) }, icon("copy", 18)),
+      h("button", { class: "fbtn", type: "button", "aria-label": "Add a blank frame", title: "Blank frame", disabled: frames.length >= LIMITS.maxFrames, onclick: () => addFrame(true) }, icon("plus", 20)),
       h("button", { class: "fbtn", type: "button", "aria-label": playing ? "Stop preview" : "Play animation", onclick: () => togglePreview() }, icon(playing ? "pause" : "play", 18)),
       h("button", { class: "fbtn", type: "button", "aria-label": `Delete frame ${cur + 1}`, onclick: () => deleteFrame() }, icon("trash", 18)),
     );
+    chipFrames.textContent = `${cur + 1}/${frames.length}`;
     updateThumb();
   }
   function updateThumb(): void {
@@ -659,6 +671,7 @@ export function mountDrawSurface(host: HTMLElement, opts: DrawSurfaceOptions): D
     if (frames.length > 1) updateThumb();
   });
   renderFrames();
+  applyLayout();
 
   return {
     getDrawing: () => {

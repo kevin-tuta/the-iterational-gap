@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { votingHasFavourite, votingHasReactions, type PlayerId, type Reaction, type StepId, type StoryStep } from "@dtg/protocol";
-import { toPerf } from "../game-hooks.js";
-import { hostOf, isHost, playerName, type RoomView, type StoryView } from "../room-state.js";
+import { REVEAL_MIN_SHOW_MS, votingHasFavourite, votingHasReactions, type PlayerId, type Reaction, type StepId, type StoryStep } from "@dtg/protocol";
+import { toPerf, useTimeLeft } from "../game-hooks.js";
+import { hostOf, isHost, playerName, screenHosts, type RoomView, type StoryView } from "../room-state.js";
 import { S } from "../strings.js";
 import type { UseRoom } from "../use-room.js";
 import { Avatar } from "./Avatar.js";
@@ -16,6 +16,21 @@ const shownSteps = (story: StoryView): { count: number; at: number } => ({
   count: Math.min(story.steps.length, story.stepAts.length),
   at: story.stepAts[story.stepAts.length - 1] ?? 0,
 });
+
+/** Who moves the story on, for people who can't. */
+const pacerLine = (view: RoomView): string => (screenHosts(view) ? S.game.screenMovesOn : S.game.waitingFor(hostOf(view)?.name ?? S.game.hiddenAuthor));
+const playAgainLine = (view: RoomView): string => (screenHosts(view) ? S.game.waitScreenPlayAgain : S.game.waitPlayAgain(hostOf(view)?.name ?? S.game.hiddenAuthor));
+
+/**
+ * Seconds until the reveal may move on: each step, and each "who did what", shows at least
+ * REVEAL_MIN_SHOW_MS (the room refuses earlier). 0 when it may.
+ */
+function useWaitBeforeNext(view: RoomView, serverNow: () => number): number {
+  const story = view.story;
+  const shownAt = view.phase === "unmask" ? (view.unmask?.story === story?.index ? (view.unmask?.at ?? null) : null) : (story?.stepAts[story.stepAts.length - 1] ?? null);
+  const left = useTimeLeft(shownAt === null ? null : shownAt + REVEAL_MIN_SHOW_MS, serverNow);
+  return left === null ? 0 : Math.ceil(left / 1000);
+}
 
 /** The pacing button's label for where the story is. */
 function nextLabel(view: RoomView): string {
@@ -131,8 +146,8 @@ export function StoryFlow({ room }: { room: UseRoom }) {
     });
   };
 
-  const host = hostOf(view);
   const steps = story.steps.slice(0, count);
+  const wait = useWaitBeforeNext(view, room.serverNow);
   const canVote = reactionsOn && !sent.current && view.phase === "reveal";
 
   return (
@@ -173,11 +188,11 @@ export function StoryFlow({ room }: { room: UseRoom }) {
             {view.progress ? <Progress done={view.progress.done} total={view.progress.total} /> : null}
           </div>
         ) : story.canAdvance ? (
-          <button type="button" className="btn primary big" onClick={room.advanceReveal}>
-            {nextLabel(view)}
+          <button type="button" className="btn primary big" disabled={wait > 0} onClick={room.advanceReveal}>
+            {wait > 0 ? `${nextLabel(view)} (${wait})` : nextLabel(view)}
           </button>
         ) : (
-          <p className="waiting">{S.game.waitingFor(host?.name ?? S.game.hiddenAuthor)}</p>
+          <p className="waiting">{pacerLine(view)}</p>
         )}
         <EmojiBar send={room.sendEmoji} />
       </footer>
@@ -320,7 +335,6 @@ export function ResultsBoard({ view, big }: { view: RoomView; big?: boolean }) {
 
 export function ResultsScreen({ room, onLeave }: { room: UseRoom; onLeave: () => void }) {
   const { view } = room;
-  const host = hostOf(view);
   return (
     <main className="page game">
       <GameHeader label={S.game.gameOver} title={S.game.resultsTitle} serverNow={room.serverNow} />
@@ -331,7 +345,7 @@ export function ResultsScreen({ room, onLeave }: { room: UseRoom; onLeave: () =>
             {S.game.playAgain}
           </button>
         ) : (
-          <p className="waiting">{S.game.waitPlayAgain(host?.name ?? S.game.hiddenAuthor)}</p>
+          <p className="waiting">{playAgainLine(view)}</p>
         )}
         <ConfirmButton className="linkish centered" label={<><Icon name="leave" size={16} /> {S.lobby.leave}</>} armedLabel={S.lobby.leaveConfirm} onConfirm={onLeave} />
       </footer>
@@ -342,14 +356,16 @@ export function ResultsScreen({ room, onLeave }: { room: UseRoom; onLeave: () =>
 /* ------------------------------------------------------------------ big screen */
 
 /** The big screen during a story: the newest step large, the chain so far along the bottom; authors once unmasked. */
-export function BigStory({ view, serverNow }: { view: RoomView; serverNow: () => number }) {
+export function BigStory({ view, serverNow, onAdvance }: { view: RoomView; serverNow: () => number; onAdvance: () => void }) {
   const story = view.story!;
   const { count, at } = shownSteps(story);
   const playFrom = usePlayFrom(at, serverNow);
   const unmasked = view.unmask?.story === story.index ? view.unmask : null;
   const collecting = isCollecting(view);
   const current = story.steps[count - 1]!;
-  const host = hostOf(view);
+  const canPace = story.canAdvance;
+  const wait = useWaitBeforeNext(view, serverNow);
+  useAdvanceKeys(canPace && !collecting && wait === 0, onAdvance);
 
   return (
     <main className="big-game">
@@ -360,10 +376,18 @@ export function BigStory({ view, serverNow }: { view: RoomView; serverNow: () =>
             <span className="spinner" aria-hidden="true" /> {S.game.counting}
             {view.progress ? ` ${S.game.progress(view.progress.done, view.progress.total)}` : ""}
           </span>
-        ) : view.phase === "reveal" ? (
-          <span className="big-status muted">{S.game.waitingFor(host?.name ?? S.game.hiddenAuthor)}</span>
+        ) : view.phase === "reveal" && !canPace ? (
+          <span className="big-status muted">{pacerLine(view)}</span>
         ) : null}
       </header>
+      {canPace ? (
+        <div className="host-bar">
+          <span className="muted small">{S.game.keyHint}</span>
+          <button type="button" className="btn primary big-next" disabled={collecting || wait > 0} onClick={onAdvance}>
+            {collecting ? S.game.counting : wait > 0 ? `${nextLabel(view)} (${wait})` : nextLabel(view)}
+          </button>
+        </div>
+      ) : null}
       {unmasked ? (
         <div className="big-unmask">
           <ul className="big-chain">
@@ -434,15 +458,38 @@ export function BigFavourite({ view, serverNow }: { view: RoomView; serverNow: (
   );
 }
 
-export function BigResults({ view }: { view: RoomView }) {
-  const host = hostOf(view);
+export function BigResults({ view, onPlayAgain }: { view: RoomView; onPlayAgain: (() => void) | null }) {
   return (
     <main className="big-game">
       <header className="big-head">
         <h1 className="big-title">{S.game.resultsTitle}</h1>
-        <span className="big-status muted">{S.game.waitPlayAgain(host?.name ?? S.game.hiddenAuthor)}</span>
+        {onPlayAgain ? (
+          <button type="button" className="btn primary big-next" onClick={onPlayAgain}>
+            {S.game.playAgain}
+          </button>
+        ) : (
+          <span className="big-status muted">{playAgainLine(view)}</span>
+        )}
       </header>
       <ResultsBoard view={view} big />
     </main>
   );
+}
+
+/** Space, Enter or → moves the story on, for a big screen with a keyboard. */
+function useAdvanceKeys(active: boolean, onAdvance: () => void): void {
+  const cb = useRef(onAdvance);
+  cb.current = onAdvance;
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.repeat || (e.target as HTMLElement | null)?.closest("input,textarea,button,[role=radio]")) return;
+      if (e.key === " " || e.key === "Enter" || e.key === "ArrowRight") {
+        e.preventDefault();
+        cb.current();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [active]);
 }

@@ -6,7 +6,9 @@
  *    (It can be switched off, e.g. if a pen was used by mistake.)
  *  - Finger-only devices: one finger draws; a second finger turns the gesture into pan/zoom and
  *    cancels the stray mark the first finger started.
- *  - Very large contacts (a resting palm) are ignored, and so is any touch while the pen draws.
+ *  - Very large contacts (a resting palm) are ignored, and so is any touch while the pen draws. The
+ *    palm size is strict only in pen mode: phones (iPhones especially) report ordinary fingertips
+ *    up to ~50 px wide, and treating those as palms made finger drawing drop strokes at random.
  *  - Two-finger tap = undo, three-finger tap = redo.
  *  - Mouse: left button draws; middle button or Space+drag pans.
  */
@@ -40,7 +42,10 @@ export interface RouterSink {
   penDetected(): void;
 }
 
+/** In pen mode, a touch wider than this is a resting hand. */
 export const PALM_SIZE_PX = 44;
+/** Without a pen, only a contact this large is a palm (a fingertip can be 50–60 px on a phone; a palm is wider). */
+export const FINGER_PALM_SIZE_PX = 80;
 export const TAP_MAX_MS = 300;
 export const TAP_MAX_MOVE_PX = 12;
 /** A second finger within this time of the first is a gesture, not a two-handed drawing. */
@@ -88,7 +93,8 @@ export class PointerRouter {
       return;
     }
     // Touch. While a pen is drawing, any touch is a resting hand.
-    if (this.drawing?.kind === "pen" || Math.max(p.width, p.height) > PALM_SIZE_PX) {
+    const palm = this.penMode ? PALM_SIZE_PX : FINGER_PALM_SIZE_PX;
+    if (this.drawing?.kind === "pen" || Math.max(p.width, p.height) > palm) {
       this.ignored.add(p.id);
       return;
     }

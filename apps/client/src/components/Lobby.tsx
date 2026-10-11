@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { LIMITS, type PlayerId, type PublicPlayer, type Settings } from "@dtg/protocol";
-import { hostOf, isHost, playingPlayers, presentPlayers, type RoomView } from "../room-state.js";
+import { hostOf, isHost, playingPlayers, presentPlayers, screenHosts, type RoomView } from "../room-state.js";
 import { S } from "../strings.js";
 import type { JoinBase } from "../use-join-base.js";
 import { Avatar } from "./Avatar.js";
@@ -87,7 +87,7 @@ export function Lobby({ code, view, joinBase, onStart, onKick, onLeave, onSettin
         ) : (
           <p className="waiting" aria-live="polite">
             <span className="spinner" aria-hidden="true" />
-            {host ? S.lobby.waitingForHost(host.name) : S.lobby.waitingForHostUnknown}
+            {screenHosts(view) ? S.lobby.waitingForScreen : host ? S.lobby.waitingForHost(host.name) : S.lobby.waitingForHostUnknown}
           </p>
         )}
         <ConfirmButton className="linkish centered" label={<><Icon name="leave" size={16} /> {S.lobby.leave}</>} armedLabel={S.lobby.leaveConfirm} onConfirm={onLeave} />

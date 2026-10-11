@@ -72,7 +72,8 @@ pnpm server:dev:lan        # wrangler on http://0.0.0.0:8787 so phones on your W
 Open `http://localhost:8787` on the computer and choose **Use this screen as the big screen**. A page open at
 `localhost` can't give phones a usable QR code, so the big screen asks for the computer's network address (for
 example `192.168.1.20:8787`); type it once and it is remembered. Phones scan the QR code, type a name, and
-appear on the big screen. The first player to join is the host and sees **Start game**.
+appear on the big screen. The big screen is the host: it has **Settings** and **Start game**, and paces the
+reveal (Next, or Space / → on its keyboard). Without a big screen, the first player to join hosts.
 
 Note: this snapshot was built and verified in an environment without npm registry access, so
 there is no `pnpm-lock.yaml` yet; `pnpm install` creates it. Tests were run with Bun's

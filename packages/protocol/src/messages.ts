@@ -18,7 +18,7 @@ import {
 } from "./state.js";
 
 /** Bump on any incompatible change. A client on an older version is asked to refresh. */
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 
 const v = z.literal(PROTOCOL_VERSION);
 const msg = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
@@ -88,6 +88,9 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
   msg("welcome", {
     /** null for a big-screen display. */
     you: PlayerIdSchema.nullable(),
+    /** A big screen's own id (null for a player): it hosts when this equals `room.hostScreen`. */
+    screen: z.string().nullable(),
+    /** Secret reconnect token, for a player's seat or a big screen's host role. */
     token: z.string().nullable(),
     room: RoomSnapshotSchema,
     serverNow: z.number(),
@@ -96,6 +99,7 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
   msg("roomUpdate", {
     players: z.array(PublicPlayerSchema),
     hostId: PlayerIdSchema.nullable(),
+    hostScreen: z.string().nullable(),
     settings: SettingsSchema,
   }),
   msg("phase", {
@@ -113,12 +117,14 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     steps: z.array(StoryStepSchema).min(1),
     /** Server time at which step 0 starts playing. */
     startAt: z.number(),
-    /** Whether this recipient may pace the reveal (host or the chain's originator). */
+    /** Whether this recipient may pace the reveal (the host, a hosting big screen, or the chain's originator). */
     canAdvance: z.boolean(),
   }),
   msg("revealStep", { story: z.number().int().min(0), step: z.number().int().min(0), at: z.number() }),
   msg("unmask", {
     story: z.number().int().min(0),
+    /** Server time the authors were shown (the reveal can't move on for REVEAL_MIN_SHOW_MS after it). */
+    at: z.number(),
     authors: z.array(z.object({ step: StepIdSchema, player: PlayerIdSchema.nullable() })),
     points: z.array(ScoreLineSchema),
     /** Per step: thumbs up and down, and for a guess, how many said it matched and whether that carried. */

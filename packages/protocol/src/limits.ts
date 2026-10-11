@@ -26,5 +26,8 @@ export const LIMITS = {
   maxSelfieChars: 200_000,
 } as const;
 
+/** Each step of a story, and each "who did what", shows at least this long before the reveal can move on. */
+export const REVEAL_MIN_SHOW_MS = 5000;
+
 /** Extra time the server waits past a deadline so auto-submits can arrive. */
 export const DEADLINE_GRACE_MS = 2500;

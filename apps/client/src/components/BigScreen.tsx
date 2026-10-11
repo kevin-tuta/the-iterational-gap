@@ -1,20 +1,22 @@
-import type { CSSProperties } from "react";
+import { useCallback, useState, type CSSProperties } from "react";
 import { LIMITS } from "@dtg/protocol";
 import { joinUrl, readableBase } from "../join-url.js";
-import { hostOf, playingPlayers, presentPlayers, type RoomView } from "../room-state.js";
+import { hostOf, isScreenHost, playingPlayers, presentPlayers } from "../room-state.js";
 import { S } from "../strings.js";
 import { tileGrid } from "../tile-grid.js";
 import { useJoinBase, type JoinBase } from "../use-join-base.js";
-import { useRoom } from "../use-room.js";
+import { useRoom, type UseRoom } from "../use-room.js";
 import { useWakeLock } from "../use-wake-lock.js";
 import { AddressFix } from "./AddressFix.js";
+import { ConfirmButton } from "./ConfirmButton.js";
 import { Avatar } from "./Avatar.js";
-import { ReconnectBanner } from "./Feedback.js";
+import { ReconnectBanner, Toast } from "./Feedback.js";
 import { Icon } from "./Icon.js";
 import { QrCode } from "./QrCode.js";
 import { BigFavourite, BigResults, BigRound, BigStory } from "./RevealScreens.js";
 import { FatalScreen, Splash } from "./Screens.js";
 import { SoundControl, useRoomSounds } from "./SoundControl.js";
+import { SettingsSheet } from "./SettingsSheet.js";
 import { SettingsSummary } from "./SettingsSummary.js";
 
 /** Column and row counts for the roster grid, handed to the stylesheet as CSS variables. */
@@ -24,12 +26,15 @@ const gridStyle = (count: number): CSSProperties => {
 };
 
 /**
- * The big-screen view of a room: display only, never a player. In the lobby it shows the room code,
- * the QR code and everyone who has joined, live. If the screen drops, the game carries on and the
- * players use their own devices (design plan, failure handling).
+ * The big-screen view of a room: never a player, but the host whenever it is connected (the first big
+ * screen to join hosts). In the lobby it shows the room code, the QR code and everyone who has joined,
+ * live, with the host's controls: settings and bots, removing players, and Start. It paces the reveal
+ * (Next, or Space / → on its keyboard) and starts the next game. If it drops for good, hosting passes to
+ * another screen or a player and the game carries on.
  */
 export function BigScreen({ code }: { code: string }) {
-  const { view, serverNow } = useRoom({ code, role: "display" });
+  const room = useRoom({ code, role: "display" });
+  const { view, serverNow } = room;
   const joinBase = useJoinBase();
   useWakeLock(true);
   useRoomSounds(view, serverNow);
@@ -42,23 +47,36 @@ export function BigScreen({ code }: { code: string }) {
       <ReconnectBanner status={view.status} welcomed={view.welcomed} />
       <SoundControl />
       {view.phase === "lobby" ? (
-        <ScreenLobby code={code} view={view} joinBase={joinBase} />
+        <ScreenLobby code={code} room={room} joinBase={joinBase} />
       ) : (
         <>
-          <ScreenInGame view={view} serverNow={serverNow} />
+          <ScreenInGame room={room} />
           <JoinCorner code={code} joinBase={joinBase} />
         </>
       )}
+      <Toast notice={view.notice} onDismiss={room.dismissNotice} />
     </>
   );
 }
 
-function ScreenLobby({ code, view, joinBase }: { code: string; view: RoomView; joinBase: JoinBase }) {
+function ScreenLobby({ code, room, joinBase }: { code: string; room: UseRoom; joinBase: JoinBase }) {
+  const { view } = room;
   const present = presentPlayers(view);
   const host = hostOf(view);
   const need = Math.max(0, LIMITS.minPlayers - playingPlayers(view).length);
+  const hosting = isScreenHost(view);
+  const [editing, setEditing] = useState(false);
+  const closeSettings = useCallback(() => setEditing(false), []);
 
-  const status = !host ? S.screen.waitingForHostUnknown : need > 0 ? S.screen.needMore(need) : S.screen.waitingForHost(host.name);
+  const status = hosting
+    ? need > 0
+      ? S.screen.youHostNeedMore(need)
+      : S.screen.youHost
+    : !host
+      ? S.screen.waitingForHostUnknown
+      : need > 0
+        ? S.screen.needMore(need)
+        : S.screen.waitingForHost(host.name);
 
   return (
     <main className="screen">
@@ -106,6 +124,17 @@ function ScreenLobby({ code, view, joinBase }: { code: string; view: RoomView; j
                   </span>
                 ) : null}
                 {!p.connected ? <span className="tile-off">{S.lobby.offline}</span> : null}
+                {p.bot ? <span className="tile-bot">{S.lobby.bot}</span> : null}
+                {hosting ? (
+                  <ConfirmButton
+                    className="tile-kick"
+                    label="×"
+                    armedLabel={S.lobby.removeConfirm}
+                    ariaLabel={S.lobby.removeLabel(p.name)}
+                    armedAriaLabel={S.lobby.removeConfirmLabel(p.name)}
+                    onConfirm={() => room.kick(p.id)}
+                  />
+                ) : null}
               </li>
             ))}
           </ul>
@@ -117,14 +146,29 @@ function ScreenLobby({ code, view, joinBase }: { code: string; view: RoomView; j
             {status}
           </p>
           <SettingsSummary view={view} className="settings screen-settings" />
+          {hosting ? (
+            <div className="screen-host-actions">
+              <button type="button" className="btn ghost" onClick={() => setEditing(true)}>
+                <Icon name="sliders" size={20} />
+                {S.screen.settings}
+              </button>
+              <button type="button" className="btn primary screen-start" disabled={need > 0} onClick={room.startGame}>
+                {S.screen.start}
+              </button>
+            </div>
+          ) : null}
         </footer>
+        {editing && hosting ? (
+          <SettingsSheet view={view} onChange={room.updateSettings} onAddBot={room.addBot} onRemoveBots={room.removeBots} onClose={closeSettings} />
+        ) : null}
       </section>
     </main>
   );
 }
 
 /** The big screen once a game is running. It shows the rounds' progress, then plays every story for the room. */
-function ScreenInGame({ view, serverNow }: { view: RoomView; serverNow: () => number }) {
+function ScreenInGame({ room }: { room: UseRoom }) {
+  const { view, serverNow } = room;
   switch (view.phase) {
     case "prompts":
     case "draw":
@@ -132,11 +176,11 @@ function ScreenInGame({ view, serverNow }: { view: RoomView; serverNow: () => nu
       return <BigRound view={view} serverNow={serverNow} />;
     case "reveal":
     case "unmask":
-      return view.story ? <BigStory key={view.story.index} view={view} serverNow={serverNow} /> : <Splash big text={S.game.counting} />;
+      return view.story ? <BigStory key={view.story.index} view={view} serverNow={serverNow} onAdvance={room.advanceReveal} /> : <Splash big text={S.game.counting} />;
     case "favourite":
       return <BigFavourite view={view} serverNow={serverNow} />;
     case "results":
-      return <BigResults view={view} />;
+      return <BigResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;
     default:
       return null;
   }

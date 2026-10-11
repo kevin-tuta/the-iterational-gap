@@ -46,8 +46,9 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
 
   useEffect(() => {
     const seat = sessionSeat(code);
-    // A big screen has no seat to remember.
-    const loadToken = role === "player" ? seat.loadToken : () => null;
+    // A big screen keeps its token in the tab, so a refresh keeps its host role.
+    const screenSeat = sessionSeat(`${code}:screen`);
+    const loadToken = role === "player" ? seat.loadToken : screenSeat.loadToken;
     // Players also remember the seat on the device, so they can return after closing the tab or leaving.
     const saveToken =
       role === "player"
@@ -55,7 +56,7 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
             seat.saveToken(t);
             if (t && name) rememberSeat(code, { token: t, name });
           }
-        : () => undefined;
+        : screenSeat.saveToken;
 
     let checkTimer: ReturnType<typeof setTimeout> | null = null;
     const stopChecking = () => {

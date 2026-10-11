@@ -100,6 +100,11 @@ export class Room {
       case "close": {
         const player = state.conns[input.conn];
         delete state.conns[input.conn];
+        const screen = state.screenConns?.[input.conn];
+        if (screen !== undefined) {
+          delete state.screenConns![input.conn];
+          queue.push({ type: "screenDisconnected", screen });
+        }
         if (player && connsOf(state, player).length === 0 && findPlayer(state, player)?.connected) {
           queue.push({ type: "playerDisconnected", player });
         }
@@ -137,7 +142,7 @@ export class Room {
       for (let bot = takeDueBot(state, now); bot; bot = takeDueBot(state, now)) {
         const msg = botMessage(state, bot, rng);
         if (!msg) continue;
-        this.dispatchAs(ctx, { conn: BOT_CONN + bot.id, player: bot, isDisplay: false }, { v: PROTOCOL_VERSION, ...msg } as ClientMessage);
+        this.dispatchAs(ctx, { conn: BOT_CONN + bot.id, player: bot, isDisplay: false, screen: null }, { v: PROTOCOL_VERSION, ...msg } as ClientMessage);
         drain();
       }
     }
@@ -157,7 +162,9 @@ export class Room {
       return;
     }
     const playerId = ctx.state.conns[conn] ?? null;
-    const sender: Sender = { conn, player: findPlayer(ctx.state, playerId) ?? null, isDisplay: known && playerId === null };
+    const screenId = ctx.state.screenConns?.[conn];
+    const screen = (screenId && (ctx.state.screens ?? []).find((x) => x.id === screenId)) || null;
+    const sender: Sender = { conn, player: findPlayer(ctx.state, playerId) ?? null, isDisplay: known && playerId === null, screen };
     this.dispatchAs(ctx, sender, msg);
   }
 

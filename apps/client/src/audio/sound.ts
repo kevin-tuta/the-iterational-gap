@@ -1,11 +1,11 @@
 /**
  * Music and sound effects for the big screen, synthesized with Web Audio: no audio files to load and
- * nothing copyrighted. Three looping themes (classical, jazz, party) and a handful of effects for the
+ * nothing copyrighted. Four looping themes (lofi, classical, jazz, party) and a handful of effects for the
  * reveal. Browsers only allow sound after a click or key press on the page, so the first one unlocks it.
  * The choice of theme and the mute switch are remembered on the device.
  */
 
-export const THEMES = ["classical", "jazz", "party"] as const;
+export const THEMES = ["lofi", "classical", "jazz", "party"] as const;
 export type Theme = (typeof THEMES)[number];
 export type Sfx = "roundStart" | "tick" | "step" | "drawing" | "unmask" | "match" | "results";
 
@@ -24,7 +24,7 @@ function loadPrefs(): Prefs {
   } catch {
     // Storage blocked or garbled: defaults.
   }
-  return { on: true, theme: "party" };
+  return { on: true, theme: "lofi" };
 }
 
 type Listener = () => void;
@@ -37,6 +37,8 @@ interface Voice {
   dest?: AudioNode;
   detune?: number;
   filter?: number;
+  /** How much goes to the reverb (0–1). */
+  verb?: number;
 }
 
 /* ------------------------------------------------------------------ the themes */
@@ -48,7 +50,62 @@ interface ThemeDef {
   bpm: number;
   beats: number;
   play: BeatFn;
+  /** Low-pass on the whole theme, in Hz (a warm, worn-tape sound when low). */
+  tone?: number;
+  /** Vinyl crackle under the music. */
+  crackle?: boolean;
 }
+
+/** A tiny seeded random, so a loop's "improvised" notes are the same every time round but differ per loop. */
+const rand = (seed: number): number => {
+  const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+// Lofi: slow, swung boom-bap drums, soft Rhodes 7th/9th chords, a round bass, a lazy pentatonic melody,
+// all through a dull low-pass with vinyl crackle. Fmaj7–Em7–Dm9–Cmaj9.
+const LOFI = [
+  { root: 41, chord: [57, 60, 64, 67] }, // Fmaj7 (A C E G over F)
+  { root: 40, chord: [55, 59, 62, 67] }, // Em7
+  { root: 38, chord: [57, 60, 64, 65] }, // Dm9
+  { root: 36, chord: [55, 59, 62, 64] }, // Cmaj9
+];
+const LOFI_SCALE = [69, 72, 74, 76, 79, 81]; // A minor pentatonic, high
+const lofi: ThemeDef = {
+  bpm: 76,
+  beats: 32,
+  tone: 2600,
+  crackle: true,
+  play(s, beat, t, spb) {
+    const bar = Math.floor(beat / 4);
+    const { root, chord } = LOFI[bar % 4]!;
+    const b = beat % 4;
+    const swing = spb * 0.62; // the late "and"
+    // Drums: kick on 1 and the swung and-of-3, snare on 2 and 4, soft swung hats.
+    if (b === 0) s.kick(t, 0.32);
+    if (b === 2) s.kick(t + swing, 0.22);
+    if (b === 1 || b === 3) {
+      s.noise(t, 0.16, 0.07, 1600);
+      s.noise(t, 0.05, 0.03, 5200);
+    }
+    s.noise(t, 0.04, 0.018, 8000);
+    s.noise(t + swing, 0.035, 0.012, 8000);
+    // Rhodes: the chord on 1, a little late, softly rolled; a lighter push on the and-of-2.
+    if (b === 0) chord.forEach((n, i) => s.note(midi(n), t + 0.02 + i * 0.018, spb * 2.6, { type: "sine", gain: 0.05, attack: 0.02, decay: 1.4, detune: (i % 2 ? 6 : -6), verb: 0.5 }));
+    if (b === 1 && bar % 2 === 1) chord.slice(1).forEach((n) => s.note(midi(n), t + swing, spb * 0.9, { type: "triangle", gain: 0.025, attack: 0.02, decay: 0.6, verb: 0.5 }));
+    // Bass: the root on 1, the fifth or octave pickup on 4.
+    if (b === 0) s.note(midi(root), t, spb * 1.8, { type: "sine", gain: 0.2, attack: 0.01, decay: 0.5 });
+    if (b === 3) s.note(midi(root + (bar % 2 ? 12 : 7)), t + swing, spb * 0.35, { type: "sine", gain: 0.13, attack: 0.01, decay: 0.3 });
+    // Melody: a sparse, lazy line, different in each loop.
+    const loop = Math.floor(beat / 32);
+    const r = rand(beat * 7 + loop * 131);
+    if (r < 0.42 && bar % 4 !== 3) {
+      const n = LOFI_SCALE[Math.floor(rand(beat * 3 + loop) * LOFI_SCALE.length)]!;
+      const at = t + (r < 0.2 ? swing : 0);
+      s.note(midi(n), at, spb * 0.7, { type: "triangle", gain: 0.05, attack: 0.015, decay: 0.9, filter: 1800, verb: 0.6 });
+    }
+  },
+};
 
 // Classical: Alberti bass under a simple melody, I–vi–IV–V in C.
 const CLASSICAL_CHORDS = [[48, 55, 52], [45, 52, 48], [41, 48, 45], [43, 50, 47], [48, 55, 52], [41, 48, 45], [43, 50, 53], [48, 55, 52]];
@@ -58,15 +115,16 @@ const CLASSICAL_MELODY = [
 ];
 const classical: ThemeDef = {
   bpm: 92,
+  tone: 6000,
   beats: 32,
   play(s, beat, t, spb) {
     const bar = Math.floor(beat / 4) % 8;
     const m = CLASSICAL_MELODY[bar]![beat % 4]!;
-    if (m) s.note(midi(m), t, spb * 0.95, { type: "sine", gain: 0.13, attack: 0.01, decay: 0.6 });
+    if (m) s.note(midi(m), t, spb * 0.95, { type: "sine", gain: 0.13, attack: 0.01, decay: 0.6, verb: 0.45 });
     // Alberti bass (root, fifth, third, fifth in eighths), started every other beat: two cycles a bar.
     if (beat % 2 === 0) {
       const [root, fifth, third] = CLASSICAL_CHORDS[bar]!;
-      [root, fifth, third, fifth].forEach((n, i) => s.note(midi(n!), t + (i * spb) / 2, spb * 0.45, { type: "triangle", gain: 0.09, attack: 0.005, decay: 0.35 }));
+      [root, fifth, third, fifth].forEach((n, i) => s.note(midi(n!), t + (i * spb) / 2, spb * 0.45, { type: "triangle", gain: 0.09, attack: 0.005, decay: 0.35, verb: 0.3 }));
     }
   },
 };
@@ -84,6 +142,7 @@ const JAZZ = [
 ];
 const jazz: ThemeDef = {
   bpm: 132,
+  tone: 7000,
   beats: 32,
   play(s, beat, t, spb) {
     const bar = JAZZ[Math.floor(beat / 4) % 8]!;
@@ -98,7 +157,7 @@ const jazz: ThemeDef = {
     // Comping: a short chord on the "and" of 2 and on 4.
     if (b === 1 || b === 3) {
       const at = b === 1 ? t + spb * (2 / 3) : t;
-      for (const n of bar.chord) s.note(midi(n), at, spb * 0.5, { type: "sine", gain: 0.035, attack: 0.01, decay: 0.4, detune: 4 });
+      for (const n of bar.chord) s.note(midi(n), at, spb * 0.5, { type: "sine", gain: 0.035, attack: 0.01, decay: 0.4, detune: 4, verb: 0.35 });
     }
   },
 };
@@ -123,7 +182,7 @@ const party: ThemeDef = {
   },
 };
 
-const THEME_DEFS: Record<Theme, ThemeDef> = { classical, jazz, party };
+const THEME_DEFS: Record<Theme, ThemeDef> = { lofi, classical, jazz, party };
 
 /* ------------------------------------------------------------------ the synth */
 
@@ -132,6 +191,7 @@ class Synth {
     readonly ctx: AudioContext,
     readonly out: AudioNode,
     private readonly noiseBuf: AudioBuffer,
+    private readonly verb: AudioNode | null = null,
   ) {}
 
   note(freq: number, at: number, length: number, v: Voice): void {
@@ -154,6 +214,12 @@ class Synth {
     }
     node.connect(g);
     g.connect(v.dest ?? this.out);
+    if (v.verb && this.verb) {
+      const send = ctx.createGain();
+      send.gain.value = v.verb;
+      g.connect(send);
+      send.connect(this.verb);
+    }
     osc.start(at);
     osc.stop(at + length + v.decay + 0.05);
   }
@@ -175,13 +241,19 @@ class Synth {
     src.stop(at + length + 0.02);
   }
 
-  kick(at: number): void {
+  /** A few random dust clicks over one beat. */
+  crackle(at: number, spb: number): void {
+    const clicks = Math.floor(Math.random() * 4);
+    for (let i = 0; i < clicks; i++) this.noise(at + Math.random() * spb, 0.006, 0.01 + Math.random() * 0.03, 3500);
+  }
+
+  kick(at: number, gain = 0.5): void {
     const { ctx } = this;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
     osc.frequency.setValueAtTime(150, at);
     osc.frequency.exponentialRampToValueAtTime(45, at + 0.12);
-    g.gain.setValueAtTime(0.5, at);
+    g.gain.setValueAtTime(gain, at);
     g.gain.exponentialRampToValueAtTime(0.0001, at + 0.3);
     osc.connect(g);
     g.connect(this.out);
@@ -190,11 +262,23 @@ class Synth {
   }
 }
 
+/** A decaying-noise impulse response: a soft room reverb without loading a file. */
+function impulse(ctx: AudioContext, seconds: number): AudioBuffer {
+  const len = Math.floor(ctx.sampleRate * seconds);
+  const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = buf.getChannelData(ch);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3;
+  }
+  return buf;
+}
+
 /* ------------------------------------------------------------------ the sound system */
 
 export class SoundSystem {
   private ctx: AudioContext | null = null;
   private musicBus: GainNode | null = null;
+  private tone: BiquadFilterNode | null = null;
   private sfxBus: GainNode | null = null;
   private music: Synth | null = null;
   private sfxSynth: Synth | null = null;
@@ -233,13 +317,25 @@ export class SoundSystem {
       this.musicBus = ctx.createGain();
       this.musicBus.gain.value = 0.55;
       this.musicBus.connect(master);
+      // Music: voices → tone (per-theme low-pass) → music bus; a reverb send joins after the tone.
+      this.tone = ctx.createBiquadFilter();
+      this.tone.type = "lowpass";
+      this.tone.Q.value = 0.4;
+      this.tone.frequency.value = 20000;
+      this.tone.connect(this.musicBus);
+      const verb = ctx.createConvolver();
+      verb.buffer = impulse(ctx, 2.4);
+      const verbOut = ctx.createGain();
+      verbOut.gain.value = 0.5;
+      verb.connect(verbOut);
+      verbOut.connect(this.tone);
       this.sfxBus = ctx.createGain();
       this.sfxBus.gain.value = 0.8;
       this.sfxBus.connect(master);
       const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
       const data = noise.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-      this.music = new Synth(ctx, this.musicBus, noise);
+      this.music = new Synth(ctx, this.tone, noise, verb);
       this.sfxSynth = new Synth(ctx, this.sfxBus, noise);
       this.ctx = ctx;
     }
@@ -315,6 +411,7 @@ export class SoundSystem {
     const spb = 60 / def.bpm;
     this.beat = 0;
     this.nextBeatAt = ctx.currentTime + 0.1;
+    this.tone?.frequency.setValueAtTime(def.tone ?? 20000, ctx.currentTime);
     if (this.musicBus) {
       this.musicBus.gain.cancelScheduledValues(ctx.currentTime);
       this.musicBus.gain.setValueAtTime(0.0001, ctx.currentTime);
@@ -323,7 +420,9 @@ export class SoundSystem {
     // Look-ahead scheduling: every 25 ms, queue the beats that start in the next 150 ms.
     this.timer = setInterval(() => {
       while (this.nextBeatAt < ctx.currentTime + 0.15) {
-        def.play(synth, this.beat % def.beats, this.nextBeatAt, spb);
+        // `beat` keeps counting across loops so themes can vary each time round; most only look at it modulo `beats`.
+        def.play(synth, def === lofi ? this.beat : this.beat % def.beats, this.nextBeatAt, spb);
+        if (def.crackle) synth.crackle(this.nextBeatAt, spb);
         this.beat++;
         this.nextBeatAt += spb;
       }

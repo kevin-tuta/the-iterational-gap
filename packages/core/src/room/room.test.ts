@@ -250,14 +250,14 @@ describe("reveal and voting", () => {
     const notPacer = conns.find((c) => !h.last(c, "story")!.canAdvance)!;
     h.send(notPacer, { type: "advanceReveal" });
     expect(h.last(notPacer, "error")!.code).toBe("notAllowed");
-    for (let i = 0; i < 3; i++) h.send("c0", { type: "advanceReveal" });
+    for (let i = 0; i < 3; i++) h.advance("c0");
     expect(h.state.phase).toBe("unmask");
     expect(h.messages("c1", "unmask")).toHaveLength(0);
   });
 
   it("discards mock votes but counts them in progress", () => {
     const { h, conns } = playToReveal(4, "both", (r) => ["a dog", "", "two cats", ""][r]!);
-    for (let i = 0; i < 3; i++) h.send("c0", { type: "advanceReveal" });
+    for (let i = 0; i < 3; i++) h.advance("c0");
     const story = h.last("c0", "story")!;
     const game = h.state.game!;
     const authorOf = (stepId: string) => game.chains.flatMap((c) => c.steps).find((s) => s.id === stepId)!.author;
@@ -276,7 +276,7 @@ describe("reveal and voting", () => {
 
   it("closes vote collection at the deadline if a device never answers", () => {
     const { h } = playToReveal();
-    for (let i = 0; i < 3; i++) h.send("c0", { type: "advanceReveal" });
+    for (let i = 0; i < 3; i++) h.advance("c0");
     h.runToAlarm();
     expect(h.last("c0", "unmask")).toBeDefined();
   });
@@ -285,8 +285,8 @@ describe("reveal and voting", () => {
     const { h, conns } = playToReveal(3, "favourite");
     const game = h.state.game!;
     for (let s = 0; s < game.reveal!.order.length; s++) {
-      for (let i = 0; i < 3; i++) h.send("c0", { type: "advanceReveal" });
-      h.send("c0", { type: "advanceReveal" }); // past unmask
+      for (let i = 0; i < 3; i++) h.advance("c0");
+      h.advance("c0"); // past unmask
     }
     expect(h.state.phase).toBe("favourite");
     const steps = game.chains.flatMap((c) => c.steps);
@@ -305,7 +305,7 @@ describe("reveal and voting", () => {
 
   it("voting 'none' is played for laughs: no points, no awards", () => {
     const { h } = playToReveal(3, "none");
-    for (let s = 0; s < 3; s++) for (let i = 0; i < 4; i++) h.send("c0", { type: "advanceReveal" });
+    for (let s = 0; s < 3; s++) for (let i = 0; i < 4; i++) h.advance("c0");
     expect(h.state.phase).toBe("results");
     const results = h.last("c0", "results")!;
     expect(results.scores.every((s) => s.points === 0)).toBe(true);
@@ -315,7 +315,7 @@ describe("reveal and voting", () => {
   /** Reveals story 0 to its last step and returns its steps with their authors' connections. */
   function toVotes(text = (r: number) => `thing ${r}`) {
     const { h, conns } = playToReveal(4, "reactions", text);
-    for (let i = 0; i < 3; i++) h.send("c0", { type: "advanceReveal" });
+    for (let i = 0; i < 3; i++) h.advance("c0");
     const story = h.last("c0", "story")!;
     const all = h.state.game!.chains.flatMap((c) => c.steps);
     const connOf = (stepId: string) => conns.find((c) => h.ids.get(c) === all.find((st) => st.id === stepId)!.author)!;
@@ -371,7 +371,7 @@ describe("reveal and voting", () => {
     // Play out the remaining stories without votes.
     for (let guard = 0; guard < 100 && h.state.phase !== "results"; guard++) {
       if (h.state.phase === "unmask" && h.state.game!.reveal!.collecting) h.runToAlarm();
-      else h.send("c0", { type: "advanceReveal" });
+      else h.advance("c0");
     }
     const results = h.last("c0", "results")!;
     const score = (c: string) => results.scores.find((s) => s.player === h.ids.get(c))!.points;
@@ -385,7 +385,7 @@ describe("reveal and voting", () => {
   it("play again returns everyone to the lobby and forgets selfies", () => {
     const { h } = playToReveal(3, "none");
     h.state.players[0]!.avatar = { kind: "selfie", dataUrl: "data:image/jpeg;base64,AAAA" };
-    for (let s = 0; s < 3; s++) for (let i = 0; i < 4; i++) h.send("c0", { type: "advanceReveal" });
+    for (let s = 0; s < 3; s++) for (let i = 0; i < 4; i++) h.advance("c0");
     h.send("c0", { type: "playAgain" });
     expect(h.state.phase).toBe("lobby");
     expect(h.state.game).toBeNull();
@@ -449,6 +449,124 @@ describe("coming back", () => {
     h.send("again", { type: "join", role: "player", token: tok });
     expect(h.state.players.find((p) => p.id === h.ids.get("c1"))!.status).toBe("playing");
     expect(h.last("again", "story")).toBeDefined();
+  });
+});
+
+
+describe("the big screen hosts", () => {
+  function withScreen(players = 3) {
+    const h = new Harness(31);
+    h.send("tv", { type: "join", role: "display" });
+    const conns = Array.from({ length: players }, (_, i) => `c${i}`);
+    conns.forEach((c, i) => h.join(c, `Player${i}`));
+    return { h, conns };
+  }
+
+  it("a screen that joins first hosts; phones don't", () => {
+    const { h } = withScreen();
+    const welcome = h.last("tv", "welcome")!;
+    expect(welcome.screen).toBeTruthy();
+    expect(h.state.hostScreen).toBe(welcome.screen);
+    expect(h.state.hostId).toBeNull();
+    expect(h.last("c0", "roomUpdate")!.hostScreen).toBe(welcome.screen);
+    h.send("c0", { type: "startGame" });
+    expect(h.last("c0", "error")!.code).toBe("notHost");
+  });
+
+  it("the screen changes settings, adds bots, removes players and starts", () => {
+    const { h } = withScreen();
+    h.send("tv", { type: "updateSettings", settings: { generations: 2 } });
+    expect(h.state.settings.generations).toBe(2);
+    h.send("tv", { type: "addBot" });
+    expect(h.state.players.filter((p) => p.bot)).toHaveLength(1);
+    h.send("tv", { type: "kick", player: h.ids.get("c2")! });
+    expect(h.closed.has("c2")).toBe(true);
+    h.send("tv", { type: "startGame" });
+    expect(h.state.phase).toBe("prompts");
+  });
+
+  it("a screen that joins later takes the host role from a phone", () => {
+    const { h } = lobbyWith(3, 32);
+    expect(h.state.hostId).toBe(h.ids.get("c0"));
+    h.send("tv", { type: "join", role: "display" });
+    expect(h.state.hostScreen).toBe(h.last("tv", "welcome")!.screen);
+    expect(h.state.hostId).toBeNull();
+  });
+
+  it("paces the reveal: its story messages say it may advance", () => {
+    const { h, conns } = withScreen();
+    h.send("tv", { type: "updateSettings", settings: { generations: 1 } });
+    h.send("tv", { type: "startGame" });
+    for (let r = 0; r < 3; r++) playRound(h, conns);
+    expect(h.last("tv", "story")!.canAdvance).toBe(true);
+    for (let i = 0; i < 3; i++) h.advance("tv");
+    expect(h.state.phase).toBe("unmask");
+  });
+
+  it("a refresh keeps the role (token); a screen gone for good hands it to another screen, then to a person", () => {
+    const { h } = withScreen();
+    const first = h.last("tv", "welcome")!;
+    h.close("tv");
+    h.send("tv2", { type: "join", role: "display", token: first.token! });
+    expect(h.last("tv2", "welcome")!.screen).toBe(first.screen);
+    expect(h.state.hostScreen).toBe(first.screen);
+    // A second screen joins as a viewer; the first goes away for good.
+    h.send("tv3", { type: "join", role: "display" });
+    const second = h.last("tv3", "welcome")!.screen;
+    expect(h.state.hostScreen).toBe(first.screen);
+    h.close("tv2");
+    h.tick(5000);
+    expect(h.state.hostScreen).toBe(first.screen); // still within the grace period
+    h.tick(10_000);
+    expect(h.state.hostScreen).toBe(second);
+    h.close("tv3");
+    h.tick(20_000);
+    expect(h.state.hostScreen).toBeNull();
+    expect(h.state.hostId).toBe(h.ids.get("c0"));
+  });
+
+  it("a screen that rejoins mid-reveal gets the story in progress", () => {
+    const { h, conns } = withScreen();
+    const tok = h.last("tv", "welcome")!.token!;
+    h.send("tv", { type: "updateSettings", settings: { generations: 1 } });
+    h.send("tv", { type: "startGame" });
+    for (let r = 0; r < 3; r++) playRound(h, conns);
+    h.advance("tv");
+    h.close("tv");
+    h.send("tv-again", { type: "join", role: "display", token: tok });
+    expect(h.last("tv-again", "story")).toBeDefined();
+    expect(h.last("tv-again", "revealStep")!.step).toBe(1);
+  });
+});
+
+describe("reveal pacing", () => {
+  it("each step, and each unmask, shows at least 5 seconds before the host can move on", () => {
+    const h = new Harness(41);
+    const conns = ["a", "b", "c"];
+    conns.forEach((c) => h.join(c));
+    h.send("a", { type: "updateSettings", settings: { generations: 1, voting: "none" } });
+    h.send("a", { type: "startGame" });
+    for (let r = 0; r < 3; r++) playRound(h, conns);
+    expect(h.state.phase).toBe("reveal");
+    h.send("a", { type: "advanceReveal" });
+    expect(h.last("a", "error")!.message).toMatch(/moment/);
+    expect(h.state.game!.reveal!.step).toBe(0);
+    // The first step starts 1.5 s after the story is sent, then must show for 5 s.
+    h.tick(6000);
+    h.send("a", { type: "advanceReveal" });
+    expect(h.state.game!.reveal!.step).toBe(0);
+    h.tick(600);
+    h.send("a", { type: "advanceReveal" });
+    expect(h.state.game!.reveal!.step).toBe(1);
+    h.advance("a");
+    h.advance("a"); // past the last step: authors shown
+    expect(h.state.phase).toBe("unmask");
+    const unmask = h.last("a", "unmask")!;
+    expect(unmask.at).toBe(h.now);
+    h.send("a", { type: "advanceReveal" });
+    expect(h.state.game!.reveal!.story).toBe(0);
+    h.advance("a");
+    expect(h.state.game!.reveal!.story).toBe(1);
   });
 });
 

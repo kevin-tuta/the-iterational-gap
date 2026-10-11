@@ -85,6 +85,8 @@ export const RoomSnapshotSchema = z.object({
   phase: PhaseSchema,
   players: z.array(PublicPlayerSchema),
   hostId: PlayerIdSchema.nullable(),
+  /** The big screen that hosts (it does whenever one is connected); then `hostId` is null. */
+  hostScreen: z.string().nullable(),
   settings: SettingsSchema,
   /** 0-based round index while a game runs. */
   round: z.number().int().min(0),

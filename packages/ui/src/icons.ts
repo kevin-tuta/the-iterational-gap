@@ -32,6 +32,7 @@ export const ICONS = {
   share: '<path d="M12 15V4 M8 8l4-4 4 4 M5 13v7h14v-7"/>',
   fullscreen: '<path d="M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5"/>',
   fullscreenExit: '<path d="M9 4v5H4 M20 9h-5V4 M15 20v-5h5 M4 15h5v5"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
   frames: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 5v14 M16 5v14"/>',
   music: '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
   musicOff: '<path d="M9 18V9 M9 5l11-2v9"/><circle cx="6.5" cy="18" r="2.5"/><path d="M3 3l18 18"/>',

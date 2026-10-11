@@ -55,17 +55,18 @@ const clientSamples: ClientMessage[] = [
   clientMsg({ type: "removeBots" }),
 ];
 
-const room = { phase: "lobby" as const, players: [], hostId: null, settings: DEFAULT_SETTINGS, round: 0, totalRounds: 0, deadline: null };
+const room = { phase: "lobby" as const, players: [], hostId: null, hostScreen: null, settings: DEFAULT_SETTINGS, round: 0, totalRounds: 0, deadline: null };
 const serverSamples: ServerMessage[] = [
-  serverMsg({ type: "welcome", you: "p1", token: "t".repeat(24), room, serverNow: 1 }),
+  serverMsg({ type: "welcome", you: "p1", screen: null, token: "t".repeat(24), room, serverNow: 1 }),
+  serverMsg({ type: "welcome", you: null, screen: "d1", token: "s".repeat(24), room: { ...room, hostScreen: "d1" }, serverNow: 1 }),
   serverMsg({ type: "timeSync", clientSent: 1, serverNow: 2 }),
-  serverMsg({ type: "roomUpdate", players: [{ id: "p1", name: "K", avatar: { kind: "none" }, connected: true, status: "playing" }, { id: "p2", name: "Bot Bea", avatar: { kind: "none" }, connected: true, status: "playing", bot: true }], hostId: "p1", settings: DEFAULT_SETTINGS }),
+  serverMsg({ type: "roomUpdate", players: [{ id: "p1", name: "K", avatar: { kind: "none" }, connected: true, status: "playing" }, { id: "p2", name: "Bot Bea", avatar: { kind: "none" }, connected: true, status: "playing", bot: true }], hostId: "p1", hostScreen: null, settings: DEFAULT_SETTINGS }),
   serverMsg({ type: "phase", phase: "draw", round: 1, totalRounds: 8, deadline: 99, task: { kind: "draw", text: "a dog" } }),
   serverMsg({ type: "phase", phase: "guess", round: 2, totalRounds: 8, deadline: 99, task: { kind: "guess", drawing } }),
   serverMsg({ type: "progress", done: 7, total: 8 }),
   serverMsg({ type: "story", index: 0, total: 3, steps: [{ id: "a", kind: "prompt", text: "x" }, { id: "b", kind: "drawing", drawing }], startAt: 5, canAdvance: true }),
   serverMsg({ type: "revealStep", story: 0, step: 1, at: 10 }),
-  serverMsg({ type: "unmask", story: 0, authors: [{ step: "a", player: "p1" }], points: [{ player: "p1", points: 10 }], reactions: [{ step: "a", up: 1, down: 0, match: 2, matched: true }] }),
+  serverMsg({ type: "unmask", story: 0, at: 9, authors: [{ step: "a", player: "p1" }], points: [{ player: "p1", points: 10 }], reactions: [{ step: "a", up: 1, down: 0, match: 2, matched: true }] }),
   serverMsg({ type: "results", scores: [{ player: "p1", points: 10 }], awards: [{ award: "mostLiked", players: ["p1"], count: 2 }], favourites: [] }),
   serverMsg({ type: "commentPosted", from: "p1", name: "K", text: "hi", at: 3 }),
   serverMsg({ type: "reactionsPosted", counts: { laugh: 4 } }),
