@@ -2,7 +2,7 @@
  * Every piece of UI text lives here, so translation can be added later (English only for now).
  * Functions are used where a string has a number or a name in it.
  */
-import type { GameId, Phase, Settings, TilesRefusal } from "@dtg/protocol";
+import { PROBE, type GameId, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
 import type { FatalCode } from "./room-state.js";
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
@@ -13,13 +13,15 @@ export const S = {
 
   games: {
     title: "Games",
-    names: { telephone: "Drawing Telephone", tiles: "Word Tiles", imposter: "Imposter" } satisfies Record<GameId, string>,
+    names: { telephone: "Drawing Telephone", tiles: "Word Tiles", imposter: "Imposter", probe: "Letter Probe" } satisfies Record<GameId, string>,
     blurbs: {
       telephone: "Draw what you're told. Guess what you see. Watch the story fall apart.",
       tiles: "Race to fit all your letter tiles into your own crossword grid. Peel, dump, and be first to go out.",
       imposter: "Everyone knows the secret word but one of you. Give clues out loud, then vote on who is bluffing.",
+      probe: "Hide a word face down. Take turns asking each other for letters, and turn over everyone's word before they turn over yours.",
     } satisfies Record<GameId, string>,
-    players: (min: number) => (min <= 1 ? "Any number of players" : `${min} or more players`),
+    players: (min: number, max: number | null = null) => (max !== null ? `${min} to ${max} players` : min <= 1 ? "Any number of players" : `${min} or more players`),
+    tooMany: (name: string, max: number) => `${name} takes no more than ${max} players`,
     voteTitle: "Vote for a game",
     voteHint: "The game with the most votes starts. A tie is settled at random.",
     vote: "Vote",
@@ -162,6 +164,10 @@ export const S = {
     imposterShowVotesHint: "The big screen shows how many votes each player has while the round is on. Leave it off if you'd rather nobody follows the crowd.",
     imposterShowVotes: "Live vote on the big screen",
     imposterOwn: "Own categories",
+    probeHideAskedLabel: "Strike off letters already asked",
+    probeHideAskedHint: "When you ask a player, the letters they have already said no to are struck off the keyboard. Leave it off to make remembering them part of the game.",
+    probeHideAsked: "Asked letters struck off",
+    probeTurn: (s: number) => `${s}s a turn`,
     testingLabel: "Testing",
     testingHint: "Bots join as players and play whichever game starts, so you can play a whole game on your own.",
     addBot: "Add a bot",
@@ -213,6 +219,8 @@ export const S = {
       imposterWords: "Writing words",
       imposterRound: "Imposter",
       imposterResult: "Round result",
+      probeWords: "Choosing words",
+      probe: "Letter Probe",
       results: "Results",
     } satisfies Record<Phase, string>,
   },
@@ -438,6 +446,70 @@ export const S = {
     scoringNote: "A vote for the imposter: 1, and 1 more if they are found. An imposter who isn't found: 3.",
   },
 
+  probe: {
+    dot: "•",
+    // choosing a word
+    chooseTitle: "Choose your word",
+    chooseHint: (min: number, max: number) => `${min} to ${max} letters, from the word list. Nobody else sees it until they turn its cards over.`,
+    wordLabel: "Your word",
+    wordPlaceholder: "LANTERN",
+    dotsBefore: "Dots before",
+    dotsAfter: "Dots after",
+    dotsHint: (max: number, slots: number) => `Dots are blank cards at either end that hide how long your word is: up to ${max}, and no more than ${slots} cards in all.`,
+    fewer: (what: string) => `Fewer ${what.toLowerCase()}`,
+    more: (what: string) => `More ${what.toLowerCase()}`,
+    preview: "Your rack",
+    setWord: "Set my word",
+    changeWord: "Change my word",
+    wordSet: "Your word is set",
+    wordSetHint: "It's hidden now, so nobody can read it off your screen. You can change it until everyone is ready.",
+    ruledOut: (letter: string) => `${letter}: already asked, not there`,
+    problems: { letters: "Letters only.", length: "Too short or too long.", dots: "Too many dots.", slots: "Too many cards for the rack." } as const,
+    ready: (n: number, total: number) => `${n} of ${total} ready`,
+    watchingSetup: "The others are choosing their words. You're watching this game and will play the next.",
+    bigChoosing: "Everyone is choosing a word",
+    // play
+    yourTurn: "Your turn: ask for a letter",
+    turnOf: (name: string) => `${name}'s turn`,
+    choosing: (name: string) => `${name} is choosing a card`,
+    chooseCard: (name: string, letter: string) => `${name} asked for ${letter}. Tap the one to turn over.`,
+    lastTurns: "Last turns",
+    turnsLeft: (n: number) => plural(n, "turn left", "turns left"),
+    survivor: "Last word standing",
+    wordOut: "Word out",
+    you: "You",
+    askWho: "Ask",
+    pickTarget: (name: string) => `Ask ${name}`,
+    askFor: (letter: string) => `Ask for ${letter}`,
+    askDot: "Dot",
+    askDotConfirm: "Sure? −50 if not",
+    askHint: "Tap a player, then a letter. A hit scores the card's value and you go again; a miss ends your turn.",
+    waitHint: "You can guess a whole word at any time.",
+    card: (value: number) => `A face-down card worth ${value}`,
+    guessOpen: "Guess a whole word",
+    guessClose: "Never mind",
+    guessWhose: "Whose word?",
+    guessLabel: "The word",
+    guessSend: (right: number, wrong: number) => `Guess: +${right} if right, −${wrong} if wrong`,
+    guessNone: (n: number) => `A word can be guessed only while ${n} or more of its cards are face down.`,
+    watching: "You joined mid-game, so you're watching this one. You'll play the next.",
+    events: {
+      hit: (by: string, target: string, letter: string, points: number) => `${by} found ${letter} in ${target}'s word: +${points}`,
+      miss: (by: string, target: string, letter: string) => `${by} asked ${target} for ${letter}: no`,
+      dotMiss: (by: string, target: string, points: number) => `${by} asked ${target} for a dot: no (−${-points})`,
+      guessRight: (by: string, target: string, word: string, points: number) => `${by} guessed ${target}'s word, ${word}: +${points}`,
+      guessWrong: (by: string, target: string, word: string, points: number) => `${by} guessed ${word} for ${target}'s word: wrong (−${-points})`,
+      timeout: (by: string) => `${by} ran out of time`,
+      left: (by: string) => `${by} left the game`,
+      final: (by: string, turns: number) => `Only ${by}'s word still has cards face down: everyone else gets ${turns} more turns at it`,
+    },
+    // results
+    winner: (names: string[]) => (names.length === 1 ? `${names[0]} wins` : `${names.join(" & ")} tie`),
+    survivorLine: (name: string, points: number) => `${name}'s word outlasted the rest: +${points}`,
+    wordsTitle: "The words",
+    scoringNote: "A card turned over scores its slot (5, 10 or 15). A word's last card: +50. A whole word guessed: +100, or −50 if wrong. A dot that isn't there: −50.",
+  },
+
   rules: {
     open: "Rule book",
     title: "Rule book",
@@ -511,6 +583,9 @@ export function settingsLabels(settings: Settings, game: GameId): string[] {
   } else if (game === "tiles") {
     labels.push(settings.tilesScrabble ? S.settings.tilesScrabble : S.settings.tilesPlain);
     if (settings.tilesShowBoards) labels.push(S.settings.tilesShowBoards);
+  } else if (game === "probe") {
+    labels.push(S.settings.probeTurn(PROBE.turnSeconds));
+    if (settings.probeHideAsked) labels.push(S.settings.probeHideAsked);
   } else {
     labels.push(S.settings.imposterRounds(settings.imposterRounds));
     if (settings.imposterCategories === "own") labels.push(S.settings.imposterOwn);

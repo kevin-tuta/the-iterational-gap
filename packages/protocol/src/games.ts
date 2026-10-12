@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { LIMITS } from "./limits.js";
+import { PROBE } from "./probe.js";
 
 /** The games a room can play, in menu order. Players vote in the lobby and the host starts the leader. */
-export const GAMES = ["telephone", "tiles", "imposter"] as const;
+export const GAMES = ["telephone", "tiles", "imposter", "probe"] as const;
 export const GameIdSchema = z.enum(GAMES);
 export type GameId = z.infer<typeof GameIdSchema>;
 
@@ -11,7 +12,19 @@ export const GAME_MIN_PLAYERS: Record<GameId, number> = {
   telephone: LIMITS.minPlayers,
   tiles: 1,
   imposter: 3,
+  probe: PROBE.minPlayers,
 };
+
+/** Most players each game can start with. */
+export const GAME_MAX_PLAYERS: Record<GameId, number> = {
+  telephone: LIMITS.maxPlayers,
+  tiles: LIMITS.maxPlayers,
+  imposter: LIMITS.maxPlayers,
+  probe: PROBE.maxPlayers,
+};
+
+/** Whether a game can start with this many players. */
+export const gameFits = (game: GameId, players: number): boolean => players >= GAME_MIN_PLAYERS[game] && players <= GAME_MAX_PLAYERS[game];
 
 /** The game a room plays when nobody has voted. */
 export const DEFAULT_GAME: GameId = GAMES[0];

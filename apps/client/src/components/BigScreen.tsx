@@ -1,6 +1,6 @@
 import { useCallback, useState, type CSSProperties } from "react";
 import { joinUrl, readableBase } from "../join-url.js";
-import { hostOf, isScreenHost, playersNeeded, presentPlayers } from "../room-state.js";
+import { hostOf, isScreenHost, playersNeeded, playersOver, presentPlayers } from "../room-state.js";
 import { S } from "../strings.js";
 import { tileGrid } from "../tile-grid.js";
 import { useJoinBase, type JoinBase } from "../use-join-base.js";
@@ -16,6 +16,7 @@ import { BigFavourite, BigResults, BigRound, BigStory } from "./RevealScreens.js
 import { FatalScreen, Splash } from "./Screens.js";
 import { GameVote, startNote } from "./GameVote.js";
 import { BigImposterResult, BigImposterResults, BigImposterRound, BigImposterWords } from "./ImposterScreens.js";
+import { BigProbe, BigProbeResults, BigProbeWords } from "./ProbeScreens.js";
 import { BigTiles, BigTilesResults } from "./TilesScreens.js";
 import { SoundControl, useRoomSounds } from "./SoundControl.js";
 import { SettingsSheet } from "./SettingsSheet.js";
@@ -156,7 +157,7 @@ function ScreenLobby({ code, room, joinBase }: { code: string; room: UseRoom; jo
                 <Icon name="sliders" size={20} />
                 {S.screen.settings}
               </button>
-              <button type="button" className="btn primary screen-start" disabled={need > 0} onClick={room.startGame}>
+              <button type="button" className="btn primary screen-start" disabled={need > 0 || playersOver(view) > 0} onClick={room.startGame}>
                 {S.screen.start}
               </button>
             </div>
@@ -191,7 +192,12 @@ function ScreenInGame({ room }: { room: UseRoom }) {
       return <BigImposterRound view={view} serverNow={serverNow} />;
     case "imposterResult":
       return <BigImposterResult view={view} onNext={isScreenHost(view) ? room.imposterNext : null} />;
+    case "probeWords":
+      return <BigProbeWords view={view} serverNow={serverNow} />;
+    case "probe":
+      return <BigProbe view={view} serverNow={serverNow} />;
     case "results":
+      if (view.game === "probe") return <BigProbeResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;
       if (view.game === "imposter") return <BigImposterResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;
       return view.game === "tiles" ? (
         <BigTilesResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />

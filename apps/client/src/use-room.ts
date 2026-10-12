@@ -20,6 +20,11 @@ export interface RoomActions {
   imposterEnd(end: boolean): void;
   imposterReveal(): void;
   imposterNext(): void;
+  /** Letter Probe: set your word, ask for a letter, choose which card to turn over, guess a whole word. */
+  probeWord(word: string, before: number, after: number): void;
+  probeAsk(target: PlayerId, letter: string): void;
+  probeExpose(slot: number): void;
+  probeGuess(target: PlayerId, word: string): void;
   updateSettings(settings: Partial<Settings>): void;
   addBot(): void;
   removeBots(): void;
@@ -146,6 +151,10 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
   const imposterEnd = useCallback((end: boolean) => void send({ type: "imposterEnd", end }), [send]);
   const imposterReveal = useCallback(() => void send({ type: "imposterReveal" }), [send]);
   const imposterNext = useCallback(() => void send({ type: "imposterNext" }), [send]);
+  const probeWord = useCallback((word: string, before: number, after: number) => void send({ type: "probeWord", word, before, after }), [send]);
+  const probeAsk = useCallback((target: PlayerId, letter: string) => void send({ type: "probeAsk", target, letter }), [send]);
+  const probeExpose = useCallback((slot: number) => void send({ type: "probeExpose", slot }), [send]);
+  const probeGuess = useCallback((target: PlayerId, word: string) => void send({ type: "probeGuess", target, word }), [send]);
   const updateSettings = useCallback((settings: Partial<Settings>) => void send({ type: "updateSettings", settings }), [send]);
   const addBot = useCallback(() => void send({ type: "addBot" }), [send]);
   const removeBots = useCallback(() => void send({ type: "removeBots" }), [send]);
@@ -191,6 +200,10 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
     imposterEnd,
     imposterReveal,
     imposterNext,
+    probeWord,
+    probeAsk,
+    probeExpose,
+    probeGuess,
     updateSettings,
     addBot,
     removeBots,

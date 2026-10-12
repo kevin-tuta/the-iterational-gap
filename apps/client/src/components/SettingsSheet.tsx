@@ -223,6 +223,14 @@ export function SettingsSheet(props: { view: RoomView; onChange: (s: Partial<Set
           </>
         ) : game === "imposter" ? (
           <ImposterSettings s={s} playing={playing} onChange={onChange} />
+        ) : game === "probe" ? (
+          <label className="toggle-row">
+            <span className="grow">
+              <span className="toggle-title">{S.settings.probeHideAskedLabel}</span>
+              <span className="muted small block">{S.settings.probeHideAskedHint}</span>
+            </span>
+            <input type="checkbox" role="switch" className="switch" checked={s.probeHideAsked} onChange={(e) => onChange({ probeHideAsked: e.target.checked })} />
+          </label>
         ) : (
           <>
           <label className="toggle-row">

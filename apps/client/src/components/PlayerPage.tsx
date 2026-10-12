@@ -10,6 +10,7 @@ import { useRoom, type UseRoom } from "../use-room.js";
 import { useWakeLock } from "../use-wake-lock.js";
 import { ImposterResultScreen, ImposterResultsScreen, ImposterRoundScreen, ImposterWordsScreen } from "./ImposterScreens.js";
 import { Lobby } from "./Lobby.js";
+import { ProbeResultsScreen, ProbeScreen, ProbeWordsScreen } from "./ProbeScreens.js";
 import { FavouriteScreen, ResultsScreen, StoryFlow } from "./RevealScreens.js";
 import { DrawScreen, GuessScreen, PromptScreen, WaitScreen } from "./TaskScreens.js";
 import { TilesResultsScreen, TilesScreen } from "./TilesScreens.js";
@@ -232,6 +233,10 @@ function GameScreen({ room, onLeave }: { room: UseRoom; onLeave: () => void }) {
       return <ImposterRoundScreen key={`imposter-${view.imposter?.round?.round ?? 0}`} room={room} onLeave={onLeave} />;
     case "imposterResult":
       return <ImposterResultScreen room={room} onLeave={onLeave} />;
+    case "probeWords":
+      return <ProbeWordsScreen room={room} onLeave={onLeave} />;
+    case "probe":
+      return <ProbeScreen room={room} onLeave={onLeave} />;
     case "reveal":
     case "unmask":
       return view.story ? <StoryFlow key={`story-${view.story.index}`} room={room} /> : <Splash text={S.game.counting} />;
@@ -240,6 +245,7 @@ function GameScreen({ room, onLeave }: { room: UseRoom; onLeave: () => void }) {
     case "results":
       if (view.game === "tiles") return <TilesResultsScreen room={room} onLeave={onLeave} />;
       if (view.game === "imposter") return <ImposterResultsScreen room={room} onLeave={onLeave} />;
+      if (view.game === "probe") return <ProbeResultsScreen room={room} onLeave={onLeave} />;
       return <ResultsScreen room={room} onLeave={onLeave} />;
   }
 }

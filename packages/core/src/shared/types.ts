@@ -1,4 +1,4 @@
-import type { Avatar, Drawing, Emoji, GameId, Phase, PlayerId, Reaction, Settings, StepId, Tile, TileCell } from "@dtg/protocol";
+import type { Avatar, Drawing, Emoji, GameId, Phase, PlayerId, ProbeEvent, Reaction, Settings, StepId, Tile, TileCell } from "@dtg/protocol";
 
 /**
  * The whole room state. Plain JSON (no Maps, Sets or classes) so an adapter can persist it
@@ -39,8 +39,44 @@ export interface RoomState {
   tiles?: TilesState | null;
   /** Imposter's state while a game of it is being played or its results are showing. */
   imposter?: ImposterState | null;
+  /** Letter Probe's state while a game of it is being played or its results are showing. */
+  probe?: ProbeState | null;
   /** Testing bots: what each bot will do next and when (absent in rooms saved before bots existed). */
   bots?: BotsState;
+}
+
+/** A player's rack in Letter Probe: the word, its cards (dots included) and which are face up. */
+export interface ProbeRack {
+  word: string;
+  cards: string[];
+  up: boolean[];
+}
+
+/** Letter Probe: everyone hides a word, then takes turns asking the others for letters. */
+export interface ProbeState {
+  /** Players in the game, in turn order. */
+  players: PlayerId[];
+  /** While words are chosen: what each player has set so far. */
+  chosen: Record<PlayerId, { word: string; before: number; after: number }>;
+  racks: Record<PlayerId, ProbeRack>;
+  scores: Record<PlayerId, number>;
+  /** Whose turn it is (null while words are chosen, and when the game is over). */
+  turn: PlayerId | null;
+  /** A letter asked for that its holder has more than once: they choose which of `slots` to turn over. */
+  pending: { asker: PlayerId; target: PlayerId; letter: string; slots: number[] } | null;
+  /** Once only one word has cards face down: whose, the turns the others have left, and whoever is mid-turn (that turn is not counted). */
+  final: { survivor: PlayerId; left: Record<PlayerId, number>; free: PlayerId | null } | null;
+  /** What happened last, for everyone to see. */
+  last: ProbeEvent | null;
+  /** Counts events. */
+  seq: number;
+  /** Letters asked of each player so far (bots use it so as not to ask twice; it is never sent to anyone). */
+  asked: Record<PlayerId, string[]>;
+  /** Letters each player was asked for and didn't have. Sent to everyone when `hideAsked` is on (the host's setting when the game started). */
+  missed?: Record<PlayerId, string[]>;
+  hideAsked?: boolean;
+  /** Set when the game ends: what outlasting the rest earned, if anyone did. */
+  over: { survivor: { player: PlayerId; points: number } | null } | null;
 }
 
 /** A word in Imposter's pool. Whoever wrote it can't be the imposter in the round that uses it. */

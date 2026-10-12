@@ -496,6 +496,124 @@ export const RULES: readonly Rule[] = [
     words: "swearing filter kids profanity",
   },
 
+  /* ------------------------------------------------------------------ Letter Probe */
+  {
+    game: "probe",
+    id: "probe-goal",
+    title: "The aim",
+    text: [
+      "Everyone hides a word on a rack of face-down cards. Players take turns asking each other for letters; a letter that is there is turned face up and scores for whoever asked.",
+      "The game ends when the words have been turned over. The player with the most points wins.",
+    ],
+    words: "objective how to play hangman guess letters probe",
+  },
+  {
+    game: "probe",
+    id: "probe-players",
+    title: "Players",
+    text: ["2 to 8 players. Someone who joins while a game is running watches it and plays the next one."],
+    house: "The tabletop game seats 4 to a set. Here up to 8 can play one game.",
+    words: "minimum maximum how many late join",
+  },
+  {
+    game: "probe",
+    id: "probe-word",
+    title: "Your word, and dots",
+    text: [
+      "Choose a word of 4 to 12 letters. It must be in the word list (the same list Word Tiles uses): no proper names, abbreviations, hyphens or apostrophes.",
+      "You may add up to 5 dots: blank cards before the word, after it, or both, never between its letters. They hide how long your word is. A rack holds 12 cards at most, dots included.",
+      "You have 120 seconds to choose, and can change your word until everyone is ready. If time runs out, the room gives you a word.",
+      "Nobody else is sent your word. The room checks it when you set it, so it can't turn out to be misspelled.",
+    ],
+    house: "In the tabletop game a misspelled word costs 100 points when it is found out. Here the room turns it away at the start.",
+    words: "choose secret length blank pad disguise dictionary valid spelling",
+  },
+  {
+    game: "probe",
+    id: "probe-values",
+    title: "What a card is worth",
+    text: [
+      "A card scores by where it sits on its rack, counting from the left: 5, 10, 15, 15, 10, 5, and then the same again for the seventh to twelfth cards. The value is shown under every card.",
+      "A dot scores its slot's value like any other card.",
+    ],
+    words: "points slot position value score 5 10 15",
+  },
+  {
+    game: "probe",
+    id: "probe-turn",
+    title: "Your turn",
+    text: [
+      "Ask any one opponent who still has cards face down for a letter. If they have it, one such card is turned face up, you score its value, and you ask again: the same player or another.",
+      "A letter that isn't there ends your turn. You have 45 seconds for each question; if time runs out, the turn passes.",
+      "The room answers, since it knows every word: nobody can answer wrongly.",
+      "A player whose word is all face up keeps taking turns.",
+    ],
+    words: "ask question hit miss again timer time out order",
+  },
+  {
+    game: "probe",
+    id: "probe-repeats",
+    title: "A letter that is there more than once",
+    text: [
+      "Each question turns over one card only. If the player asked has the letter more than once, they choose which one to turn over, and have 15 seconds to do it.",
+      "If they don't choose in time, or are offline, the room turns over the one worth least to the asker.",
+    ],
+    words: "double repeated twice duplicate choose which copy",
+  },
+  {
+    game: "probe",
+    id: "probe-dots",
+    title: "Asking for a dot",
+    text: ["You can ask for a dot like a letter. If there is one face down, it is turned over and scores its value. If there isn't, you lose 50 points and your turn ends."],
+    words: "blank penalty risk",
+  },
+  {
+    game: "probe",
+    id: "probe-guess",
+    title: "Guessing a whole word",
+    text: [
+      "At any time, on your turn or not, you may guess an opponent's whole word, as long as 5 or more of its cards are still face down.",
+      "If you are right, the whole rack is turned over and you score 100 points plus the value of every card that was face down. If you are wrong, you lose 50 points and the room is told what you guessed.",
+      "A guess doesn't take or end anyone's turn.",
+    ],
+    house: "In the tabletop game a guess is spelled out card by card, dots and all. Here you type the word and its dots come with it.",
+    words: "interrupt word bonus wrong penalty 100 50",
+  },
+  {
+    game: "probe",
+    id: "probe-last",
+    title: "The last card, and the last word",
+    text: [
+      "Turning over a word's last face-down card scores 50 points on top of the card's value.",
+      "Once only one word still has cards face down, every other player gets 2 more turns at it; the turn that was under way doesn't count as one of them. The owner of that word takes no more turns, having nobody to ask.",
+      "If cards are still face down after those turns, their owner scores their values, plus 50 points for outlasting everyone, plus 100 more if 5 or more cards stayed hidden.",
+    ],
+    words: "end finish final bonus survivor outlast hidden",
+  },
+  {
+    game: "probe",
+    id: "probe-memory",
+    title: "What you can see, and what you have to remember",
+    text: [
+      "Every screen shows every rack as it stands: the cards turned over, the cards still face down, and each card's value. Your own cards stay face down on your phone too, so nobody can read your word off your screen. Once you set your word it is not shown to you again.",
+      "The room shows only the last thing that happened. Unless the host changes it, there is no list of the letters each player has been asked for: remembering them is part of the game.",
+      "If the host turns on Strike off letters already asked, then when you ask a player, the letters (and the dot) that player has already said no to are struck off your keyboard. A letter that was found stays, because it may be there again.",
+    ],
+    house: "Leaving the setting off follows the tabletop rule that nobody may write down the letters asked.",
+    option: "Strike off letters already asked is off unless the host turns it on",
+    words: "history list notes memory asked already big screen peek own word hidden strike remove keyboard",
+  },
+  {
+    game: "probe",
+    id: "probe-leaving",
+    title: "Leaving, and dropped connections",
+    text: [
+      "A player who leaves takes their word out of the game: nobody scores it. If fewer than 2 players are left, the game ends.",
+      "A player who only loses their connection stays in. Their turns run out on the clock, and they can still be asked for letters.",
+    ],
+    words: "quit disconnect reconnect refresh leave",
+  },
+
   /* ------------------------------------------------------------------ both */
   {
     game: "telephone",
@@ -526,6 +644,16 @@ export const RULES: readonly Rule[] = [
       "In the lobby each player has one vote for the next game. Start plays the game with the most votes. A tie is settled at random between the tied games, and with no votes at all the room plays Drawing Telephone.",
     ],
     words: "vote game choose pick kick remove big screen tie random lobby next round",
+  },
+  {
+    game: "probe",
+    id: "room-host-probe",
+    title: "The host, and choosing the game",
+    text: [
+      "The big screen is the host whenever one is connected; otherwise the first player to join is. The host changes settings, starts games and can remove players.",
+      "In the lobby each player has one vote for the next game. Start plays the game with the most votes. A tie is settled at random between the tied games that suit the number of players, and with no votes at all the room plays Drawing Telephone.",
+    ],
+    words: "vote game choose pick kick remove big screen tie random lobby",
   },
 ];
 

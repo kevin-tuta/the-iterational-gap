@@ -1,7 +1,7 @@
 # Build checklist
 
 Ticked items are built and pass their tests. Milestones follow the Coding Plan; each ends with a
-gate that must pass before the next one starts. Last updated: 2026-10-12 (Imposter).
+gate that must pass before the next one starts. Last updated: 2026-10-12 (Letter Probe).
 
 To try milestone 2 on your devices, open the Drawing Lab page (or `apps/drawing-lab/dist/drawing-lab.html`).
 
@@ -166,6 +166,22 @@ Client pass:
 - [x] Played through by hand in the browser against bots: phone and big screen, both rounds, reveal, final results
 - [ ] An Imposter browser check in `pnpm client:e2e`
 - [ ] **Gate:** you play Imposter with a few people in one room (the card on real touch screens, the countdown, the reveal)
+
+## Letter Probe (requested 2026-10-12)
+
+- [x] In the game menu, for 2 to 8 players (a per-game cap: Start is refused above it and the lobby says why)
+- [x] Choosing a word: 4 to 12 letters from the word list, up to 5 dots at the ends, 12 cards at most, 120 seconds, changeable until everyone is ready
+- [x] Turns: ask one opponent for a letter; a hit turns a card over, scores its slot (5/10/15) and goes again; a miss or 45 seconds passes the turn
+- [x] A letter held more than once: its holder chooses the card (15 seconds, else the cheapest)
+- [x] Dots can be asked for; a wrong one costs 50
+- [x] Whole-word guesses by anyone at any time while 5 or more cards are hidden: +100 and the hidden cards, or −50
+- [x] +50 for a word's last card; two last turns each at the last word; its owner scores what stayed hidden, +50, +100 for 5 or more
+- [x] Phone and big screen show every rack as it stands; a phone also shows its owner's word
+- [x] Testing bots hide words and ask for letters
+- [x] Rule book entries, with a test tying the numbers quoted to the constants
+- [ ] Activity cards (a host setting), and host settings for the clocks
+- [ ] A Letter Probe browser check in `pnpm client:e2e`
+- [ ] **Gate:** you play Letter Probe with a few people
 
 ## Milestone 6 — Extras
 

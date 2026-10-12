@@ -28,6 +28,8 @@ export const SettingsSchema = z.object({
   imposterCategoriesOff: z.array(z.string().max(IMPOSTER.categoryMax)).max(400),
   /** Imposter: the big screen shows the vote as it stands while the round is on. */
   imposterShowVotes: z.boolean(),
+  /** Letter Probe: when asking a player, letters they have already said no to are struck off the keyboard. */
+  probeHideAsked: z.boolean(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export type PromptSource = Settings["promptSource"];
@@ -49,6 +51,7 @@ export const DEFAULT_SETTINGS: Settings = {
   imposterCategories: "list",
   imposterCategoriesOff: [],
   imposterShowVotes: false,
+  probeHideAsked: false,
 };
 
 /** Steps in each story (the opening prompt, then a drawing and a guess per generation). */

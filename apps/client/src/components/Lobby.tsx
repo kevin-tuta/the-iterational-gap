@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import type { GameId, PlayerId, PublicPlayer, Settings } from "@dtg/protocol";
-import { hostOf, isHost, playersNeeded, presentPlayers, screenHosts, type RoomView } from "../room-state.js";
+import { hostOf, isHost, playersNeeded, playersOver, presentPlayers, screenHosts, type RoomView } from "../room-state.js";
 import { S } from "../strings.js";
 import type { JoinBase } from "../use-join-base.js";
 import { Avatar } from "./Avatar.js";
@@ -36,6 +36,7 @@ export function Lobby({ code, view, joinBase, onStart, onVote, onKick, onLeave, 
   const host = hostOf(view);
   const present = presentPlayers(view);
   const need = playersNeeded(view);
+  const over = playersOver(view);
   const offline = present.filter((p) => !p.connected).length;
 
   return (
@@ -81,11 +82,11 @@ export function Lobby({ code, view, joinBase, onStart, onVote, onKick, onLeave, 
       <footer className="lobby-foot">
         {imHost ? (
           <>
-            <button type="button" className="btn primary big" disabled={need > 0} onClick={onStart}>
+            <button type="button" className="btn primary big" disabled={need > 0 || over > 0} onClick={onStart}>
               {S.lobby.start}
             </button>
             <p className="muted small foot-note" aria-live="polite">
-              {need > 0 ? startNote(view) : offline > 0 ? S.lobby.offlineNote(offline) : startNote(view)}
+              {need > 0 || over > 0 ? startNote(view) : offline > 0 ? S.lobby.offlineNote(offline) : startNote(view)}
             </p>
           </>
         ) : (

@@ -507,3 +507,49 @@ bell when the round ends. The big screen plays it; with no big screen every phon
 music, and whatever the big screen's mute switch on that device says, since a phone has no sound control).
 
 **Not yet:** a browser check for Imposter, and a look at the card on real touch screens.
+
+## Letter Probe
+
+**The game is Parker Brothers' Probe under our own name** (as Word Tiles is to Bananagrams), with the rules in
+our own words. `PROBE` in `protocol/probe.ts` holds every number; the protocol went to version 7 (two phases:
+`probeWords`, `probe`).
+
+**The room answers every question.** It knows the words, so a hit or a miss is instant and can't be got wrong.
+Words are checked against the word list when they are set, which does away with the tabletop penalty for a
+misspelled word. A player's own cards go to that player alone (`probeRack`); everyone gets the racks with
+face-down cards as nulls (`probeState`).
+
+**It is the room's first turn-based game.** A turn is one or more questions, each on a 45-second clock (the
+room's one deadline, with no grace period); a miss or the clock passes the turn. Whoever is asked for a letter
+they hold more than once chooses which card to turn over, in 15 seconds; a bot, an offline player, or the clock
+turns over the one worth least to the asker.
+
+**Kept from the original:** slot values 5-10-15-15-10-5 twice over; up to five dots at the ends; one card per
+question; a wrong dot costs 50; a whole word may be guessed by anyone, at any time, while 5 or more of its cards
+are hidden (100 plus the hidden cards, or minus 50); 50 for a word's last card; when one word outlasts the rest
+the others get two more turns each, then its owner scores what stayed hidden plus 50, and 100 more for 5 or
+more cards. Nothing lists the letters already asked: remembering them is the game.
+
+**Changed:** 2 to 8 players (`GAME_MAX_PLAYERS`, a new per-game cap; Start is refused, and the lobby says why,
+above it). A whole-word guess is typed as the word, without placing its dots. A dot scores its slot's value
+(sources differ on this; it keeps asking for one a gamble both ways).
+
+**A phone never shows its owner's word.** Their own cards are face down like everyone else's, and a word once
+set is not shown again (changing it starts from an empty form), so it can't be read off a screen. The owner's
+cards are still sent to them (`probeRack`), only to light up the cards they may choose between.
+
+**Letters already asked** (`probeHideAsked`, off by default). When on, `probeState` carries, per player, the
+letters and dot they have said no to, and the keyboard strikes those off for whoever is asking them. A letter
+that was found is not struck off, since it may be there again. Struck-off keys keep their place, so the keyboard
+never shifts under a thumb.
+
+**Left out for now:** the activity cards. The original rules give a game without them; they are the largest
+piece left to build and would come back as a host setting.
+
+**Bots** hide a word and ask for letters nobody has asked that player for yet, common letters first, with an
+occasional dot; once every letter has been asked they go back over the letters showing, since what is still
+hidden must repeat one of them. They never guess a whole word.
+
+**Not yet:** activity cards, host settings for the clocks, sounds, a way for a player to look at their own word
+again, and a browser check for Letter Probe.
+

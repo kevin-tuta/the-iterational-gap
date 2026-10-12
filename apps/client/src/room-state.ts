@@ -1,5 +1,6 @@
 import {
   DEFAULT_SETTINGS,
+  GAME_MAX_PLAYERS,
   GAME_MIN_PLAYERS,
   countGameVotes,
   leadingGames,
@@ -106,6 +107,18 @@ export interface ImposterView {
   results: Body<"imposterResults"> | null;
 }
 
+/** Letter Probe as this device sees it: each part is the room's last word on it. */
+export interface ProbeView {
+  /** While words are chosen. */
+  setup: Body<"probeSetup"> | null;
+  /** This player's own cards, dots included. */
+  rack: string[] | null;
+  state: Body<"probeState"> | null;
+  results: Body<"probeResults"> | null;
+}
+
+const emptyProbe = (): ProbeView => ({ setup: null, rack: null, state: null, results: null });
+
 const emptyImposter = (): ImposterView => ({ writing: null, card: null, round: null, result: null, results: null });
 
 const emptyTiles = (): TilesView => ({ hand: [], grid: [], drew: [], deal: 0, bunch: 0, players: [], peel: null, score: null, boards: null, badWords: [], refused: null, results: null });
@@ -147,6 +160,8 @@ export interface RoomView {
   tiles: TilesView | null;
   /** Imposter, while one is being played or its results are showing. */
   imposter: ImposterView | null;
+  /** Letter Probe, while one is being played or its results are showing. */
+  probe: ProbeView | null;
   /** Every story step seen this game (for the favourite vote and results) and every author unmasked. */
   seenSteps: Record<StepId, StoryStep>;
   authors: Record<StepId, PlayerId | null>;
@@ -179,6 +194,7 @@ export function initialView(): RoomView {
     results: null,
     tiles: null,
     imposter: null,
+    probe: null,
     seenSteps: {},
     authors: {},
     emoji: null,
@@ -244,6 +260,8 @@ function applyMessage(state: RoomView, m: ServerMessage): RoomView {
       else if (m.phase === "tiles" && state.phase !== "tiles") next.tiles = emptyTiles();
       if (m.phase === "lobby" || m.game !== "imposter") next.imposter = null;
       else if (m.phase === "imposterWords" && state.phase !== "imposterWords") next.imposter = emptyImposter();
+      if (m.phase === "lobby" || m.game !== "probe") next.probe = null;
+      else if (m.phase === "probeWords" && state.phase !== "probeWords") next.probe = emptyProbe();
       return next;
     }
     case "imposterWriting": {
@@ -258,6 +276,14 @@ function applyMessage(state: RoomView, m: ServerMessage): RoomView {
     case "imposterResult": {
       return { ...state, imposter: { ...(state.imposter ?? emptyImposter()), writing: null, result: m } };
     }
+    case "probeSetup":
+      return { ...state, probe: { ...(state.probe ?? emptyProbe()), setup: m } };
+    case "probeRack":
+      return { ...state, probe: { ...(state.probe ?? emptyProbe()), rack: m.cards } };
+    case "probeState":
+      return { ...state, probe: { ...(state.probe ?? emptyProbe()), setup: null, state: m } };
+    case "probeResults":
+      return { ...state, probe: { ...(state.probe ?? emptyProbe()), results: m } };
     case "imposterResults": {
       return { ...state, imposter: { ...(state.imposter ?? emptyImposter()), results: m } };
     }
@@ -342,6 +368,9 @@ export const gameVotes = (v: RoomView): GameId[] => playingPlayers(v).flatMap((p
 export const leadingGamesOf = (v: RoomView): GameId[] => leadingGames(gameVotes(v));
 export const voteCounts = (v: RoomView): Record<GameId, number> => countGameVotes(gameVotes(v));
 /** How many more players the game in the lead needs before the host can start (0 = ready). */
+/** How many players too many there are for the game in the lead (0 = fine). */
+export const playersOver = (v: RoomView): number =>
+  Math.max(0, playingPlayers(v).length - Math.max(...leadingGamesOf(v).map((g) => GAME_MAX_PLAYERS[g])));
 export const playersNeeded = (v: RoomView): number =>
   Math.max(0, Math.min(...leadingGamesOf(v).map((g) => GAME_MIN_PLAYERS[g])) - playingPlayers(v).length);
 /** This device's own vote, if it has one. */

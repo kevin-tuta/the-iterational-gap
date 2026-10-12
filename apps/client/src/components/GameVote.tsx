@@ -1,5 +1,5 @@
-import { GAMES, GAME_MIN_PLAYERS, type GameId } from "@dtg/protocol";
-import { gameVotes, leadingGamesOf, myVote, playersNeeded, playingPlayers, voteCounts, type RoomView } from "../room-state.js";
+import { GAMES, GAME_MAX_PLAYERS, GAME_MIN_PLAYERS, LIMITS, type GameId } from "@dtg/protocol";
+import { gameVotes, leadingGamesOf, myVote, playersNeeded, playersOver, playingPlayers, voteCounts, type RoomView } from "../room-state.js";
 import { S } from "../strings.js";
 import { Avatar } from "./Avatar.js";
 import { Icon } from "./Icon.js";
@@ -45,7 +45,7 @@ export function GameVote({ view, onVote, big }: { view: RoomView; onVote: ((game
                       ))}
                   </span>
                 </span>
-                {big ? null : <span className="lbl">{S.games.players(GAME_MIN_PLAYERS[g])}</span>}
+                {big ? null : <span className="lbl">{S.games.players(GAME_MIN_PLAYERS[g], GAME_MAX_PLAYERS[g] < LIMITS.maxPlayers ? GAME_MAX_PLAYERS[g] : null)}</span>}
               </div>
               {onVote ? (
                 <button
@@ -75,6 +75,10 @@ export function startNote(view: RoomView): string {
   if (need > 0) {
     const easiest = leaders.reduce((a, b) => (GAME_MIN_PLAYERS[b] < GAME_MIN_PLAYERS[a] ? b : a));
     return S.games.needMore(need, S.games.names[easiest]);
+  }
+  if (playersOver(view) > 0) {
+    const roomiest = leaders.reduce((a, b) => (GAME_MAX_PLAYERS[b] > GAME_MAX_PLAYERS[a] ? b : a));
+    return S.games.tooMany(S.games.names[roomiest], GAME_MAX_PLAYERS[roomiest]);
   }
   return leaders.length > 1 ? S.games.willStartTie : S.games.willStart(S.games.names[leaders[0]!]);
 }

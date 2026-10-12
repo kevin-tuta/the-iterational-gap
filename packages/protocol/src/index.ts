@@ -1,5 +1,6 @@
 export * from "./limits.js";
 export * from "./drawing.js";
+export * from "./probe.js";
 export * from "./games.js";
 export * from "./tiles.js";
 export * from "./imposter.js";

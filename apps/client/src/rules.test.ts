@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, GAMES, GAME_MIN_PLAYERS, IMPOSTER, TILES, TILE_VALUES, tilesHandSize, type GameId } from "@dtg/protocol";
+import { DEFAULT_SETTINGS, GAMES, GAME_MAX_PLAYERS, GAME_MIN_PLAYERS, IMPOSTER, PROBE, TILES, TILE_VALUES, tilesHandSize, type GameId } from "@dtg/protocol";
 import { describe, expect, it } from "vitest";
 import { RULES, findRules, searchTerms } from "./rules.js";
 
@@ -69,5 +69,27 @@ describe("the rule book", () => {
     expect(text("imp-joining")).toContain(`fewer than ${GAME_MIN_PLAYERS.imposter} players`);
     expect(ids("countdown", "imposter")[0]).toBe("imp-end");
     expect(ids("reveal", "imposter")[0]).toBe("imp-hidden");
+  });
+
+  it("states the numbers Letter Probe actually uses", () => {
+    const text = (id: string) => RULES.find((r) => r.id === id)!.text.join(" ");
+    expect(text("probe-players")).toContain(`${GAME_MIN_PLAYERS.probe} to ${GAME_MAX_PLAYERS.probe} players`);
+    expect(text("probe-word")).toContain(`${PROBE.minWord} to ${PROBE.maxWord} letters`);
+    expect(text("probe-word")).toContain(`up to ${PROBE.maxDots} dots`);
+    expect(text("probe-word")).toContain(`holds ${PROBE.slots} cards`);
+    expect(text("probe-word")).toContain(`${PROBE.wordSeconds} seconds to choose`);
+    expect(text("probe-values")).toContain(PROBE.values.slice(0, 6).join(", "));
+    expect(PROBE.values.slice(6)).toEqual(PROBE.values.slice(0, 6));
+    expect(text("probe-turn")).toContain(`${PROBE.turnSeconds} seconds for each question`);
+    expect(text("probe-repeats")).toContain(`${PROBE.chooseSeconds} seconds`);
+    expect(text("probe-dots")).toContain(`lose ${PROBE.points.dotWrong} points`);
+    expect(text("probe-guess")).toContain(`${PROBE.guessMinHidden} or more of its cards`);
+    expect(text("probe-guess")).toContain(`score ${PROBE.points.wordRight} points`);
+    expect(text("probe-guess")).toContain(`lose ${PROBE.points.wordWrong} points`);
+    expect(text("probe-last")).toContain(`scores ${PROBE.points.lastCard} points`);
+    expect(text("probe-last")).toContain(`gets ${PROBE.finalTurns} more turns`);
+    expect(text("probe-last")).toContain(`plus ${PROBE.points.survivor} points`);
+    expect(text("probe-last")).toContain(`plus ${PROBE.points.survivorHidden} more if ${PROBE.guessMinHidden} or more`);
+    expect(ids("asking dot", "probe")[0]).toBe("probe-dots");
   });
 });

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { DrawingSchema } from "./drawing.js";
 import { GameIdSchema } from "./games.js";
 import { IMPOSTER } from "./imposter.js";
+import { PROBE, ProbeAskSchema, ProbeEventSchema } from "./probe.js";
 import { LIMITS } from "./limits.js";
 import { SettingsSchema } from "./settings.js";
 import {
@@ -21,7 +22,7 @@ import {
 import { TileSchema, TilesGridSchema, TilesRefusalSchema } from "./tiles.js";
 
 /** Bump on any incompatible change. A client on an older version is asked to refresh. */
-export const PROTOCOL_VERSION = 6;
+export const PROTOCOL_VERSION = 7;
 
 const v = z.literal(PROTOCOL_VERSION);
 const msg = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
@@ -81,6 +82,14 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   msg("imposterReveal", {}),
   /** Imposter: the host moves on from a round's result to the next round, or to the final results. */
   msg("imposterNext", {}),
+  /** Letter Probe, before play: this player's secret word and the dots to put before and after it. It can be sent again to change it. */
+  msg("probeWord", { word: z.string().max(PROBE.maxWord), before: z.number().int().min(0).max(PROBE.maxDots), after: z.number().int().min(0).max(PROBE.maxDots) }),
+  /** Letter Probe, on your turn: ask one opponent for a letter (or a dot). */
+  msg("probeAsk", { target: PlayerIdSchema, letter: ProbeAskSchema }),
+  /** Letter Probe, when asked for a letter you hold more than once: the slot of the card to turn over. */
+  msg("probeExpose", { slot: z.number().int().min(0).max(PROBE.slots - 1) }),
+  /** Letter Probe, at any time: guess an opponent's whole word. */
+  msg("probeGuess", { target: PlayerIdSchema, word: z.string().max(PROBE.maxWord) }),
   /** Testing: the host adds a computer player to the lobby (it prompts, draws, guesses and votes by itself). */
   msg("addBot", {}),
   /** Testing: the host removes every computer player from the lobby. */
@@ -253,6 +262,40 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
       votes: z.array(z.object({ voter: PlayerIdSchema, target: PlayerIdSchema })),
       points: z.array(ScoreLineSchema),
     })),
+  }),
+  /** Letter Probe, while words are chosen: who is ready, and (to its owner only) the word this recipient has set. */
+  msg("probeSetup", {
+    players: z.array(PlayerIdSchema),
+    ready: z.array(PlayerIdSchema),
+    mine: z.object({ word: z.string(), before: z.number().int(), after: z.number().int() }).nullable(),
+  }),
+  /** Letter Probe, to one player: their own rack's cards, face down or not (a dot is "."). */
+  msg("probeRack", { cards: z.array(z.string()) }),
+  /** Letter Probe, to everyone: the game as it stands. A card still face down is null. */
+  msg("probeState", {
+    /** Players in turn order. */
+    players: z.array(PlayerIdSchema),
+    racks: z.array(z.object({ player: PlayerIdSchema, cards: z.array(z.string().nullable()) })),
+    scores: z.array(ScoreLineSchema),
+    /** Whose turn it is. */
+    turn: PlayerIdSchema.nullable(),
+    /** A letter asked for that its holder has more than once: they are choosing which card to turn over. */
+    pending: z.object({ asker: PlayerIdSchema, target: PlayerIdSchema, letter: z.string() }).nullable(),
+    /** Server time the turn (or the choice) runs out. */
+    deadline: z.number().nullable(),
+    /** Once only one word has cards face down: whose it is, and the turns everyone else has left. */
+    final: z.object({ survivor: PlayerIdSchema, left: z.array(z.object({ player: PlayerIdSchema, turns: z.number().int().min(0) })) }).nullable(),
+    last: ProbeEventSchema.nullable(),
+    /** Per player, the letters (and "." for a dot) they have been asked for and didn't have. Null unless the host has turned it on. */
+    ruledOut: z.array(z.object({ player: PlayerIdSchema, letters: z.array(z.string()) })).nullable(),
+  }),
+  /** Letter Probe: the game is over. Every rack is laid open. */
+  msg("probeResults", {
+    scores: z.array(ScoreLineSchema),
+    racks: z.array(z.object({ player: PlayerIdSchema, cards: z.array(z.string()), word: z.string() })),
+    /** The player whose word outlasted the rest, and what it earned them (null when every word was turned over). */
+    survivor: z.object({ player: PlayerIdSchema, points: z.number().int() }).nullable(),
+    last: ProbeEventSchema.nullable(),
   }),
   msg("commentPosted", { from: PlayerIdSchema, name: z.string(), text: z.string(), at: z.number() }),
   msg("reactionsPosted", { counts: z.record(EmojiSchema, z.number().int()) }),

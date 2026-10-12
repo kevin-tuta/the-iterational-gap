@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, GAME_MIN_PLAYERS, LIMITS, SettingsSchema, leadingGames, type Settings } from "@dtg/protocol";
+import { DEFAULT_SETTINGS, GAME_MAX_PLAYERS, GAME_MIN_PLAYERS, LIMITS, SettingsSchema, gameFits, leadingGames, type Settings } from "@dtg/protocol";
 import { prepareText, uniqueName } from "../../lib/text/sanitize.js";
 import type { Ctx, Feature } from "../../shared/context.js";
 import { token } from "../../shared/rng.js";
@@ -87,10 +87,11 @@ export const lobby: Feature = {
       // The game with the most votes plays; a tie is settled at random among the tied games that have enough players.
       const playing = playingPlayers(s);
       const leaders = leadingGames(playing.flatMap((p) => s.votes?.[p.id] ?? []));
-      const ready = leaders.filter((g) => playing.length >= GAME_MIN_PLAYERS[g]);
+      const ready = leaders.filter((g) => gameFits(g, playing.length));
       if (ready.length === 0) {
         const need = Math.min(...leaders.map((g) => GAME_MIN_PLAYERS[g]));
-        return ctx.error(from.conn, "tooFewPlayers", `At least ${need} players are needed`);
+        if (playing.length < need) return ctx.error(from.conn, "tooFewPlayers", `At least ${need} players are needed`);
+        return ctx.error(from.conn, "notAllowed", `No more than ${Math.max(...leaders.map((g) => GAME_MAX_PLAYERS[g]))} players can play that game`);
       }
       const game = ready.length === 1 ? ready[0]! : ready[ctx.rng.int(ready.length)]!;
       s.gameId = game;
