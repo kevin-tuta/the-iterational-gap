@@ -15,6 +15,7 @@ import { QrCode } from "./QrCode.js";
 import { BigFavourite, BigResults, BigRound, BigStory } from "./RevealScreens.js";
 import { FatalScreen, Splash } from "./Screens.js";
 import { GameVote, startNote } from "./GameVote.js";
+import { BigImposterResult, BigImposterResults, BigImposterRound, BigImposterWords } from "./ImposterScreens.js";
 import { BigTiles, BigTilesResults } from "./TilesScreens.js";
 import { SoundControl, useRoomSounds } from "./SoundControl.js";
 import { SettingsSheet } from "./SettingsSheet.js";
@@ -184,7 +185,14 @@ function ScreenInGame({ room }: { room: UseRoom }) {
       return <BigFavourite view={view} serverNow={serverNow} />;
     case "tiles":
       return <BigTiles view={view} serverNow={serverNow} />;
+    case "imposterWords":
+      return <BigImposterWords view={view} onBegin={isScreenHost(view) ? room.imposterBegin : null} />;
+    case "imposterRound":
+      return <BigImposterRound view={view} serverNow={serverNow} />;
+    case "imposterResult":
+      return <BigImposterResult view={view} onNext={isScreenHost(view) ? room.imposterNext : null} />;
     case "results":
+      if (view.game === "imposter") return <BigImposterResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;
       return view.game === "tiles" ? (
         <BigTilesResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />
       ) : (

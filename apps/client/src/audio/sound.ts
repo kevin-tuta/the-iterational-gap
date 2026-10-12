@@ -7,7 +7,7 @@
 
 export const THEMES = ["lofi", "classical", "jazz", "party"] as const;
 export type Theme = (typeof THEMES)[number];
-export type Sfx = "roundStart" | "tick" | "step" | "drawing" | "unmask" | "match" | "results";
+export type Sfx = "roundStart" | "tick" | "step" | "drawing" | "unmask" | "match" | "results" | "bell";
 
 interface Prefs {
   on: boolean;
@@ -305,8 +305,8 @@ export class SoundSystem {
     return () => this.listeners.delete(fn);
   }
 
-  /** Call from a click or key press: creates or resumes the audio and starts the music if it's on. */
-  unlock(): void {
+  /** Call from a click or key press: creates or resumes the audio and starts the music if it's on (a phone asks for effects only). */
+  unlock(music = true): void {
     if (!this.ctx) {
       const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AC) return;
@@ -340,7 +340,7 @@ export class SoundSystem {
       this.ctx = ctx;
     }
     void this.ctx.resume().then(() => {
-      if (this.prefs.on) this.startMusic();
+      if (music && this.prefs.on) this.startMusic();
       this.emit();
     });
   }
@@ -369,9 +369,10 @@ export class SoundSystem {
     if (this.ctx && this.musicBus) this.musicBus.gain.setTargetAtTime(on ? 0.28 : 0.55, this.ctx.currentTime, 0.4);
   }
 
-  play(sfx: Sfx): void {
+  /** `always` plays whatever the mute switch says: for phones, which have no sound control of their own. */
+  play(sfx: Sfx, always = false): void {
     const s = this.sfxSynth;
-    if (!this.prefs.on || !s || !this.ctx || this.ctx.state !== "running") return;
+    if ((!this.prefs.on && !always) || !s || !this.ctx || this.ctx.state !== "running") return;
     const t = this.ctx.currentTime + 0.02;
     const bell = (n: number, at: number, gain = 0.18, len = 0.25) => s.note(midi(n), at, len, { type: "sine", gain, attack: 0.005, decay: 0.8 });
     switch (sfx) {
@@ -395,6 +396,12 @@ export class SoundSystem {
       case "match":
         bell(79, t, 0.2);
         bell(84, t + 0.1, 0.2, 0.4);
+        break;
+      case "bell":
+        // A struck bell: a fundamental with the out-of-tune partials that make it ring, each dying away slower than the last is higher.
+        [[1, 0.26, 2.6], [2, 0.12, 1.8], [2.76, 0.09, 1.3], [5.4, 0.04, 0.7]].forEach(([ratio, gain, decay]) =>
+          s.note(midi(76) * ratio!, t, 0.5, { type: "sine", gain: gain!, attack: 0.002, decay: decay! }),
+        );
         break;
       case "results":
         [60, 64, 67, 72, 76, 79, 84].forEach((n, i) => s.note(midi(n), t + i * 0.08, 0.3, { type: "triangle", gain: 0.15, attack: 0.005, decay: 0.6 }));

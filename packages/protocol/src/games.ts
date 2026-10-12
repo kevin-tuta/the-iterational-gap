@@ -2,7 +2,7 @@ import { z } from "zod";
 import { LIMITS } from "./limits.js";
 
 /** The games a room can play, in menu order. Players vote in the lobby and the host starts the leader. */
-export const GAMES = ["telephone", "tiles"] as const;
+export const GAMES = ["telephone", "tiles", "imposter"] as const;
 export const GameIdSchema = z.enum(GAMES);
 export type GameId = z.infer<typeof GameIdSchema>;
 
@@ -10,6 +10,7 @@ export type GameId = z.infer<typeof GameIdSchema>;
 export const GAME_MIN_PLAYERS: Record<GameId, number> = {
   telephone: LIMITS.minPlayers,
   tiles: 1,
+  imposter: 3,
 };
 
 /** The game a room plays when nobody has voted. */

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { DrawingSchema } from "./drawing.js";
 import { GameIdSchema } from "./games.js";
+import { IMPOSTER } from "./imposter.js";
 import { LIMITS } from "./limits.js";
 import { SettingsSchema } from "./settings.js";
 import {
@@ -20,7 +21,7 @@ import {
 import { TileSchema, TilesGridSchema, TilesRefusalSchema } from "./tiles.js";
 
 /** Bump on any incompatible change. A client on an older version is asked to refresh. */
-export const PROTOCOL_VERSION = 5;
+export const PROTOCOL_VERSION = 6;
 
 const v = z.literal(PROTOCOL_VERSION);
 const msg = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
@@ -68,6 +69,18 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   msg("tilesPeel", { grid: TilesGridSchema }),
   /** Word tiles: "Dump!" — puts one tile back in the bunch and draws three. */
   msg("tilesDump", { tile: z.number().int().min(0) }),
+  /** Imposter, before the first round: one word for the pool, with its category (one of those offered, or the player's own). */
+  msg("imposterWord", { category: z.string().max(IMPOSTER.categoryMax), text: z.string().max(IMPOSTER.wordMax) }),
+  /** Imposter: the host starts the first round before everyone has finished writing. */
+  msg("imposterBegin", {}),
+  /** Imposter: who this player thinks the imposter is (null takes the vote back). It can change until the round ends. */
+  msg("imposterVote", { target: PlayerIdSchema.nullable() }),
+  /** Imposter: this player wants the round to end (or no longer does). */
+  msg("imposterEnd", { end: z.boolean() }),
+  /** Imposter, after a round the imposter got away with: every phone has this button, and only the imposter's does anything. */
+  msg("imposterReveal", {}),
+  /** Imposter: the host moves on from a round's result to the next round, or to the final results. */
+  msg("imposterNext", {}),
   /** Testing: the host adds a computer player to the lobby (it prompts, draws, guesses and votes by itself). */
   msg("addBot", {}),
   /** Testing: the host removes every computer player from the lobby. */
@@ -171,6 +184,75 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     out: PlayerIdSchema.nullable(),
     reason: z.enum(["bananas", "time"]),
     boards: z.array(z.object({ player: PlayerIdSchema, tiles: z.array(TileSchema), grid: TilesGridSchema, left: z.number().int().min(0), bad: z.array(z.string()), score: z.number().int().nullable() })),
+  }),
+  /** Imposter, while words are written: to each player, their own progress and the categories on offer for their next word. */
+  msg("imposterWriting", {
+    /** Words this recipient is asked for, and how many they have sent (both 0 for a big screen or someone watching). */
+    need: z.number().int().min(0),
+    written: z.number().int().min(0),
+    /** Categories to pick the next word's from; empty when players write their own, or when this recipient is done. */
+    offers: z.array(z.string()),
+    own: z.boolean(),
+    players: z.array(PlayerIdSchema),
+    /** Players who have written all their words. */
+    done: z.array(PlayerIdSchema),
+    /** There are enough words for every round, so the host may start. */
+    canBegin: z.boolean(),
+  }),
+  /** Imposter, to one player as a round starts: their card. `word` is null on the imposter's. */
+  msg("imposterCard", { round: z.number().int().min(0), word: z.string().nullable() }),
+  /** Imposter, to everyone during a round. Who voted is public; for whom is not (bar the tally below). */
+  msg("imposterRound", {
+    round: z.number().int().min(0),
+    totalRounds: z.number().int().min(1),
+    category: z.string(),
+    /** Players dealt into this round. */
+    players: z.array(PlayerIdSchema),
+    /** Who gives the first clue. */
+    starter: PlayerIdSchema,
+    voted: z.array(PlayerIdSchema),
+    /** Players who want the round to end. */
+    ending: z.array(PlayerIdSchema),
+    /** Server time the round ends, while the countdown runs, and the seconds it started at. */
+    deadline: z.number().nullable(),
+    countdownSeconds: z.number().nullable(),
+    /** This recipient's own vote. */
+    vote: PlayerIdSchema.nullable(),
+    /** Votes per player so far: only to big screens, and only when the host has turned it on. */
+    tally: z.array(z.object({ player: PlayerIdSchema, votes: z.number().int().min(0) })).nullable(),
+  }),
+  /**
+   * Imposter: a round's result. `imposter` and `points` stay null while the imposter is unknown (not found
+   * and not revealed); `scores` counts only rounds whose imposter is known. Sent again if the imposter reveals.
+   */
+  msg("imposterResult", {
+    round: z.number().int().min(0),
+    totalRounds: z.number().int().min(1),
+    category: z.string(),
+    players: z.array(PlayerIdSchema),
+    votes: z.array(z.object({ voter: PlayerIdSchema, target: PlayerIdSchema })),
+    found: z.boolean(),
+    /** The imposter left the room, which ended the round with no points. */
+    left: z.boolean(),
+    imposter: PlayerIdSchema.nullable(),
+    points: z.array(ScoreLineSchema).nullable(),
+    scores: z.array(ScoreLineSchema),
+    /** This was the last round: the host moves on to the final results. */
+    last: z.boolean(),
+  }),
+  /** Imposter: the game is over. Every round is laid open, with the full scores. */
+  msg("imposterResults", {
+    scores: z.array(ScoreLineSchema),
+    rounds: z.array(z.object({
+      category: z.string(),
+      word: z.string(),
+      imposter: PlayerIdSchema,
+      found: z.boolean(),
+      revealed: z.boolean(),
+      left: z.boolean(),
+      votes: z.array(z.object({ voter: PlayerIdSchema, target: PlayerIdSchema })),
+      points: z.array(ScoreLineSchema),
+    })),
   }),
   msg("commentPosted", { from: PlayerIdSchema, name: z.string(), text: z.string(), at: z.number() }),
   msg("reactionsPosted", { counts: z.record(EmojiSchema, z.number().int()) }),

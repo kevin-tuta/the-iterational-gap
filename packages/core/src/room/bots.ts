@@ -4,6 +4,7 @@ import { textsMatch } from "../lib/text/match.js";
 import type { Rng } from "../shared/rng.js";
 import type { BotsState, PlayerState, RoomState } from "../shared/types.js";
 import { assignmentOf, chainById, latestText, matchInfo, storySteps, taskFor } from "../shared/view.js";
+import { imposterBotMove, imposterBotTask } from "./imposter-bot.js";
 import { tilesBotMove } from "./tiles-bot.js";
 
 /**
@@ -34,6 +35,7 @@ function pendingTask(state: RoomState, bot: PlayerState): { key: string; min: nu
     if (!t || t.over || !t.players.includes(bot.id)) return null;
     return { key: `t${t.botMoves?.[bot.id] ?? 0}`, min: 10_000, max: 20_000 };
   }
+  if (state.imposter) return imposterBotTask(state, bot);
   const game = state.game;
   if (!game) return null;
   if ((state.phase === "prompts" || state.phase === "draw" || state.phase === "guess") && game.roundOpen) {
@@ -106,6 +108,7 @@ export function takeDueBot(state: RoomState, now: number): PlayerState | null {
 /** The message a bot sends for its current task, built from the room as it is now. */
 export function botMessage(state: RoomState, bot: PlayerState, rng: Rng): ClientMessageBody | null {
   if (state.phase === "tiles") return tilesBotMove(state, bot, rng);
+  if (state.imposter) return imposterBotMove(state, bot, rng);
   const game = state.game;
   if (!game) return null;
   const task = taskFor(state, bot.id);

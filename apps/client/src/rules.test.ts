@@ -1,8 +1,8 @@
-import { GAMES, TILES, TILE_VALUES, tilesHandSize } from "@dtg/protocol";
+import { DEFAULT_SETTINGS, GAMES, GAME_MIN_PLAYERS, IMPOSTER, TILES, TILE_VALUES, tilesHandSize, type GameId } from "@dtg/protocol";
 import { describe, expect, it } from "vitest";
 import { RULES, findRules, searchTerms } from "./rules.js";
 
-const ids = (q: string, game: "tiles" | "telephone" = "tiles") => findRules(q, game).map((r) => r.id);
+const ids = (q: string, game: GameId = "tiles") => findRules(q, game).map((r) => r.id);
 
 describe("the rule book", () => {
   it("has rules for every game, with ids that are all different", () => {
@@ -48,5 +48,23 @@ describe("the rule book", () => {
     const quoted: Record<number, string> = { 1: "AEILNORSTU", 2: "DG", 3: "BCMP", 4: "FHVWY", 5: "K", 8: "JX", 10: "QZ" };
     for (const [value, letters] of Object.entries(quoted)) for (const l of letters) expect(TILE_VALUES[l], l).toBe(Number(value));
     expect(Object.values(quoted).join("")).toHaveLength(26);
+  });
+
+  it("states the numbers Imposter actually uses", () => {
+    const text = (id: string) => RULES.find((r) => r.id === id)!.text.join(" ");
+    expect(text("imp-players")).toContain(`At least ${GAME_MIN_PLAYERS.imposter} players`);
+    expect(text("imp-players")).toContain(`${IMPOSTER.minRounds} to ${IMPOSTER.maxRounds} rounds`);
+    expect(text("imp-players")).toContain(`${DEFAULT_SETTINGS.imposterRounds} rounds unless`);
+    expect(text("imp-words")).toContain(`at least ${IMPOSTER.minWordsEach} each`);
+    expect(text("imp-categories")).toContain(`from ${IMPOSTER.categoriesOffered} drawn`);
+    expect(text("imp-categories")).toContain(`at least ${IMPOSTER.minCategories} stay on`);
+    expect(text("imp-end")).toContain(`${IMPOSTER.countdownMaxSeconds} seconds starts`);
+    expect(text("imp-end")).toContain(`down to ${IMPOSTER.countdownMinSeconds} seconds`);
+    expect(text("imp-scoring")).toContain(`earns ${IMPOSTER.points.vote} point.`);
+    expect(text("imp-scoring")).toContain(`earns ${IMPOSTER.points.found} more point`);
+    expect(text("imp-scoring")).toContain(`not found earns ${IMPOSTER.points.escaped} points`);
+    expect(text("imp-joining")).toContain(`fewer than ${GAME_MIN_PLAYERS.imposter} players`);
+    expect(ids("countdown", "imposter")[0]).toBe("imp-end");
+    expect(ids("reveal", "imposter")[0]).toBe("imp-hidden");
   });
 });

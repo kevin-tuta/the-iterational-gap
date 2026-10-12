@@ -13,6 +13,13 @@ export interface RoomActions {
   tilesGrid(grid: TileCell[]): void;
   tilesPeel(grid: TileCell[]): void;
   tilesDump(tile: number): void;
+  /** Imposter: a word for the pool, the first round started early, a vote, a vote to end, owning up, and moving on. */
+  imposterWord(category: string, text: string): void;
+  imposterBegin(): void;
+  imposterVote(target: PlayerId | null): void;
+  imposterEnd(end: boolean): void;
+  imposterReveal(): void;
+  imposterNext(): void;
   updateSettings(settings: Partial<Settings>): void;
   addBot(): void;
   removeBots(): void;
@@ -133,6 +140,12 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
   const tilesGrid = useCallback((grid: TileCell[]) => void send({ type: "tilesGrid", grid }), [send]);
   const tilesPeel = useCallback((grid: TileCell[]) => void send({ type: "tilesPeel", grid }), [send]);
   const tilesDump = useCallback((tile: number) => void send({ type: "tilesDump", tile }), [send]);
+  const imposterWord = useCallback((category: string, text: string) => void send({ type: "imposterWord", category, text }), [send]);
+  const imposterBegin = useCallback(() => void send({ type: "imposterBegin" }), [send]);
+  const imposterVote = useCallback((target: PlayerId | null) => void send({ type: "imposterVote", target }), [send]);
+  const imposterEnd = useCallback((end: boolean) => void send({ type: "imposterEnd", end }), [send]);
+  const imposterReveal = useCallback(() => void send({ type: "imposterReveal" }), [send]);
+  const imposterNext = useCallback(() => void send({ type: "imposterNext" }), [send]);
   const updateSettings = useCallback((settings: Partial<Settings>) => void send({ type: "updateSettings", settings }), [send]);
   const addBot = useCallback(() => void send({ type: "addBot" }), [send]);
   const removeBots = useCallback(() => void send({ type: "removeBots" }), [send]);
@@ -172,6 +185,12 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
     tilesGrid,
     tilesPeel,
     tilesDump,
+    imposterWord,
+    imposterBegin,
+    imposterVote,
+    imposterEnd,
+    imposterReveal,
+    imposterNext,
     updateSettings,
     addBot,
     removeBots,

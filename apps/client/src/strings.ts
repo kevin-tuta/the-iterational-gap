@@ -13,10 +13,11 @@ export const S = {
 
   games: {
     title: "Games",
-    names: { telephone: "Drawing Telephone", tiles: "Word Tiles" } satisfies Record<GameId, string>,
+    names: { telephone: "Drawing Telephone", tiles: "Word Tiles", imposter: "Imposter" } satisfies Record<GameId, string>,
     blurbs: {
       telephone: "Draw what you're told. Guess what you see. Watch the story fall apart.",
       tiles: "Race to fit all your letter tiles into your own crossword grid. Peel, dump, and be first to go out.",
+      imposter: "Everyone knows the secret word but one of you. Give clues out loud, then vote on who is bluffing.",
     } satisfies Record<GameId, string>,
     players: (min: number) => (min <= 1 ? "Any number of players" : `${min} or more players`),
     voteTitle: "Vote for a game",
@@ -146,6 +147,21 @@ export const S = {
     tilesScrabble: "Scrabble mode",
     tilesPlain: "First to go out wins",
     tilesShowBoards: "Boards on the big screen",
+    imposterRoundsLabel: "Rounds",
+    imposterRounds: (n: number) => plural(n, "round", "rounds"),
+    imposterRoundsHint: (words: number) => `Each round has a new word and a new imposter. Everyone writes ${plural(words, "word", "words")} before the first round.`,
+    imposterCategoriesLabel: "Categories",
+    imposterCategoryModes: { list: "From the list", own: "Players write their own" } as const,
+    imposterCategoriesHint: { list: "For each word, a player picks one of ten categories drawn from the list.", own: "Whoever writes a word also writes its category." } as const,
+    imposterListLabel: (on: number, all: number) => `${on} of ${all} categories in play`,
+    imposterListEdit: "Choose categories",
+    imposterListHide: "Hide the list",
+    imposterListAll: "All on",
+    imposterListMin: (n: number) => `At least ${n} stay on.`,
+    imposterShowVotesLabel: "Show the vote on the big screen",
+    imposterShowVotesHint: "The big screen shows how many votes each player has while the round is on. Leave it off if you'd rather nobody follows the crowd.",
+    imposterShowVotes: "Live vote on the big screen",
+    imposterOwn: "Own categories",
     testingLabel: "Testing",
     testingHint: "Bots join as players and play whichever game starts, so you can play a whole game on your own.",
     addBot: "Add a bot",
@@ -194,6 +210,9 @@ export const S = {
       unmask: "Who did what",
       favourite: "Picking favourites",
       tiles: "Word Tiles",
+      imposterWords: "Writing words",
+      imposterRound: "Imposter",
+      imposterResult: "Round result",
       results: "Results",
     } satisfies Record<Phase, string>,
   },
@@ -334,6 +353,84 @@ export const S = {
     boardOf: (name: string) => `${name}'s board`,
   },
 
+  imposter: {
+    roundOf: (r: number, total: number) => `Imposter · Round ${r} of ${total}`,
+    // writing words
+    wordOf: (n: number, total: number) => `Write word ${n} of ${total}`,
+    writeHint: "Each round draws one word from everyone's. If yours is drawn, you can't be the imposter that round. Pick something everyone here knows.",
+    pickCategory: "Pick a category",
+    categoryLabel: "Category",
+    categoryPlaceholder: "Things at the beach",
+    wordLabel: "Your word",
+    wordPlaceholder: "A word that fits",
+    send: "Add to the pool",
+    wordsSent: "Your words are in",
+    writingWatch: "The others are writing the words. You'll be dealt in when the first round starts.",
+    writersDone: (done: number, total: number) => `${done} of ${total} players done`,
+    begin: "Start the first round",
+    beginHint: "There are enough words for every round, so you can start without waiting.",
+    bigWriting: "Everyone is writing words",
+    bigWritingHint: "Each round draws one. Whoever wrote it can't be that round's imposter.",
+    // the round
+    category: "Category",
+    cardBack: "Your card",
+    cardHint: "Drag across the card to turn it over. Let go and it turns face down again.",
+    cardLabel: "Your card, face down. Drag across it, or hold Space, to turn it over.",
+    secretWord: "The word",
+    imposter: "Imposter",
+    imposterHint: "You don't know the word. Blend in.",
+    crewHint: "One player doesn't know it.",
+    firstClue: (name: string) => `${name} gives the first clue`,
+    firstClueYou: "You give the first clue",
+    voteTitle: "Who is the imposter?",
+    voteHint: "Tap a player to vote. You can change it until the round ends.",
+    yourVote: "Your vote",
+    voteFor: (name: string) => `Vote for ${name}`,
+    unvote: (name: string) => `Take back your vote for ${name}`,
+    end: "Vote to end the round",
+    endTaken: "Take my vote back",
+    endOn: "Your vote is in, and you want to end the round.",
+    voteOnly: "Your vote is in. Vote to end the round when you're done talking.",
+    noVote: "You haven't voted.",
+    voted: (n: number, total: number) => `${n} of ${total} have voted`,
+    ending: (n: number, total: number) => `${n} of ${total} want to end`,
+    countdownHint: "A countdown starts when half the room wants to end. It gets shorter as more join in.",
+    countdownOn: "The round is ending. Change your vote while you can.",
+    watching: "You're watching this round. You'll be dealt in from the next one.",
+    hasVoted: "Voted",
+    wantsEnd: "Wants to end",
+    tally: (n: number) => plural(n, "vote", "votes"),
+    // a round's result
+    found: (name: string) => `Found! ${name} was the imposter`,
+    foundYou: "Found! You were the imposter",
+    escaped: "The imposter got away",
+    revealed: (name: string) => `${name} was the imposter, and got away`,
+    revealedYou: "You were the imposter, and got away",
+    left: (name: string) => `${name} was the imposter, and left the room`,
+    escapedHint: "This round's points stay hidden until the game ends, unless the imposter owns up.",
+    leftHint: "Nobody scores this round.",
+    votesTitle: "The vote",
+    votedBy: (names: string[]) => `from ${names.join(", ")}`,
+    noVotes: "Nobody voted",
+    wasImposter: "Imposter",
+    roundPoints: "This round",
+    scoresTitle: "Scores so far",
+    reveal: "Reveal yourself",
+    revealConfirm: "Tap again to reveal",
+    next: "Next round",
+    toResults: "See the results",
+    waitNext: (name: string) => `Waiting for ${name} to move on`,
+    waitNextScreen: "Waiting for the big screen to move on",
+    // the end
+    winner: (names: string[]) => (names.length === 1 ? `${names[0]} wins` : `${names.join(" & ")} tie`),
+    noRounds: "No round could be played: every word was written by everyone.",
+    recapTitle: "Every round",
+    recapRound: (n: number, category: string) => `Round ${n} · ${category}`,
+    recapImposter: (name: string) => `Imposter: ${name}`,
+    outcomes: { found: "Found", revealed: "Got away, and owned up", escaped: "Got away", left: "Left the room" } as const,
+    scoringNote: "A vote for the imposter: 1, and 1 more if they are found. An imposter who isn't found: 3.",
+  },
+
   rules: {
     open: "Rule book",
     title: "Rule book",
@@ -404,9 +501,13 @@ export function settingsLabels(settings: Settings, game: GameId): string[] {
   const labels: string[] = [];
   if (game === "telephone") {
     labels.push(S.settings.rounds(settings.generations), S.settings.draw(settings.drawSeconds), S.settings.guess(settings.guessSeconds), S.settings.prompts[settings.promptSource], S.settings.voting[settings.voting]);
-  } else {
+  } else if (game === "tiles") {
     labels.push(settings.tilesScrabble ? S.settings.tilesScrabble : S.settings.tilesPlain);
     if (settings.tilesShowBoards) labels.push(S.settings.tilesShowBoards);
+  } else {
+    labels.push(S.settings.imposterRounds(settings.imposterRounds));
+    if (settings.imposterCategories === "own") labels.push(S.settings.imposterOwn);
+    if (settings.imposterShowVotes) labels.push(S.settings.imposterShowVotes);
   }
   if (settings.familyMode) labels.push(S.settings.family);
   return labels;

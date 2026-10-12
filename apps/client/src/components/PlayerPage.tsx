@@ -8,11 +8,13 @@ import { S } from "../strings.js";
 import { useJoinBase } from "../use-join-base.js";
 import { useRoom, type UseRoom } from "../use-room.js";
 import { useWakeLock } from "../use-wake-lock.js";
+import { ImposterResultScreen, ImposterResultsScreen, ImposterRoundScreen, ImposterWordsScreen } from "./ImposterScreens.js";
 import { Lobby } from "./Lobby.js";
 import { FavouriteScreen, ResultsScreen, StoryFlow } from "./RevealScreens.js";
 import { DrawScreen, GuessScreen, PromptScreen, WaitScreen } from "./TaskScreens.js";
 import { TilesResultsScreen, TilesScreen } from "./TilesScreens.js";
 import { ReconnectBanner, Toast } from "./Feedback.js";
+import { usePhoneSounds } from "./SoundControl.js";
 import { FatalScreen, Message, Page, Splash, goHome } from "./Screens.js";
 
 /**
@@ -170,6 +172,7 @@ function PlayerSeat({ code, name }: { code: string; name: string }) {
   const { view } = room;
   useWakeLock(view.welcomed && view.phase !== "lobby");
   useSoloSetup(room);
+  usePhoneSounds(view, room.serverNow);
 
   if (view.fatal) return <FatalScreen fatal={view.fatal} />;
   if (!view.welcomed) {
@@ -223,12 +226,20 @@ function GameScreen({ room, onLeave }: { room: UseRoom; onLeave: () => void }) {
       return <WaitScreen room={room} onLeave={onLeave} />;
     case "tiles":
       return <TilesScreen room={room} onLeave={onLeave} />;
+    case "imposterWords":
+      return <ImposterWordsScreen room={room} onLeave={onLeave} />;
+    case "imposterRound":
+      return <ImposterRoundScreen key={`imposter-${view.imposter?.round?.round ?? 0}`} room={room} onLeave={onLeave} />;
+    case "imposterResult":
+      return <ImposterResultScreen room={room} onLeave={onLeave} />;
     case "reveal":
     case "unmask":
       return view.story ? <StoryFlow key={`story-${view.story.index}`} room={room} /> : <Splash text={S.game.counting} />;
     case "favourite":
       return <FavouriteScreen room={room} />;
     case "results":
-      return view.game === "tiles" ? <TilesResultsScreen room={room} onLeave={onLeave} /> : <ResultsScreen room={room} onLeave={onLeave} />;
+      if (view.game === "tiles") return <TilesResultsScreen room={room} onLeave={onLeave} />;
+      if (view.game === "imposter") return <ImposterResultsScreen room={room} onLeave={onLeave} />;
+      return <ResultsScreen room={room} onLeave={onLeave} />;
   }
 }

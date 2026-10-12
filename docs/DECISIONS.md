@@ -416,3 +416,61 @@ by hand, so change it with the code. "Check a word" asks the server (`GET /api/w
 the one Start will play. On a tie the host chooses which tied game to set up; the chips show the first. Family
 mode and the testing bots are the room's own and always show. Every game's settings are still kept in one
 `Settings` object, so a game's choices survive the vote swinging away and back. The app itself is named Game Room.
+
+## Imposter
+
+**The app deals, takes the vote and keeps score; the game is played out loud.** Clues, arguing and the
+imposter's guess at the word never touch the app (the guess is not recorded or scored). The big screen names a
+random player to give the first clue and otherwise stays out of it. `IMPOSTER` in `protocol/imposter.ts` holds
+every number below; the protocol went to version 6 (three phases: `imposterWords`, `imposterRound`,
+`imposterResult`).
+
+**Players write the words; the room never supplies one.** Before the first round everyone writes words for a
+pool: `imposterWordsEach`, at least 2 each and more when the rounds need it. Each round draws an unused word at
+random. The same word from two players is one word with two authors. The first round starts when everyone has
+finished; the host may start once the pool has a word per round; a short pool means fewer rounds.
+
+**Whoever wrote the word can't be its imposter, and nobody knows who wrote it.** A known word-chooser would be
+cleared in the room's eyes every round, the same leak as taking turns at being the imposter. So everyone writes,
+one word is drawn, and the imposter is picked at random from the players who are not its authors, afresh every
+round (the same player can be the imposter twice running). The cost: a player whose words come up often is the
+imposter a little less often.
+
+**Categories** (`imposterCategories`): from the list, each word's category is picked from ten drawn at random
+(a different ten per word) out of `IMPOSTER_CATEGORIES`, less any the host has switched off
+(`imposterCategoriesOff`; at least ten stay on); or players write their own. Everyone sees the category.
+
+**The card** is dealt face down on the phone and turns only as far as it is dragged; letting go turns it back,
+so the word shows only while it is held (Space or Enter held does the same). `imposterCard` goes to its owner
+alone, and never to a big screen.
+
+**Voting is open the whole round and can change.** Who has voted is public; for whom is not, unless the host
+turns on the live vote (`imposterShowVotes`, off by default), which sends counts to big screens only. A vote to
+end needs a vote first, and taking it back takes the whole vote back (the player has then voted for nobody), so
+nobody is left unsure whether their vote is in; changing the pick keeps the vote to end. When half the connected players want to end, a countdown of 60 seconds starts
+(`imposterCountdownSeconds`); it shortens evenly to 5 seconds when all do and is never lengthened. If fewer than
+half still want to end it stops, and starts afresh later. It uses the room's one deadline with no grace period,
+since nothing is handed in.
+
+**Found means more votes than anyone else** (`imposterFound`): a tie for the most is not found.
+
+**Scoring:** a vote for the imposter 1, and 1 more if they are found; an imposter who is not found 3.
+
+**A round's points are held back while its imposter is unknown.** A found imposter is named and the points show
+at once. Otherwise `imposterResult` carries no name and no points, and `scores` leaves the round out, because
+the totals would say who voted right. Every phone then shows Reveal yourself; `imposterReveal` is answered only
+for the imposter, with no error for anyone else, so pressing it gives nothing away. Revealing changes no score.
+`imposterResults`, at the end, lays every round open.
+
+**Coming and going.** A late joiner watches the round and is dealt in from the next (without writing words). A
+leaver's vote and the votes for them are dropped; their words stay. If the imposter leaves, the round ends with
+no points. Fewer than 3 players when a round would start ends the game.
+
+**Bots** can't talk, so they only do what the app asks: write words (fitting an offered category when they know
+one), vote at random a while into the round, then vote to end. That is for trying the game alone, not for play.
+
+**The countdown is heard.** A tick each second for the last 10 seconds, every half second for the last 3, and a
+bell when the round ends. The big screen plays it; with no big screen every phone does (effects only, never the
+music, and whatever the big screen's mute switch on that device says, since a phone has no sound control).
+
+**Not yet:** a browser check for Imposter, and a look at the card on real touch screens.

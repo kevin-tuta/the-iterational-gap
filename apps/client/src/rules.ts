@@ -297,6 +297,168 @@ export const RULES: readonly Rule[] = [
     words: "swearing filter kids profanity",
   },
 
+  /* ------------------------------------------------------------------ Imposter */
+  {
+    game: "imposter",
+    id: "imp-goal",
+    title: "The aim",
+    text: [
+      "Each round, everyone is shown the same secret word except one player, the imposter, who is told only that they are the imposter. Everyone sees the word's category.",
+      "Players give clues out loud about the word, then vote on who the imposter is. The room scores by voting for the imposter; the imposter scores by not being found.",
+    ],
+    words: "objective how to play bluff spy undercover chameleon",
+  },
+  {
+    game: "imposter",
+    id: "imp-players",
+    title: "Players and rounds",
+    text: [
+      "At least 3 players are needed. The host sets 1 to 15 rounds; a game is 5 rounds unless they change it.",
+      "Every round has a new word and a new imposter.",
+    ],
+    option: "The host sets the number of rounds",
+    words: "minimum maximum how many length",
+  },
+  {
+    game: "imposter",
+    id: "imp-words",
+    title: "Writing the words",
+    text: [
+      "Before the first round every player writes words for a shared pool: at least 2 each, and more when the number of rounds needs it. Each round draws one word from the pool that hasn't been used.",
+      "If two players write the same word, the pool keeps one copy and both count as its authors.",
+      "The first round starts when everyone has finished. The host can start sooner once the pool has a word for every round. If the pool ends up with fewer words than rounds, the game plays as many rounds as it has words.",
+    ],
+    house: "In most versions of the game the app or a deck supplies the word. Here the players do, so the words suit the room.",
+    words: "pool submit duplicate same start early enough",
+  },
+  {
+    game: "imposter",
+    id: "imp-categories",
+    title: "Categories",
+    text: [
+      "With categories from the list, a player picks each word's category from 10 drawn at random from the list, and gets a different 10 for each word. The host can switch off any categories they don't want; at least 10 stay on.",
+      "With players' own categories, whoever writes a word also writes its category.",
+    ],
+    option: "The host chooses From the list or Players write their own",
+    words: "topic theme pick ten own custom switch off remove",
+  },
+  {
+    game: "imposter",
+    id: "imp-deal",
+    title: "The deal: who is the imposter",
+    text: [
+      "The room draws a word at random, then picks the imposter at random from everyone who didn't write that word. Whoever wrote the word is never its imposter.",
+      "The imposter is drawn afresh every round. There are no turns, so the same player can be the imposter twice in a row and nobody can be ruled out by counting.",
+    ],
+    words: "random chosen author writer turn twice row fair",
+  },
+  {
+    game: "imposter",
+    id: "imp-card",
+    title: "Your card",
+    text: [
+      "Your card is dealt face down. Drag across it to turn it over: it turns as far as you drag. Let go and it turns face down again. You can look again at any time during the round.",
+      "The card shows the secret word, or \"Imposter\". Nobody else is sent your card, and the big screen never shows one.",
+    ],
+    words: "peek flip turn hide secret role see look drag",
+  },
+  {
+    game: "imposter",
+    id: "imp-clues",
+    title: "Clues, and the imposter's guess",
+    text: [
+      "Clues are given out loud. The room names one player at random to give the first clue; after that the table decides how to go round and how many clues to give. The app does not take or check clues.",
+      "The imposter may guess the word out loud whenever the table allows it. The app does not record the guess and it scores nothing.",
+    ],
+    house: "Many versions let a caught imposter win by guessing the word. Here the guess is the table's business: play it however you like, but it doesn't change the scores.",
+    words: "talk speak hint first starter order guess word steal out loud",
+  },
+  {
+    game: "imposter",
+    id: "imp-vote",
+    title: "Voting",
+    text: [
+      "At any time during a round you can vote for the player you think is the imposter. You can change your vote, or take it back, until the round ends. You can't vote for yourself.",
+      "Everyone can see who has voted, but not for whom. The imposter votes like everyone else; their vote can't earn anything.",
+    ],
+    words: "accuse change mind secret ballot self",
+  },
+  {
+    game: "imposter",
+    id: "imp-end",
+    title: "Ending the round",
+    text: [
+      "Once you have voted, you can also vote to end the round. Taking that back takes your whole vote back: you have then voted for nobody until you pick again.",
+      "When half the players want to end, a countdown of 60 seconds starts. It gets shorter with each player who joins in, down to 5 seconds when everyone wants to end. A countdown that is running is never made longer.",
+      "If players change their minds and fewer than half still want to end, the countdown stops. It starts afresh if half want to end again.",
+      "The round ends when the countdown runs out. Votes can still change until then. Only players who are connected count towards the half.",
+      "The countdown ticks once a second for its last 10 seconds and twice a second for its last 3, and a bell rings when the round is over. The sound comes from the big screen, or from every phone when there is no big screen.",
+    ],
+    words: "timer countdown stopwatch finish half majority seconds stop cancel retract tick bell sound",
+  },
+  {
+    game: "imposter",
+    id: "imp-found",
+    title: "Whether the imposter is found",
+    text: [
+      "The imposter is found only if they have more votes than any other player. A tie for the most votes means they are not found, and so does nobody voting.",
+      "The big screen and every phone then show who voted for whom.",
+    ],
+    words: "caught tie most votes majority draw result",
+  },
+  {
+    game: "imposter",
+    id: "imp-scoring",
+    title: "Scoring",
+    text: [
+      "A vote for the imposter earns 1 point. If the imposter is found, each of those votes earns 1 more point.",
+      "An imposter who is not found earns 3 points. An imposter who is found earns nothing.",
+      "The player with the most points after the last round wins. Players level on points share the place.",
+    ],
+    words: "points score win winner tie group award",
+  },
+  {
+    game: "imposter",
+    id: "imp-hidden",
+    title: "Hidden rounds, and Reveal yourself",
+    text: [
+      "When the imposter is found, the round's points are shown at once. When they are not found, nobody is told who it was, and that round's points are left out of the scores until the game ends: the totals would otherwise show who voted right.",
+      "After a round the imposter got away with, every phone shows a Reveal yourself button. It does something only on the imposter's phone, so pressing it gives nothing away. If the imposter uses it, the room is told who it was and the round's points are shown.",
+      "Revealing is the imposter's choice and never changes anyone's score. When the game ends, every round is shown: its word, its imposter and how the vote went.",
+    ],
+    words: "secret reveal own up admit tell button mock end of game recap",
+  },
+  {
+    game: "imposter",
+    id: "imp-screen",
+    title: "What the big screen shows",
+    text: [
+      "During a round the big screen shows the category, who gives the first clue, who has voted and who wants to end. It never shows the word.",
+      "If the host turns on Show the vote on the big screen, it also shows how many votes each player has while the round is on. Phones never show that.",
+    ],
+    option: "Show the vote on the big screen is off unless the host turns it on",
+    words: "live tally count display tv bias",
+  },
+  {
+    game: "imposter",
+    id: "imp-joining",
+    title: "Joining late, leaving, and dropped connections",
+    text: [
+      "Someone who joins while a round is on watches it and is dealt in from the next round. They don't have to write words.",
+      "A player who leaves is out: their vote, and any votes for them, are dropped, and the words they wrote stay in the pool. If the imposter leaves, the round ends with no points.",
+      "A player who only loses their connection keeps their card and their vote. If fewer than 3 players are left when a round would start, the game ends.",
+    ],
+    words: "late disconnect reconnect quit refresh leave",
+  },
+  {
+    game: "imposter",
+    id: "imp-family",
+    title: "Family mode",
+    text: ["With family mode on, a rude word or category is turned away and the player is asked for another."],
+    option: "When the host turns on Family mode",
+    words: "swearing filter kids profanity",
+  },
+
   /* ------------------------------------------------------------------ both */
   {
     game: "telephone",
@@ -317,6 +479,16 @@ export const RULES: readonly Rule[] = [
       "In the lobby each player has one vote for the next game. Start plays the game with the most votes. A tie is settled at random between the tied games, and with no votes at all the room plays Drawing Telephone.",
     ],
     words: "vote game choose pick kick remove big screen tie random lobby",
+  },
+  {
+    game: "imposter",
+    id: "room-host-imposter",
+    title: "The host, and choosing the game",
+    text: [
+      "The big screen is the host whenever one is connected; otherwise the first player to join is. The host changes settings, starts games, moves on from each round's result and can remove players.",
+      "In the lobby each player has one vote for the next game. Start plays the game with the most votes. A tie is settled at random between the tied games, and with no votes at all the room plays Drawing Telephone.",
+    ],
+    words: "vote game choose pick kick remove big screen tie random lobby next round",
   },
 ];
 

@@ -12,6 +12,7 @@ import {
   type PublicPlayer,
   type ScoreLine,
   type ServerMessage,
+  type ServerMessageOf,
   type Settings,
   type StepId,
   type StoryStep,
@@ -90,6 +91,23 @@ export interface TilesResultsView {
   boards: { player: PlayerId; tiles: Tile[]; grid: TileCell[]; left: number; bad: string[]; score: number | null }[];
 }
 
+type Body<T extends ServerMessage["type"]> = ServerMessageOf<T>;
+
+/** Imposter as this device sees it: each part is the room's last word on it. */
+export interface ImposterView {
+  /** While words are written before the first round. */
+  writing: Body<"imposterWriting"> | null;
+  /** This player's card for a round (`word` is null on the imposter's). */
+  card: Body<"imposterCard"> | null;
+  round: Body<"imposterRound"> | null;
+  /** The result of the round just played. */
+  result: Body<"imposterResult"> | null;
+  /** The whole game, once it is over. */
+  results: Body<"imposterResults"> | null;
+}
+
+const emptyImposter = (): ImposterView => ({ writing: null, card: null, round: null, result: null, results: null });
+
 const emptyTiles = (): TilesView => ({ hand: [], grid: [], drew: [], deal: 0, bunch: 0, players: [], peel: null, score: null, boards: null, badWords: [], refused: null, results: null });
 
 /** A burst of emoji from someone in the room, for the floating reactions. */
@@ -127,6 +145,8 @@ export interface RoomView {
   results: ResultsView | null;
   /** The word tile game, while one is being played or its results are showing. */
   tiles: TilesView | null;
+  /** Imposter, while one is being played or its results are showing. */
+  imposter: ImposterView | null;
   /** Every story step seen this game (for the favourite vote and results) and every author unmasked. */
   seenSteps: Record<StepId, StoryStep>;
   authors: Record<StepId, PlayerId | null>;
@@ -158,6 +178,7 @@ export function initialView(): RoomView {
     unmask: null,
     results: null,
     tiles: null,
+    imposter: null,
     seenSteps: {},
     authors: {},
     emoji: null,
@@ -221,7 +242,24 @@ function applyMessage(state: RoomView, m: ServerMessage): RoomView {
       }
       if (m.phase === "lobby" || m.game !== "tiles") next.tiles = null;
       else if (m.phase === "tiles" && state.phase !== "tiles") next.tiles = emptyTiles();
+      if (m.phase === "lobby" || m.game !== "imposter") next.imposter = null;
+      else if (m.phase === "imposterWords" && state.phase !== "imposterWords") next.imposter = emptyImposter();
       return next;
+    }
+    case "imposterWriting": {
+      return { ...state, imposter: { ...(state.imposter ?? emptyImposter()), writing: m } };
+    }
+    case "imposterCard": {
+      return { ...state, imposter: { ...(state.imposter ?? emptyImposter()), card: m } };
+    }
+    case "imposterRound": {
+      return { ...state, imposter: { ...(state.imposter ?? emptyImposter()), writing: null, round: m, result: null } };
+    }
+    case "imposterResult": {
+      return { ...state, imposter: { ...(state.imposter ?? emptyImposter()), writing: null, result: m } };
+    }
+    case "imposterResults": {
+      return { ...state, imposter: { ...(state.imposter ?? emptyImposter()), results: m } };
     }
     case "tilesHand": {
       const t = state.tiles ?? emptyTiles();
