@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { LIMITS, PROMPT_PACKS, type GameId, type PromptSource, type Settings, type VotingMode } from "@dtg/protocol";
+import { IMPOSTER, IMPOSTER_CATEGORIES, IMPOSTER_CATEGORY_MODES, LIMITS, PROMPT_PACKS, imposterWordsEach, type GameId, type PromptSource, type Settings, type VotingMode } from "@dtg/protocol";
 import { botCount, leadingGamesOf, playingPlayers, presentPlayers, type RoomView } from "../room-state.js";
 import { S } from "../strings.js";
 import { Icon } from "./Icon.js";
@@ -59,6 +59,79 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       <h3 className="lbl">{title}</h3>
       {children}
     </section>
+  );
+}
+
+/** Imposter's settings: how many rounds, where categories come from (and which are in play), and the live vote. */
+function ImposterSettings({ s, playing, onChange }: { s: Settings; playing: number; onChange: (s: Partial<Settings>) => void }) {
+  const [listOpen, setListOpen] = useState(false);
+  const off = new Set(s.imposterCategoriesOff);
+  const on = IMPOSTER_CATEGORIES.filter((c) => !off.has(c));
+  const atMin = on.length <= IMPOSTER.minCategories;
+  const toggle = (category: string, keep: boolean): void => {
+    if (!keep && atMin) return;
+    onChange({ imposterCategoriesOff: IMPOSTER_CATEGORIES.filter((c) => (c === category ? !keep : off.has(c))) });
+  };
+  return (
+    <>
+      <Section title={S.settings.imposterRoundsLabel}>
+        <Stepper
+          label={S.settings.imposterRounds(s.imposterRounds)}
+          what={S.settings.imposterRoundsLabel.toLowerCase()}
+          value={String(s.imposterRounds)}
+          onLess={s.imposterRounds > IMPOSTER.minRounds ? () => onChange({ imposterRounds: s.imposterRounds - 1 }) : null}
+          onMore={s.imposterRounds < IMPOSTER.maxRounds ? () => onChange({ imposterRounds: s.imposterRounds + 1 }) : null}
+        />
+        <p className="muted small">{S.settings.imposterRoundsHint(imposterWordsEach(s.imposterRounds, Math.max(3, playing)))}</p>
+      </Section>
+
+      <Segmented
+        label={S.settings.imposterCategoriesLabel}
+        options={IMPOSTER_CATEGORY_MODES}
+        names={S.settings.imposterCategoryModes}
+        value={s.imposterCategories}
+        onPick={(imposterCategories) => onChange({ imposterCategories })}
+      />
+      <p className="muted small">{S.settings.imposterCategoriesHint[s.imposterCategories]}</p>
+      {s.imposterCategories === "list" ? (
+        <div className="imp-list">
+          <div className="row">
+            <span className="grow small">{S.settings.imposterListLabel(on.length, IMPOSTER_CATEGORIES.length)}</span>
+            {on.length < IMPOSTER_CATEGORIES.length ? (
+              <button type="button" className="btn ghost compact" onClick={() => onChange({ imposterCategoriesOff: [] })}>
+                {S.settings.imposterListAll}
+              </button>
+            ) : null}
+            <button type="button" className="btn ghost compact" aria-expanded={listOpen} onClick={() => setListOpen((o) => !o)}>
+              {listOpen ? S.settings.imposterListHide : S.settings.imposterListEdit}
+            </button>
+          </div>
+          {listOpen ? (
+            <>
+              <ul className="imp-list-items">
+                {IMPOSTER_CATEGORIES.map((c) => (
+                  <li key={c}>
+                    <label className={`imp-list-item${off.has(c) ? " off" : ""}`}>
+                      <input type="checkbox" checked={!off.has(c)} disabled={!off.has(c) && atMin} onChange={(e) => toggle(c, e.target.checked)} />
+                      {c}
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              <p className="muted small">{S.settings.imposterListMin(IMPOSTER.minCategories)}</p>
+            </>
+          ) : null}
+        </div>
+      ) : null}
+
+      <label className="toggle-row">
+        <span className="grow">
+          <span className="toggle-title">{S.settings.imposterShowVotesLabel}</span>
+          <span className="muted small block">{S.settings.imposterShowVotesHint}</span>
+        </span>
+        <input type="checkbox" role="switch" className="switch" checked={s.imposterShowVotes} onChange={(e) => onChange({ imposterShowVotes: e.target.checked })} />
+      </label>
+    </>
   );
 }
 
@@ -148,6 +221,8 @@ export function SettingsSheet(props: { view: RoomView; onChange: (s: Partial<Set
         <Segmented label={S.settings.votingLabel} options={VOTINGS} names={S.settings.votings} value={s.voting} onPick={(voting) => onChange({ voting })} />
         <p className="muted small">{S.settings.votingHint}</p>
           </>
+        ) : game === "imposter" ? (
+          <ImposterSettings s={s} playing={playing} onChange={onChange} />
         ) : (
           <>
           <label className="toggle-row">

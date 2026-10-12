@@ -35,7 +35,7 @@ export default tseslint.config(
     languageOptions: {
       globals: {
         console: "readonly", process: "readonly", setTimeout: "readonly", clearTimeout: "readonly",
-        fetch: "readonly", WebSocket: "readonly", window: "readonly", document: "readonly", URL: "readonly",
+        fetch: "readonly", AbortSignal: "readonly", WebSocket: "readonly", window: "readonly", document: "readonly", URL: "readonly",
       },
     },
   },

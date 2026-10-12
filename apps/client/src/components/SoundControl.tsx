@@ -123,6 +123,7 @@ export function useRoomSounds(view: RoomView, serverNow: () => number): void {
     p.round = view.round;
     sound.duck(view.phase === "reveal" || view.phase === "unmask");
   }, [view]);
+  useImposterSounds(view, serverNow, true, false);
 
   // Ticks for the last five seconds of a round.
   useEffect(() => {
@@ -138,4 +139,50 @@ export function useRoomSounds(view: RoomView, serverNow: () => number): void {
     }, 100);
     return () => clearInterval(t);
   }, [view.deadline, view.phase, serverNow]);
+}
+
+/**
+ * Imposter's countdown, heard: a tick each second for the last ten seconds, every half second for the
+ * last three, and a bell when the round is over. `always` plays it whatever the mute switch says.
+ */
+function useImposterSounds(view: RoomView, serverNow: () => number, enabled: boolean, always: boolean): void {
+  const deadline = view.phase === "imposterRound" ? (view.imposter?.round?.deadline ?? null) : null;
+  // The last tick played, kept across a countdown that is shortened so the same moment never ticks twice.
+  const last = useRef("");
+  useEffect(() => {
+    if (!enabled || deadline === null) return;
+    const t = setInterval(() => {
+      const left = deadline - serverNow();
+      if (left <= 0 || left > 10_000) return;
+      const slot = left <= 3000 ? `h${Math.ceil(left / 500)}` : `s${Math.ceil(left / 1000)}`;
+      if (slot === last.current) return;
+      last.current = slot;
+      sound.play("tick", always);
+    }, 50);
+    return () => clearInterval(t);
+  }, [enabled, always, deadline, serverNow]);
+
+  const phase = useRef(view.phase);
+  useEffect(() => {
+    if (enabled && phase.current === "imposterRound" && view.phase === "imposterResult") sound.play("bell", always);
+    if (view.phase !== "imposterRound") last.current = "";
+    phase.current = view.phase;
+  }, [enabled, always, view.phase]);
+}
+
+/**
+ * Sound on a phone: only Imposter's countdown and bell, and only when no big screen is there to play
+ * them. Effects only, never the music. The first tap on the page lets the browser play sound.
+ */
+export function usePhoneSounds(view: RoomView, serverNow: () => number): void {
+  useEffect(() => {
+    const unlock = (): void => sound.unlock(false);
+    window.addEventListener("pointerdown", unlock);
+    window.addEventListener("keydown", unlock);
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, []);
+  useImposterSounds(view, serverNow, view.hostScreen === null, true);
 }

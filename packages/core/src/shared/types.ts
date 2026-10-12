@@ -37,8 +37,65 @@ export interface RoomState {
   gameId?: GameId | null;
   /** The word tile game's state while one is being played or its results are showing. */
   tiles?: TilesState | null;
+  /** Imposter's state while a game of it is being played or its results are showing. */
+  imposter?: ImposterState | null;
   /** Testing bots: what each bot will do next and when (absent in rooms saved before bots existed). */
   bots?: BotsState;
+}
+
+/** A word in Imposter's pool. Whoever wrote it can't be the imposter in the round that uses it. */
+export interface ImposterWord {
+  category: string;
+  text: string;
+  /** Usually one player; more when several wrote the same word. */
+  authors: PlayerId[];
+  used: boolean;
+}
+
+/** One round of Imposter: a word, an imposter, and the vote. Kept after the round for the final results. */
+export interface ImposterRoundState {
+  category: string;
+  word: string;
+  /** Players dealt in (those who leave are taken out). */
+  players: PlayerId[];
+  imposter: PlayerId;
+  /** Who gives the first clue. */
+  starter: PlayerId;
+  /** voter → who they think the imposter is. */
+  votes: Record<PlayerId, PlayerId>;
+  /** Players who want the round to end. */
+  ending: PlayerId[];
+  /** Seconds the running countdown started at (null when none is running). */
+  countdownSeconds: number | null;
+  over: boolean;
+  /** The imposter had more votes than anyone else. */
+  found: boolean;
+  /** The imposter was not found and owned up afterwards. */
+  revealed: boolean;
+  /** The imposter left the room, which ended the round with no points. */
+  left: boolean;
+  points: Record<PlayerId, number>;
+}
+
+/** Imposter: players write a pool of words, then each round draws one and deals everyone a card. */
+export interface ImposterState {
+  /** Rounds this game will play. */
+  rounds: number;
+  /** The current round's place in `history`; -1 while words are being written. */
+  round: number;
+  /** Players write their own categories (otherwise they pick from those offered). */
+  own: boolean;
+  /** Big screens get the vote as it stands. */
+  showVotes: boolean;
+  /** Words each writer is asked for. */
+  need: number;
+  /** Players asked to write words. */
+  writers: PlayerId[];
+  /** offers[player][n]: the categories to pick that player's word n from. */
+  offers: Record<PlayerId, string[][]>;
+  written: Record<PlayerId, number>;
+  pool: ImposterWord[];
+  history: ImposterRoundState[];
 }
 
 /** The word tile game: each player races to fit all their tiles into their own grid of words. */

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { IMPOSTER, IMPOSTER_CATEGORY_MODES } from "./imposter.js";
 import { LIMITS } from "./limits.js";
 
 export const PROMPT_SOURCES = ["players", "packs", "mix"] as const;
@@ -19,6 +20,14 @@ export const SettingsSchema = z.object({
   tilesScrabble: z.boolean(),
   /** Word Tiles: the big screen shows everyone's board while they play. */
   tilesShowBoards: z.boolean(),
+  /** Imposter: rounds in a game (each has a new word and a new imposter). */
+  imposterRounds: z.number().int().min(IMPOSTER.minRounds).max(IMPOSTER.maxRounds),
+  /** Imposter: players pick each word's category from the list, or write their own. */
+  imposterCategories: z.enum(IMPOSTER_CATEGORY_MODES),
+  /** Imposter: categories from the list that the host has switched off. */
+  imposterCategoriesOff: z.array(z.string().max(IMPOSTER.categoryMax)).max(400),
+  /** Imposter: the big screen shows the vote as it stands while the round is on. */
+  imposterShowVotes: z.boolean(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export type PromptSource = Settings["promptSource"];
@@ -36,6 +45,10 @@ export const DEFAULT_SETTINGS: Settings = {
   familyMode: false,
   tilesScrabble: false,
   tilesShowBoards: false,
+  imposterRounds: 5,
+  imposterCategories: "list",
+  imposterCategoriesOff: [],
+  imposterShowVotes: false,
 };
 
 /** Steps in each story (the opening prompt, then a drawing and a guess per generation). */

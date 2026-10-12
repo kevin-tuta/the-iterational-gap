@@ -1,7 +1,7 @@
 # Build checklist
 
 Ticked items are built and pass their tests. Milestones follow the Coding Plan; each ends with a
-gate that must pass before the next one starts. Last updated: 2026-10-12 (game menu, voting and Word Tiles).
+gate that must pass before the next one starts. Last updated: 2026-10-12 (Imposter).
 
 To try milestone 2 on your devices, open the Drawing Lab page (or `apps/drawing-lab/dist/drawing-lab.html`).
 
@@ -148,6 +148,24 @@ Client pass:
 - [x] Browser checks (`pnpm client:e2e`) pass after the home page change
 - [ ] A Word Tiles browser check, and a look at the five board looks on real screens
 - [ ] **Gate:** you play Word Tiles on your phone (dragging on a real touch screen) and with a few people
+
+## Imposter (requested 2026-10-12)
+
+- [x] In the game menu, with its own minimum (3 players) and "Try Imposter with bots" on the home page
+- [x] Players write the pool of words before the first round (2 each, more when the rounds need it); the host can start early once there is a word per round
+- [x] Categories: pick each word's from ten off a list of 168, or players write their own; the host can switch categories off (at least ten stay on)
+- [x] Each round: a word drawn at random, the imposter drawn at random from everyone who didn't write it, and a random player named to give the first clue
+- [x] The card: face down, turns as far as it is dragged, turns back on release; never sent to anyone else or to a big screen
+- [x] Voting at any time, changeable; a vote to end; the countdown (60 seconds at half the room down to 5 at all of it, never lengthened, stopped below half)
+- [x] Found means more votes than anyone else; scoring 1 per right vote, 1 more if found, 3 to an imposter who gets away
+- [x] A round's points stay hidden while its imposter is unknown; every phone has Reveal yourself and only the imposter's does anything; every round is laid open at the end
+- [x] Host setting: the live vote on the big screen (off by default)
+- [x] Late joiners are dealt in from the next round; leavers' votes are dropped and their words kept; the imposter leaving ends the round
+- [x] Testing bots write words, vote and vote to end
+- [x] Rule book entries, with a test tying the numbers quoted to the constants
+- [x] Played through by hand in the browser against bots: phone and big screen, both rounds, reveal, final results
+- [ ] An Imposter browser check in `pnpm client:e2e`
+- [ ] **Gate:** you play Imposter with a few people in one room (the card on real touch screens, the countdown, the reveal)
 
 ## Milestone 6 — Extras
 

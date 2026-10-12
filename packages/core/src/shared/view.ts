@@ -60,10 +60,16 @@ export function snapshot(state: RoomState): RoomSnapshot {
     hostId: state.hostId,
     hostScreen: state.hostScreen ?? null,
     settings: { ...DEFAULT_SETTINGS, ...state.settings },
-    round: state.game?.round ?? 0,
-    totalRounds: state.game?.totalRounds ?? 0,
+    ...roundOf(state),
     deadline: state.deadline,
   };
+}
+
+/** The round the room is on and how many there are, whichever game counts them (zeros for one that doesn't). */
+function roundOf(state: RoomState): { round: number; totalRounds: number } {
+  if (state.game) return { round: state.game.round, totalRounds: state.game.totalRounds };
+  if (state.imposter) return { round: Math.max(0, state.imposter.round), totalRounds: state.imposter.rounds };
+  return { round: 0, totalRounds: 0 };
 }
 
 export function roundKind(round: number): "prompt" | "draw" | "guess" {
@@ -138,8 +144,7 @@ export function phaseMessage(state: RoomState, player: PlayerId | null): ServerM
     type: "phase",
     phase: state.phase,
     game: state.gameId ?? null,
-    round: state.game?.round ?? 0,
-    totalRounds: state.game?.totalRounds ?? 0,
+    ...roundOf(state),
     deadline: state.deadline,
     task: player ? taskFor(state, player) : null,
   };

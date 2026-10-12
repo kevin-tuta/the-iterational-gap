@@ -25,8 +25,11 @@ export const AvatarSchema = z.discriminatedUnion("kind", [
 ]);
 export type Avatar = z.infer<typeof AvatarSchema>;
 
-/** `lobby` and `results` are shared by every game; the rest belong to one game ("tiles" is the word tile game's playing phase). */
-export const PHASES = ["lobby", "prompts", "draw", "guess", "reveal", "unmask", "favourite", "tiles", "results"] as const;
+/**
+ * `lobby` and `results` are shared by every game; the rest belong to one game ("tiles" is the word tile
+ * game's playing phase; Imposter has writing the words, a round, and that round's result).
+ */
+export const PHASES = ["lobby", "prompts", "draw", "guess", "reveal", "unmask", "favourite", "tiles", "imposterWords", "imposterRound", "imposterResult", "results"] as const;
 export const PhaseSchema = z.enum(PHASES);
 export type Phase = z.infer<typeof PhaseSchema>;
 

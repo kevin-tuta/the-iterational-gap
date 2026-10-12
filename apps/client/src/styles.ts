@@ -495,6 +495,83 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .wt-mini-tile{aspect-ratio:1;display:grid;place-items:center;border-radius:4px;background:var(--wt-tile);border:1px solid var(--wt-edge);color:var(--wt-ink);font-weight:800;line-height:1;font-size:min(calc(var(--mini,30px) * .58),calc(52cqw / var(--cols)))}
 .wt-mini-tile.bad{box-shadow:inset 0 0 0 2px #D93A3A;text-decoration:underline wavy #D93A3A}
 
+/* imposter: writing words */
+.imp-cats{display:flex;flex-wrap:wrap;gap:8px}
+.imp-cat{min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid var(--c-control-border);background:transparent;font-size:15px;font-weight:600}
+.imp-cat[aria-checked=true]{background:var(--c-accent);border-color:var(--c-accent);color:var(--c-on-accent)}
+
+/* imposter: the card. It turns with the drag and falls back face down on release. */
+.imp-cat-lbl{display:block;margin-bottom:2px}
+.imp-card{position:relative;flex-shrink:0;width:min(100%,340px);aspect-ratio:3/2;margin:0 auto;perspective:900px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab;border-radius:var(--r-lg)}
+.imp-card.held{cursor:grabbing}
+.imp-card-inner{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .35s ease}
+.imp-card.held .imp-card-inner{transition:none}
+.imp-card-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:var(--r-lg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px;text-align:center}
+.imp-card-back{background:repeating-linear-gradient(45deg,var(--c-accent) 0 12px,var(--c-accent-hover) 12px 24px);color:var(--c-on-accent);border:4px solid var(--c-on-accent)}
+.imp-card-back .lbl{color:var(--c-on-accent)}
+.imp-card-mark{font-size:56px;font-weight:800;line-height:1}
+.imp-card-front{background:var(--c-panel);border:1px solid var(--c-control-border);transform:rotateY(180deg)}
+.imp-card-word{font-size:clamp(24px,7vw,36px);font-weight:800;line-height:1.15;overflow-wrap:anywhere}
+.imp-card-front.imposter .imp-card-word{color:var(--c-danger);text-transform:uppercase;letter-spacing:.04em}
+
+/* imposter: the vote */
+.imp-first{text-align:center;font-weight:700;font-size:17px}
+.imp-vote-block{display:flex;flex-direction:column;gap:10px}
+.imp-vote-block .section-lbl{margin-bottom:0}
+.imp-votes{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.imp-vote{width:100%;min-height:56px;display:flex;align-items:center;gap:12px;padding:8px 14px;border-radius:var(--r-md);background:var(--c-panel);border:1px solid var(--c-line);font-size:17px;text-align:left}
+.imp-vote.picked{border-color:var(--c-accent);background:var(--c-accent-soft)}
+.imp-vote-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.imp-mine{font-size:14px;line-height:1.4;color:var(--c-text-muted)}
+.imp-mine.in{color:var(--c-accent);font-weight:600}
+.imp-status{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 18px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+
+/* imposter: results */
+.imp-table{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.imp-row{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:var(--r-md);background:var(--c-panel);border:1px solid var(--c-line);font-size:17px}
+.imp-row.imposter{border-color:var(--c-danger)}
+.imp-row-text{display:flex;flex-direction:column;gap:2px}
+.imp-row-name{font-weight:600;display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
+.tag.imp-tag{color:var(--c-danger);border-color:var(--c-danger)}
+.imp-row-count{white-space:nowrap;font-variant-numeric:tabular-nums}
+.imp-earned{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:12px;font-weight:600}
+.imp-reveal{font-size:13px}
+.imp-foot{display:flex;flex-direction:column;gap:8px;align-items:stretch}
+.story-foot+.imp-foot{margin-top:0}
+.page.game>.imp-foot:not(.story-foot+.imp-foot){margin-top:auto}
+.imp-recap{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.imp-recap-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px;padding:10px 14px;border-radius:var(--r-md);background:var(--c-panel);border:1px solid var(--c-line)}
+.imp-recap-item .lbl{grid-column:1/-1}
+.imp-recap-word{font-size:18px;overflow-wrap:anywhere}
+.imp-recap-who{grid-column:1;display:flex;align-items:center;gap:8px;font-size:14px;color:var(--c-text-muted)}
+.imp-recap-item .tag{grid-column:2;grid-row:2/4;white-space:nowrap}
+.imp-results.big{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+.imp-results.big section:first-child{grid-row:auto}
+.imp-table.big .imp-row,.imp-results.big .imp-recap-item{font-size:clamp(18px,1.8vw,34px);padding:clamp(10px,1vh,18px) clamp(14px,1.2vw,24px)}
+.imp-table.big .small,.imp-results.big .small,.imp-results.big .imp-recap-who{font-size:clamp(13px,1.1vw,22px)}
+.imp-results.big .imp-recap-word{font-size:clamp(20px,2vw,40px)}
+.imp-results.big .imp-earned{font-size:clamp(16px,1.5vw,30px)}
+.imp-results.big .tag{font-size:clamp(11px,.9vw,18px)}
+
+/* imposter: big screen */
+.imp-big-players{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(240px,24vw,480px),1fr));gap:clamp(10px,1vw,20px);width:100%;align-content:start}
+.imp-big-player{display:flex;align-items:center;flex-wrap:wrap;gap:clamp(8px,.8vw,16px);padding:clamp(10px,1vw,20px);border-radius:var(--r-md);background:var(--c-panel);border:1px solid var(--c-line)}
+.imp-big-player.done{border-color:var(--c-accent);color:var(--c-accent)}
+.imp-big-name{flex:1;min-width:0;font-size:clamp(18px,1.8vw,36px);font-weight:700;color:var(--c-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* The marks sit on their own line, with room kept for them, so a name is never cut short and tiles don't jump. */
+.imp-big-marks{flex-basis:100%;display:flex;gap:6px;flex-wrap:wrap;min-height:clamp(22px,1.8vw,34px)}
+.imp-big-marks .tag{font-size:clamp(11px,.9vw,18px)}
+.imp-big-tally{flex-basis:100%;display:flex;align-items:center;gap:12px;font-size:clamp(14px,1.3vw,26px);font-variant-numeric:tabular-nums}
+.imp-big-tally .progress-track{height:clamp(8px,1vh,16px)}
+.imp-big-tally .progress-fill{display:block}
+
+/* imposter: the host's category list */
+.imp-list{display:flex;flex-direction:column;gap:10px}
+.imp-list-items{list-style:none;margin:0;padding:8px;max-height:260px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:2px 12px;border:1px solid var(--c-line);border-radius:var(--r-md);background:var(--c-bg-deep)}
+.imp-list-item{display:flex;align-items:center;gap:10px;min-height:36px;font-size:14px;cursor:pointer}
+.imp-list-item.off{color:var(--c-text-muted);text-decoration:line-through}
+.imp-list-item input{width:18px;height:18px;accent-color:var(--c-accent);flex-shrink:0}
+
 ${drawCss}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important}
