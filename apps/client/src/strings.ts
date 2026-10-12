@@ -13,12 +13,13 @@ export const S = {
 
   games: {
     title: "Games",
-    names: { telephone: "Drawing Telephone", tiles: "Word Tiles", imposter: "Imposter", probe: "Letter Probe" } satisfies Record<GameId, string>,
+    names: { telephone: "Drawing Telephone", tiles: "Word Tiles", imposter: "Imposter", probe: "Letter Probe", bluff: "Fake Definitions" } satisfies Record<GameId, string>,
     blurbs: {
       telephone: "Draw what you're told. Guess what you see. Watch the story fall apart.",
       tiles: "Race to fit all your letter tiles into your own crossword grid. Peel, dump, and be first to go out.",
       imposter: "Everyone knows the secret word but one of you. Give clues out loud, then vote on who is bluffing.",
       probe: "Hide a word face down. Take turns asking each other for letters, and turn over everyone's word before they turn over yours.",
+      bluff: "An odd word, and nobody knows what it means. Make up a definition, then spot the real one among everyone's fakes.",
     } satisfies Record<GameId, string>,
     players: (min: number, max: number | null = null) => (max !== null ? `${min} to ${max} players` : min <= 1 ? "Any number of players" : `${min} or more players`),
     tooMany: (name: string, max: number) => `${name} takes no more than ${max} players`,
@@ -168,6 +169,9 @@ export const S = {
     probeHideAskedHint: "When you ask a player, the letters they have already said no to are struck off the keyboard. Leave it off to make remembering them part of the game.",
     probeHideAsked: "Asked letters struck off",
     probeTurn: (s: number) => `${s}s a turn`,
+    bluffRoundsLabel: "Words",
+    bluffRounds: (n: number) => plural(n, "word", "words"),
+    bluffRoundsHint: "Each round is one word: everyone writes a definition, then everyone picks.",
     testingLabel: "Testing",
     testingHint: "Bots join as players and play whichever game starts, so you can play a whole game on your own.",
     addBot: "Add a bot",
@@ -221,6 +225,9 @@ export const S = {
       imposterResult: "Round result",
       probeWords: "Choosing words",
       probe: "Letter Probe",
+      bluffWrite: "Writing definitions",
+      bluffVote: "Picking the real one",
+      bluffReveal: "The real definition",
       results: "Results",
     } satisfies Record<Phase, string>,
   },
@@ -510,6 +517,41 @@ export const S = {
     scoringNote: "A card turned over scores its slot (5, 10 or 15). A word's last card: +50. A whole word guessed: +100, or −50 if wrong. A dot that isn't there: −50.",
   },
 
+  bluff: {
+    roundOf: (r: number, total: number) => `Fake Definitions · Word ${r} of ${total}`,
+    // writing
+    writeTitle: "What does it mean?",
+    writeHint: "Make up a definition that sounds real. You score a point for everyone who picks yours.",
+    writePlaceholder: "A small brass hook for…",
+    send: "Send my definition",
+    change: "Change it",
+    sent: "Your definition is in",
+    sentHint: "You can change it until everyone has written one.",
+    watching: "You're watching this word. You'll play from the next one.",
+    bigWriteHint: "Everyone is making up a definition",
+    // picking
+    voteTitle: "Which is the real one?",
+    yours: "Yours",
+    yourPick: "Your pick",
+    pick: (n: number) => `Pick definition ${n}`,
+    knew: (points: number) => `You knew it! That's the real definition, near enough: +${points}. You sit this pick out.`,
+    voted: (n: number, total: number) => `${n} of ${total} have picked`,
+    // reveal
+    real: "The real one",
+    wroteBy: (names: string[]) => `Written by ${names.join(" & ")}`,
+    pickedBy: (names: string[]) => `Picked by ${names.join(", ")}`,
+    nobodyPicked: "Nobody picked it",
+    knewLine: (names: string[], points: number) => `${names.join(" & ")} knew the word: +${points}`,
+    roundPoints: "This word",
+    scoresTitle: "Scores",
+    next: "Next word",
+    toResults: "See the results",
+    waitNext: (name: string) => `Waiting for ${name} to move on`,
+    waitNextScreen: "Waiting for the big screen to move on",
+    winner: (names: string[]) => (names.length === 1 ? `${names[0]} wins` : `${names.join(" & ")} tie`),
+    scoringNote: "Picking the real definition: 2. Each player who picks your fake: 1. Writing the real definition yourself: 3.",
+  },
+
   rules: {
     open: "Rule book",
     title: "Rule book",
@@ -583,6 +625,8 @@ export function settingsLabels(settings: Settings, game: GameId): string[] {
   } else if (game === "tiles") {
     labels.push(settings.tilesScrabble ? S.settings.tilesScrabble : S.settings.tilesPlain);
     if (settings.tilesShowBoards) labels.push(S.settings.tilesShowBoards);
+  } else if (game === "bluff") {
+    labels.push(S.settings.bluffRounds(settings.bluffRounds));
   } else if (game === "probe") {
     labels.push(S.settings.probeTurn(PROBE.turnSeconds));
     if (settings.probeHideAsked) labels.push(S.settings.probeHideAsked);

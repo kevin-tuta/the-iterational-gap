@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DrawingSchema } from "./drawing.js";
+import { BLUFF } from "./bluff.js";
 import { GameIdSchema } from "./games.js";
 import { IMPOSTER } from "./imposter.js";
 import { PROBE, ProbeAskSchema, ProbeEventSchema } from "./probe.js";
@@ -22,7 +23,7 @@ import {
 import { TileSchema, TilesGridSchema, TilesRefusalSchema } from "./tiles.js";
 
 /** Bump on any incompatible change. A client on an older version is asked to refresh. */
-export const PROTOCOL_VERSION = 7;
+export const PROTOCOL_VERSION = 8;
 
 const v = z.literal(PROTOCOL_VERSION);
 const msg = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
@@ -90,6 +91,12 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   msg("probeExpose", { slot: z.number().int().min(0).max(PROBE.slots - 1) }),
   /** Letter Probe, at any time: guess an opponent's whole word. */
   msg("probeGuess", { target: PlayerIdSchema, word: z.string().max(PROBE.maxWord) }),
+  /** Fake Definitions: this player's made-up definition of the round's word. It can be sent again until time is up. */
+  msg("bluffDefinition", { text: z.string().max(BLUFF.definitionMax) }),
+  /** Fake Definitions: the definition this player thinks is the real one. It can change until the picking closes. */
+  msg("bluffVote", { option: z.number().int().min(0) }),
+  /** Fake Definitions: the host moves on from a reveal to the next word, or to the final results. */
+  msg("bluffNext", {}),
   /** Testing: the host adds a computer player to the lobby (it prompts, draws, guesses and votes by itself). */
   msg("addBot", {}),
   /** Testing: the host removes every computer player from the lobby. */
@@ -297,6 +304,43 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     survivor: z.object({ player: PlayerIdSchema, points: z.number().int() }).nullable(),
     last: ProbeEventSchema.nullable(),
   }),
+  /** Fake Definitions, while definitions are written: the word, who has sent one, and (to its author only) what this recipient sent. */
+  msg("bluffRound", {
+    round: z.number().int().min(0),
+    totalRounds: z.number().int().min(1),
+    word: z.string(),
+    players: z.array(PlayerIdSchema),
+    done: z.array(PlayerIdSchema),
+    mine: z.string().nullable(),
+  }),
+  /** Fake Definitions, while players pick: the definitions, shuffled, the real one among them. */
+  msg("bluffOptions", {
+    round: z.number().int().min(0),
+    totalRounds: z.number().int().min(1),
+    word: z.string(),
+    options: z.array(z.object({ id: z.number().int().min(0), text: z.string() })),
+    players: z.array(PlayerIdSchema),
+    voted: z.array(PlayerIdSchema),
+    /** This recipient's own definition among the options (they can't pick it), and the one they have picked. */
+    own: z.number().int().nullable(),
+    vote: z.number().int().nullable(),
+    /** This recipient wrote the real definition, near enough: they score for that and don't pick. */
+    knew: z.boolean(),
+  }),
+  /** Fake Definitions: a round laid open. Which was real, who wrote each fake, and who picked what. */
+  msg("bluffReveal", {
+    round: z.number().int().min(0),
+    totalRounds: z.number().int().min(1),
+    word: z.string(),
+    options: z.array(z.object({ id: z.number().int().min(0), text: z.string(), real: z.boolean(), authors: z.array(PlayerIdSchema), voters: z.array(PlayerIdSchema) })),
+    /** Players who wrote the real definition themselves. */
+    knew: z.array(PlayerIdSchema),
+    points: z.array(ScoreLineSchema),
+    scores: z.array(ScoreLineSchema),
+    last: z.boolean(),
+  }),
+  /** Fake Definitions: the game is over. */
+  msg("bluffResults", { scores: z.array(ScoreLineSchema) }),
   msg("commentPosted", { from: PlayerIdSchema, name: z.string(), text: z.string(), at: z.number() }),
   msg("reactionsPosted", { counts: z.record(EmojiSchema, z.number().int()) }),
   msg("error", { code: ErrorCodeSchema, message: z.string() }),

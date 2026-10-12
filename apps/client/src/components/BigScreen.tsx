@@ -17,6 +17,7 @@ import { FatalScreen, Splash } from "./Screens.js";
 import { GameVote, startNote } from "./GameVote.js";
 import { BigImposterResult, BigImposterResults, BigImposterRound, BigImposterWords } from "./ImposterScreens.js";
 import { BigProbe, BigProbeResults, BigProbeWords } from "./ProbeScreens.js";
+import { BigBluffResults, BigBluffReveal, BigBluffVote, BigBluffWrite } from "./BluffScreens.js";
 import { BigTiles, BigTilesResults } from "./TilesScreens.js";
 import { SoundControl, useRoomSounds } from "./SoundControl.js";
 import { SettingsSheet } from "./SettingsSheet.js";
@@ -192,11 +193,18 @@ function ScreenInGame({ room }: { room: UseRoom }) {
       return <BigImposterRound view={view} serverNow={serverNow} />;
     case "imposterResult":
       return <BigImposterResult view={view} onNext={isScreenHost(view) ? room.imposterNext : null} />;
+    case "bluffWrite":
+      return <BigBluffWrite view={view} serverNow={serverNow} />;
+    case "bluffVote":
+      return <BigBluffVote view={view} serverNow={serverNow} />;
+    case "bluffReveal":
+      return <BigBluffReveal view={view} onNext={isScreenHost(view) ? room.bluffNext : null} />;
     case "probeWords":
       return <BigProbeWords view={view} serverNow={serverNow} />;
     case "probe":
       return <BigProbe view={view} serverNow={serverNow} />;
     case "results":
+      if (view.game === "bluff") return <BigBluffResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;
       if (view.game === "probe") return <BigProbeResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;
       if (view.game === "imposter") return <BigImposterResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;
       return view.game === "tiles" ? (

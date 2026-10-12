@@ -4,6 +4,7 @@ import { textsMatch } from "../lib/text/match.js";
 import type { Rng } from "../shared/rng.js";
 import type { BotsState, PlayerState, RoomState } from "../shared/types.js";
 import { assignmentOf, chainById, latestText, matchInfo, storySteps, taskFor } from "../shared/view.js";
+import { bluffBotMove, bluffBotTask } from "./bluff-bot.js";
 import { imposterBotMove, imposterBotTask } from "./imposter-bot.js";
 import { probeBotMove, probeBotTask } from "./probe-bot.js";
 import { tilesBotMove } from "./tiles-bot.js";
@@ -38,6 +39,7 @@ function pendingTask(state: RoomState, bot: PlayerState): { key: string; min: nu
   }
   if (state.imposter) return imposterBotTask(state, bot);
   if (state.probe) return probeBotTask(state, bot);
+  if (state.bluff) return bluffBotTask(state, bot);
   const game = state.game;
   if (!game) return null;
   if ((state.phase === "prompts" || state.phase === "draw" || state.phase === "guess") && game.roundOpen) {
@@ -112,6 +114,7 @@ export function botMessage(state: RoomState, bot: PlayerState, rng: Rng): Client
   if (state.phase === "tiles") return tilesBotMove(state, bot, rng);
   if (state.imposter) return imposterBotMove(state, bot, rng);
   if (state.probe) return probeBotMove(state, bot, rng);
+  if (state.bluff) return bluffBotMove(state, bot, rng);
   const game = state.game;
   if (!game) return null;
   const task = taskFor(state, bot.id);

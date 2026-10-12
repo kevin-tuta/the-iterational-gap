@@ -8,6 +8,7 @@ import {
   PROTOCOL_VERSION,
   parseClientMessage,
 } from "@dtg/protocol";
+import { bluff } from "../features/bluff/bluff.js";
 import { comments } from "../features/comments/comments.js";
 import { imposter } from "../features/imposter/imposter.js";
 import { lateJoin } from "../features/late-join/late-join.js";
@@ -28,7 +29,7 @@ import { BOT_CONN, botMessage, nextBotAt, planBots, takeDueBot } from "./bots.js
  * Feature order matters only for events several features handle: late-join must add joiners
  * before rounds opens the round.
  */
-export const FEATURES: readonly Feature[] = [lobby, lateJoin, rounds, reveal, voting, scoring, comments, tiles, imposter, probe];
+export const FEATURES: readonly Feature[] = [lobby, lateJoin, rounds, reveal, voting, scoring, comments, tiles, imposter, probe, bluff];
 
 /** What an adapter feeds the room. Connection ids are opaque strings chosen by the adapter. */
 export type RoomInput =

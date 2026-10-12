@@ -553,3 +553,27 @@ hidden must repeat one of them. They never guess a whole word.
 **Not yet:** activity cards, host settings for the clocks, sounds, a way for a player to look at their own word
 again, and a browser check for Letter Probe.
 
+## Fake Definitions
+
+**The game is Balderdash under a working name** (`bluff` in the code; "Fake Definitions" on screen is a
+placeholder), rules in our own words. `BLUFF` in `protocol/bluff.ts` holds the numbers; the protocol went to
+version 8 (three phases: `bluffWrite`, `bluffVote`, `bluffReveal`).
+
+**The room is the reader.** It shows the word and shuffles the definitions, so nobody sits a round out, and the
+tabletop reader's points (when nobody picks the real one) are gone. 3 to 12 players: more than a dozen
+definitions is too many to read through.
+
+**The words and their definitions stay on the server** (`core/lib/bluff/words.ts`, 167 real obscure words with
+definitions written for this game). A phone gets the real definition only shuffled in among the fakes, with
+nothing to tell it apart until the reveal.
+
+**"Near enough" is the text matcher's call** (`textsMatch`, the one Drawing Telephone uses for matching guesses:
+most meaningful words shared, typos forgiven). It decides two things: two fakes that are the same count once,
+for both authors; and a submission that matches the real definition means the player knew the word (3 points,
+not shown as a choice, no pick that round). It will miss a right answer worded quite differently, which then
+plays as a fake; the tabletop game leaves that to the reader's judgement.
+
+**Scoring:** 2 for picking the real definition, 1 to a fake's author per player it fools, 3 for knowing the word.
+
+**Not yet:** other kinds of card (people, initials, films, laws), a host setting for the clocks, sounds, and a
+browser check.

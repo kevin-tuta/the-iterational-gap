@@ -614,6 +614,94 @@ export const RULES: readonly Rule[] = [
     words: "quit disconnect reconnect refresh leave",
   },
 
+  /* ------------------------------------------------------------------ Fake Definitions */
+  {
+    game: "bluff",
+    id: "bluff-goal",
+    title: "The aim",
+    text: [
+      "Each round the room shows a real but obscure word. Everyone writes a made-up definition for it, and the real definition is shuffled in among them.",
+      "Then everyone picks the definition they think is real. You score for picking the real one, and for every player who picks yours. The most points after the last word wins.",
+    ],
+    words: "objective how to play balderdash dictionary fictionary bluff",
+  },
+  {
+    game: "bluff",
+    id: "bluff-players",
+    title: "Players and rounds",
+    text: [
+      "3 to 12 players. The host sets 1 to 15 words; a game is 5 words unless they change it.",
+      "Nobody sits out to read: the room shows the word and shuffles the definitions, so everyone writes and picks every round.",
+    ],
+    house: "In the tabletop game one player each round reads the definitions out and doesn't pick.",
+    option: "The host sets the number of words",
+    words: "minimum maximum how many length dasher reader",
+  },
+  {
+    game: "bluff",
+    id: "bluff-write",
+    title: "Writing a definition",
+    text: [
+      "You have 90 seconds to write a definition of up to 140 letters. You can change it until everyone has sent one or time runs out.",
+      "If you send nothing, there is no fake from you this round, but you still pick.",
+      "If two players write the same thing, near enough, it is shown once and counts for both of them.",
+      "Every definition is shown starting with a capital and without a full stop at the end, so the real one can't be told apart by its punctuation.",
+    ],
+    words: "timer time limit length change duplicate same blank",
+  },
+  {
+    game: "bluff",
+    id: "bluff-knew",
+    title: "If you know the word",
+    text: [
+      "If what you write is the real definition, near enough, you score 3 points for knowing it. Your answer is not shown as a separate choice, and you don't pick that round.",
+      "The room judges this by comparing your words with the real definition, so a correct answer worded very differently may be treated as a fake.",
+    ],
+    house: "In the tabletop game the reader judges whether an answer is close enough.",
+    words: "correct real true already know close enough judge",
+  },
+  {
+    game: "bluff",
+    id: "bluff-pick",
+    title: "Picking",
+    text: [
+      "You have 60 seconds to pick the definition you think is real. You can change your pick until everyone has picked or time runs out. You can't pick your own.",
+      "Until the reveal, nothing shows which definition is real, who wrote which, or what anyone picked: only how many have picked.",
+    ],
+    words: "vote choose guess own timer secret",
+  },
+  {
+    game: "bluff",
+    id: "bluff-scoring",
+    title: "Scoring",
+    text: [
+      "Picking the real definition scores 2 points. Each player who picks your fake scores you 1 point.",
+      "After each word the room shows the real definition, who wrote each fake and who picked it. Players level on points at the end share the place.",
+    ],
+    house: "The tabletop game also gives the reader points when nobody picks the real definition. Here there is no reader.",
+    words: "points score fool win winner tie reveal",
+  },
+  {
+    game: "bluff",
+    id: "bluff-words",
+    title: "The words",
+    text: [
+      "The words are real English words, with definitions written for this game. A word isn't used twice in one game.",
+      "With family mode on, rude words are filtered out of what players write.",
+    ],
+    words: "list dictionary obscure real family filter",
+  },
+  {
+    game: "bluff",
+    id: "bluff-joining",
+    title: "Joining late, leaving, and dropped connections",
+    text: [
+      "Someone who joins while a word is being played watches it and plays from the next word.",
+      "A player who leaves while definitions are being written takes theirs with them. One who leaves during the picking leaves their fake on offer, but their pick doesn't count.",
+    ],
+    words: "late disconnect reconnect quit refresh leave",
+  },
+
   /* ------------------------------------------------------------------ both */
   {
     game: "telephone",
@@ -654,6 +742,16 @@ export const RULES: readonly Rule[] = [
       "In the lobby each player has one vote for the next game. Start plays the game with the most votes. A tie is settled at random between the tied games that suit the number of players, and with no votes at all the room plays Drawing Telephone.",
     ],
     words: "vote game choose pick kick remove big screen tie random lobby",
+  },
+  {
+    game: "bluff",
+    id: "room-host-bluff",
+    title: "The host, and choosing the game",
+    text: [
+      "The big screen is the host whenever one is connected; otherwise the first player to join is. The host changes settings, starts games, moves on after each word and can remove players.",
+      "In the lobby each player has one vote for the next game. Start plays the game with the most votes. A tie is settled at random between the tied games that suit the number of players, and with no votes at all the room plays Drawing Telephone.",
+    ],
+    words: "vote game choose pick kick remove big screen tie random lobby next word",
   },
 ];
 

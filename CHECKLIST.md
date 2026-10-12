@@ -1,7 +1,7 @@
 # Build checklist
 
 Ticked items are built and pass their tests. Milestones follow the Coding Plan; each ends with a
-gate that must pass before the next one starts. Last updated: 2026-10-12 (Letter Probe).
+gate that must pass before the next one starts. Last updated: 2026-10-12 (Fake Definitions).
 
 To try milestone 2 on your devices, open the Drawing Lab page (or `apps/drawing-lab/dist/drawing-lab.html`).
 
@@ -182,6 +182,18 @@ Client pass:
 - [ ] Activity cards (a host setting), and host settings for the clocks
 - [ ] A Letter Probe browser check in `pnpm client:e2e`
 - [ ] **Gate:** you play Letter Probe with a few people
+
+## Fake Definitions (requested 2026-10-12)
+
+- [x] In the game menu, for 3 to 12 players, with a host setting for the number of words (1 to 15, default 5)
+- [x] 167 obscure words with definitions written for the game, kept on the server
+- [x] Writing (90 seconds, changeable), picking (60 seconds, changeable, never your own), then the reveal: the real one, who wrote each fake, who picked what
+- [x] The same fake from two players counts once, for both; writing the real definition scores 3 and sits out the pick
+- [x] Scoring: 2 for the real one, 1 per player fooled
+- [x] Phone and big-screen views, testing bots, rule book entries with a numbers test, room tests
+- [ ] A final name (Fake Definitions is a placeholder)
+- [ ] A browser check in `pnpm client:e2e`
+- [ ] **Gate:** you play it with a few people
 
 ## Milestone 6 — Extras
 

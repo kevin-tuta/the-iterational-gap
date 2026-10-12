@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BLUFF } from "./bluff.js";
 import { IMPOSTER, IMPOSTER_CATEGORY_MODES } from "./imposter.js";
 import { LIMITS } from "./limits.js";
 
@@ -30,6 +31,8 @@ export const SettingsSchema = z.object({
   imposterShowVotes: z.boolean(),
   /** Letter Probe: when asking a player, letters they have already said no to are struck off the keyboard. */
   probeHideAsked: z.boolean(),
+  /** Fake Definitions: words in a game. */
+  bluffRounds: z.number().int().min(BLUFF.minRounds).max(BLUFF.maxRounds),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export type PromptSource = Settings["promptSource"];
@@ -52,6 +55,7 @@ export const DEFAULT_SETTINGS: Settings = {
   imposterCategoriesOff: [],
   imposterShowVotes: false,
   probeHideAsked: false,
+  bluffRounds: 5,
 };
 
 /** Steps in each story (the opening prompt, then a drawing and a guess per generation). */

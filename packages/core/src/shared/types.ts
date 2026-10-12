@@ -41,8 +41,45 @@ export interface RoomState {
   imposter?: ImposterState | null;
   /** Letter Probe's state while a game of it is being played or its results are showing. */
   probe?: ProbeState | null;
+  /** Fake Definitions' state while a game of it is being played or its results are showing. */
+  bluff?: BluffState | null;
   /** Testing bots: what each bot will do next and when (absent in rooms saved before bots existed). */
   bots?: BotsState;
+}
+
+/** One definition on offer in Fake Definitions: the real one, or a fake with whoever wrote it. */
+export interface BluffOption {
+  id: number;
+  text: string;
+  real: boolean;
+  authors: PlayerId[];
+}
+
+/** One round of Fake Definitions: a word, what everyone wrote, then what everyone picked. */
+export interface BluffRound {
+  word: string;
+  definition: string;
+  /** Players in the round (those who leave are taken out). */
+  players: PlayerId[];
+  /** What each player has written so far. */
+  written: Record<PlayerId, string>;
+  /** Set when writing closes: the definitions on offer, shuffled. */
+  options: BluffOption[] | null;
+  /** Players who wrote the real definition themselves; they score for it and don't pick. */
+  knew: PlayerId[];
+  /** voter → option id. */
+  votes: Record<PlayerId, number>;
+  /** Set when picking closes. */
+  points: Record<PlayerId, number> | null;
+}
+
+export interface BluffState {
+  rounds: number;
+  round: number;
+  /** Indexes into the word list, shuffled; taken from the end. */
+  deck: number[];
+  scores: Record<PlayerId, number>;
+  current: BluffRound | null;
 }
 
 /** A player's rack in Letter Probe: the word, its cards (dots included) and which are face up. */

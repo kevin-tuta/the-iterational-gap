@@ -607,6 +607,28 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .pr-rack.big .pr-value{font-size:clamp(9px,.8vw,16px)}
 .pr-big-title{font-size:clamp(28px,3.6vw,80px)}
 
+/* fake definitions */
+.bl-word{font-size:clamp(30px,9vw,44px);font-weight:800;letter-spacing:-.01em;text-align:center;overflow-wrap:anywhere;line-height:1.1}
+.bl-word.small{font-size:26px;text-align:left}
+.bl-mine{font-size:18px;line-height:1.4}
+.bl-knew{color:var(--c-accent);font-weight:600;line-height:1.4}
+.bl-options,.bl-reveal{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.bl-option{width:100%;display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:12px 14px;border-radius:var(--r-md);background:var(--c-panel);border:1px solid var(--c-line);font:inherit;color:inherit;font-size:16px;line-height:1.4;text-align:left}
+.bl-option:disabled{cursor:default}
+.bl-option.mine{opacity:.6}
+.bl-option.picked{border-color:var(--c-accent);background:var(--c-accent-soft)}
+.bl-num{flex-shrink:0;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--c-raised);font-weight:800;font-size:14px}
+.bl-text{overflow-wrap:anywhere}
+.bl-revealed{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:var(--r-md);background:var(--c-panel);border:1px solid var(--c-line);font-size:16px;line-height:1.4}
+.bl-revealed.real{border-color:var(--c-accent);background:var(--c-accent-soft)}
+.bl-revealed.real .lbl{color:var(--c-accent)}
+.bl-big-word{text-align:center;font-size:clamp(44px,7vw,150px)}
+.bl-options.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(clamp(320px,34vw,760px),1fr));gap:clamp(8px,1vw,18px);width:100%}
+.bl-options.big .bl-option{font-size:clamp(17px,1.7vw,34px);padding:clamp(10px,1vw,22px)}
+.bl-options.big .bl-num{width:clamp(30px,2.6vw,54px);height:clamp(30px,2.6vw,54px);font-size:clamp(15px,1.4vw,28px)}
+.bl-reveal.big .bl-revealed{font-size:clamp(17px,1.6vw,32px);padding:clamp(10px,1vw,20px)}
+.bl-reveal.big .small{font-size:clamp(13px,1.1vw,22px)}
+
 ${drawCss}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important}

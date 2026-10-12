@@ -25,6 +25,10 @@ export interface RoomActions {
   probeAsk(target: PlayerId, letter: string): void;
   probeExpose(slot: number): void;
   probeGuess(target: PlayerId, word: string): void;
+  /** Fake Definitions: send a made-up definition, pick the one you think is real, move on to the next word. */
+  bluffDefinition(text: string): void;
+  bluffVote(option: number): void;
+  bluffNext(): void;
   updateSettings(settings: Partial<Settings>): void;
   addBot(): void;
   removeBots(): void;
@@ -155,6 +159,9 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
   const probeAsk = useCallback((target: PlayerId, letter: string) => void send({ type: "probeAsk", target, letter }), [send]);
   const probeExpose = useCallback((slot: number) => void send({ type: "probeExpose", slot }), [send]);
   const probeGuess = useCallback((target: PlayerId, word: string) => void send({ type: "probeGuess", target, word }), [send]);
+  const bluffDefinition = useCallback((text: string) => void send({ type: "bluffDefinition", text }), [send]);
+  const bluffVote = useCallback((option: number) => void send({ type: "bluffVote", option }), [send]);
+  const bluffNext = useCallback(() => void send({ type: "bluffNext" }), [send]);
   const updateSettings = useCallback((settings: Partial<Settings>) => void send({ type: "updateSettings", settings }), [send]);
   const addBot = useCallback(() => void send({ type: "addBot" }), [send]);
   const removeBots = useCallback(() => void send({ type: "removeBots" }), [send]);
@@ -204,6 +211,9 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
     probeAsk,
     probeExpose,
     probeGuess,
+    bluffDefinition,
+    bluffVote,
+    bluffNext,
     updateSettings,
     addBot,
     removeBots,
