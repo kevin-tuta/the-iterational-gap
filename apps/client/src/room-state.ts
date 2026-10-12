@@ -129,6 +129,16 @@ export interface BluffView {
 
 const emptyBluff = (): BluffView => ({ round: null, options: null, reveal: null, results: null });
 
+/** Who Wrote That? as this device sees it: the part of the round the room last sent. */
+export interface ThingsView {
+  round: Body<"thingsRound"> | null;
+  board: Body<"thingsBoard"> | null;
+  reveal: Body<"thingsReveal"> | null;
+  results: Body<"thingsResults"> | null;
+}
+
+const emptyThings = (): ThingsView => ({ round: null, board: null, reveal: null, results: null });
+
 const emptyImposter = (): ImposterView => ({ writing: null, card: null, round: null, result: null, results: null });
 
 const emptyTiles = (): TilesView => ({ hand: [], grid: [], drew: [], deal: 0, bunch: 0, players: [], peel: null, score: null, boards: null, badWords: [], refused: null, results: null });
@@ -174,6 +184,8 @@ export interface RoomView {
   probe: ProbeView | null;
   /** Fake Definitions, while one is being played or its results are showing. */
   bluff: BluffView | null;
+  /** Who Wrote That?, while one is being played or its results are showing. */
+  things: ThingsView | null;
   /** Every story step seen this game (for the favourite vote and results) and every author unmasked. */
   seenSteps: Record<StepId, StoryStep>;
   authors: Record<StepId, PlayerId | null>;
@@ -208,6 +220,7 @@ export function initialView(): RoomView {
     imposter: null,
     probe: null,
     bluff: null,
+    things: null,
     seenSteps: {},
     authors: {},
     emoji: null,
@@ -276,6 +289,7 @@ function applyMessage(state: RoomView, m: ServerMessage): RoomView {
       if (m.phase === "lobby" || m.game !== "probe") next.probe = null;
       else if (m.phase === "probeWords" && state.phase !== "probeWords") next.probe = emptyProbe();
       if (m.phase === "lobby" || m.game !== "bluff") next.bluff = null;
+      if (m.phase === "lobby" || m.game !== "things") next.things = null;
       return next;
     }
     case "imposterWriting": {
@@ -298,6 +312,14 @@ function applyMessage(state: RoomView, m: ServerMessage): RoomView {
       return { ...state, bluff: { ...emptyBluff(), reveal: m } };
     case "bluffResults":
       return { ...state, bluff: { ...(state.bluff ?? emptyBluff()), results: m } };
+    case "thingsRound":
+      return { ...state, things: { ...emptyThings(), round: m } };
+    case "thingsBoard":
+      return { ...state, things: { ...emptyThings(), board: m } };
+    case "thingsReveal":
+      return { ...state, things: { ...emptyThings(), reveal: m } };
+    case "thingsResults":
+      return { ...state, things: { ...(state.things ?? emptyThings()), results: m } };
     case "probeSetup":
       return { ...state, probe: { ...(state.probe ?? emptyProbe()), setup: m } };
     case "probeRack":

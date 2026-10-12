@@ -16,6 +16,7 @@ import { DrawScreen, GuessScreen, PromptScreen, WaitScreen } from "./TaskScreens
 import { TilesResultsScreen, TilesScreen } from "./TilesScreens.js";
 import { BluffResultsScreen, BluffRevealScreen, BluffVoteScreen, BluffWriteScreen } from "./BluffScreens.js";
 import { ReconnectBanner, Toast } from "./Feedback.js";
+import { ThingsGuessScreen, ThingsResultsScreen, ThingsRevealScreen, ThingsWriteScreen } from "./ThingsScreens.js";
 import { usePhoneSounds } from "./SoundControl.js";
 import { FatalScreen, Message, Page, Splash, goHome } from "./Screens.js";
 
@@ -240,6 +241,12 @@ function GameScreen({ room, onLeave }: { room: UseRoom; onLeave: () => void }) {
       return <BluffVoteScreen room={room} onLeave={onLeave} />;
     case "bluffReveal":
       return <BluffRevealScreen room={room} onLeave={onLeave} />;
+    case "thingsWrite":
+      return <ThingsWriteScreen key={`things-${view.things?.round?.round ?? 0}`} room={room} onLeave={onLeave} />;
+    case "thingsGuess":
+      return <ThingsGuessScreen room={room} onLeave={onLeave} />;
+    case "thingsReveal":
+      return <ThingsRevealScreen room={room} onLeave={onLeave} />;
     case "probeWords":
       return <ProbeWordsScreen room={room} onLeave={onLeave} />;
     case "probe":
@@ -254,6 +261,7 @@ function GameScreen({ room, onLeave }: { room: UseRoom; onLeave: () => void }) {
       if (view.game === "imposter") return <ImposterResultsScreen room={room} onLeave={onLeave} />;
       if (view.game === "probe") return <ProbeResultsScreen room={room} onLeave={onLeave} />;
       if (view.game === "bluff") return <BluffResultsScreen room={room} onLeave={onLeave} />;
+      if (view.game === "things") return <ThingsResultsScreen room={room} onLeave={onLeave} />;
       return <ResultsScreen room={room} onLeave={onLeave} />;
   }
 }

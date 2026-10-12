@@ -70,6 +70,7 @@ function roundOf(state: RoomState): { round: number; totalRounds: number } {
   if (state.game) return { round: state.game.round, totalRounds: state.game.totalRounds };
   if (state.imposter) return { round: Math.max(0, state.imposter.round), totalRounds: state.imposter.rounds };
   if (state.bluff) return { round: state.bluff.round, totalRounds: state.bluff.rounds };
+  if (state.things) return { round: state.things.round, totalRounds: state.things.rounds };
   return { round: 0, totalRounds: 0 };
 }
 

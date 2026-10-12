@@ -20,6 +20,7 @@ import { BigProbe, BigProbeResults, BigProbeWords } from "./ProbeScreens.js";
 import { BigBluffResults, BigBluffReveal, BigBluffVote, BigBluffWrite } from "./BluffScreens.js";
 import { BigTiles, BigTilesResults } from "./TilesScreens.js";
 import { SoundControl, useRoomSounds } from "./SoundControl.js";
+import { BigThingsGuess, BigThingsResults, BigThingsReveal, BigThingsWrite } from "./ThingsScreens.js";
 import { SettingsSheet } from "./SettingsSheet.js";
 import { SettingsSummary } from "./SettingsSummary.js";
 
@@ -199,12 +200,19 @@ function ScreenInGame({ room }: { room: UseRoom }) {
       return <BigBluffVote view={view} serverNow={serverNow} />;
     case "bluffReveal":
       return <BigBluffReveal view={view} onNext={isScreenHost(view) ? room.bluffNext : null} />;
+    case "thingsWrite":
+      return <BigThingsWrite view={view} serverNow={serverNow} />;
+    case "thingsGuess":
+      return <BigThingsGuess view={view} serverNow={serverNow} />;
+    case "thingsReveal":
+      return <BigThingsReveal view={view} onNext={isScreenHost(view) ? room.thingsNext : null} />;
     case "probeWords":
       return <BigProbeWords view={view} serverNow={serverNow} />;
     case "probe":
       return <BigProbe view={view} serverNow={serverNow} />;
     case "results":
       if (view.game === "bluff") return <BigBluffResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;
+      if (view.game === "things") return <BigThingsResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;
       if (view.game === "probe") return <BigProbeResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;
       if (view.game === "imposter") return <BigImposterResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;
       return view.game === "tiles" ? (

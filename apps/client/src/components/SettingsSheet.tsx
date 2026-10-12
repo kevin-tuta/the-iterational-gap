@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { BLUFF, IMPOSTER, IMPOSTER_CATEGORIES, IMPOSTER_CATEGORY_MODES, LIMITS, PROMPT_PACKS, imposterWordsEach, type GameId, type PromptSource, type Settings, type VotingMode } from "@dtg/protocol";
+import { BLUFF, THINGS, IMPOSTER, IMPOSTER_CATEGORIES, IMPOSTER_CATEGORY_MODES, LIMITS, PROMPT_PACKS, imposterWordsEach, type GameId, type PromptSource, type Settings, type VotingMode } from "@dtg/protocol";
 import { botCount, leadingGamesOf, playingPlayers, presentPlayers, type RoomView } from "../room-state.js";
 import { S } from "../strings.js";
 import { Icon } from "./Icon.js";
@@ -233,6 +233,17 @@ export function SettingsSheet(props: { view: RoomView; onChange: (s: Partial<Set
               onMore={s.bluffRounds < BLUFF.maxRounds ? () => onChange({ bluffRounds: s.bluffRounds + 1 }) : null}
             />
             <p className="muted small">{S.settings.bluffRoundsHint}</p>
+          </Section>
+        ) : game === "things" ? (
+          <Section title={S.settings.thingsRoundsLabel}>
+            <Stepper
+              label={S.settings.thingsRounds(s.thingsRounds)}
+              what={S.settings.thingsRoundsLabel.toLowerCase()}
+              value={String(s.thingsRounds)}
+              onLess={s.thingsRounds > THINGS.minRounds ? () => onChange({ thingsRounds: s.thingsRounds - 1 }) : null}
+              onMore={s.thingsRounds < THINGS.maxRounds ? () => onChange({ thingsRounds: s.thingsRounds + 1 }) : null}
+            />
+            <p className="muted small">{S.settings.thingsRoundsHint}</p>
           </Section>
         ) : game === "probe" ? (
           <label className="toggle-row">

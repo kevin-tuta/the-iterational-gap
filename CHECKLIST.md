@@ -1,7 +1,7 @@
 # Build checklist
 
 Ticked items are built and pass their tests. Milestones follow the Coding Plan; each ends with a
-gate that must pass before the next one starts. Last updated: 2026-10-12 (Fake Definitions).
+gate that must pass before the next one starts. Last updated: 2026-10-12 (Who Wrote That?).
 
 To try milestone 2 on your devices, open the Drawing Lab page (or `apps/drawing-lab/dist/drawing-lab.html`).
 
@@ -192,6 +192,18 @@ Client pass:
 - [x] Scoring: 2 for the real one, 1 per player fooled
 - [x] Phone and big-screen views, testing bots, rule book entries with a numbers test, room tests
 - [ ] A final name (Fake Definitions is a placeholder)
+- [ ] A browser check in `pnpm client:e2e`
+- [ ] **Gate:** you play it with a few people
+
+## Who Wrote That? (requested 2026-10-12)
+
+- [x] In the game menu, for 3 to 12 players, with a host setting for the number of prompts (1 to 15, default 5)
+- [x] 120 prompts written for the game
+- [x] Writing (90 seconds, changeable), then turns matching an answer to its writer (45 seconds a guess)
+- [x] A right guess scores 1, puts that writer out and goes again; a wrong one passes the turn; the last writer unmatched scores 6
+- [x] Fewer than three answers: the round is shown with no points
+- [x] Phone and big-screen views, testing bots, rule book entries with a numbers test, room tests
+- [ ] A final name (Who Wrote That? is a placeholder)
 - [ ] A browser check in `pnpm client:e2e`
 - [ ] **Gate:** you play it with a few people
 

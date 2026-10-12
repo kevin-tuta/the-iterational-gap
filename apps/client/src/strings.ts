@@ -13,13 +13,14 @@ export const S = {
 
   games: {
     title: "Games",
-    names: { telephone: "Drawing Telephone", tiles: "Word Tiles", imposter: "Imposter", probe: "Letter Probe", bluff: "Fake Definitions" } satisfies Record<GameId, string>,
+    names: { telephone: "Drawing Telephone", tiles: "Word Tiles", imposter: "Imposter", probe: "Letter Probe", bluff: "Fake Definitions", things: "Who Wrote That?" } satisfies Record<GameId, string>,
     blurbs: {
       telephone: "Draw what you're told. Guess what you see. Watch the story fall apart.",
       tiles: "Race to fit all your letter tiles into your own crossword grid. Peel, dump, and be first to go out.",
       imposter: "Everyone knows the secret word but one of you. Give clues out loud, then vote on who is bluffing.",
       probe: "Hide a word face down. Take turns asking each other for letters, and turn over everyone's word before they turn over yours.",
       bluff: "An odd word, and nobody knows what it means. Make up a definition, then spot the real one among everyone's fakes.",
+      things: "Everyone answers the same prompt without signing it. Then work out who wrote what before someone works out yours.",
     } satisfies Record<GameId, string>,
     players: (min: number, max: number | null = null) => (max !== null ? `${min} to ${max} players` : min <= 1 ? "Any number of players" : `${min} or more players`),
     tooMany: (name: string, max: number) => `${name} takes no more than ${max} players`,
@@ -172,6 +173,9 @@ export const S = {
     bluffRoundsLabel: "Words",
     bluffRounds: (n: number) => plural(n, "word", "words"),
     bluffRoundsHint: "Each round is one word: everyone writes a definition, then everyone picks.",
+    thingsRoundsLabel: "Prompts",
+    thingsRounds: (n: number) => plural(n, "prompt", "prompts"),
+    thingsRoundsHint: "Each round is one prompt: everyone answers it, then everyone guesses who wrote what.",
     testingLabel: "Testing",
     testingHint: "Bots join as players and play whichever game starts, so you can play a whole game on your own.",
     addBot: "Add a bot",
@@ -228,6 +232,9 @@ export const S = {
       bluffWrite: "Writing definitions",
       bluffVote: "Picking the real one",
       bluffReveal: "The real definition",
+      thingsWrite: "Writing answers",
+      thingsGuess: "Who wrote that?",
+      thingsReveal: "Who wrote what",
       results: "Results",
     } satisfies Record<Phase, string>,
   },
@@ -552,6 +559,52 @@ export const S = {
     scoringNote: "Picking the real definition: 2. Each player who picks your fake: 1. Writing the real definition yourself: 3.",
   },
 
+  things: {
+    roundOf: (r: number, total: number) => `Who Wrote That? · Prompt ${r} of ${total}`,
+    // writing
+    writeHint: "Nobody is told who wrote what, so write something that won't give you away.",
+    writePlaceholder: "Your answer",
+    send: "Send my answer",
+    change: "Change it",
+    sent: "Your answer is in",
+    sentHint: "You can change it until everyone has written one.",
+    watching: "You're watching this prompt. You'll play from the next one.",
+    bigWriteHint: "Everyone is writing an answer",
+    // guessing
+    yourTurn: "Your turn: who wrote which?",
+    turnOf: (name: string) => `${name}'s turn`,
+    pickAnswer: "Tap an answer, then the player you think wrote it.",
+    pickPlayer: "Who wrote it?",
+    answer: (text: string) => `Answer: ${text}`,
+    guessPlayer: (name: string) => `${name} wrote it`,
+    yours: "Yours",
+    wroteIt: (name: string) => `${name} wrote this`,
+    out: "Matched",
+    stillIn: (n: number) => `${plural(n, "writer", "writers")} still unmatched`,
+    youAreOut: "You've been matched, so you're out of the guessing this round.",
+    notWriter: "You didn't send an answer in time, so you're watching this round.",
+    events: {
+      right: (by: string, player: string, text: string) => `${by} was right: ${player} wrote “${text}”`,
+      wrong: (by: string, player: string, text: string) => `${by} guessed ${player} wrote “${text}”: no`,
+      timeout: (by: string) => `${by} ran out of time`,
+      left: (by: string) => `${by} left the game`,
+    },
+    // reveal
+    wroteBy: (name: string) => `Written by ${name}`,
+    matchedBy: (name: string) => `Matched by ${name}`,
+    neverMatched: "Never matched",
+    survivorLine: (name: string, points: number) => `${name} was the last one unmatched: +${points}`,
+    tooFew: (n: number) => `Fewer than ${n} answers came in, so there was nothing to guess. No points this round.`,
+    roundPoints: "This prompt",
+    scoresTitle: "Scores",
+    next: "Next prompt",
+    toResults: "See the results",
+    waitNext: (name: string) => `Waiting for ${name} to move on`,
+    waitNextScreen: "Waiting for the big screen to move on",
+    winner: (names: string[]) => (names.length === 1 ? `${names[0]} wins` : `${names.join(" & ")} tie`),
+    scoringNote: "Matching an answer to its writer: 1. Being the last writer left unmatched: 6.",
+  },
+
   rules: {
     open: "Rule book",
     title: "Rule book",
@@ -625,6 +678,8 @@ export function settingsLabels(settings: Settings, game: GameId): string[] {
   } else if (game === "tiles") {
     labels.push(settings.tilesScrabble ? S.settings.tilesScrabble : S.settings.tilesPlain);
     if (settings.tilesShowBoards) labels.push(S.settings.tilesShowBoards);
+  } else if (game === "things") {
+    labels.push(S.settings.thingsRounds(settings.thingsRounds));
   } else if (game === "bluff") {
     labels.push(S.settings.bluffRounds(settings.bluffRounds));
   } else if (game === "probe") {

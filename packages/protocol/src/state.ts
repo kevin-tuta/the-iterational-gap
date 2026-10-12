@@ -28,9 +28,10 @@ export type Avatar = z.infer<typeof AvatarSchema>;
 /**
  * `lobby` and `results` are shared by every game; the rest belong to one game ("tiles" is the word tile
  * game's playing phase; Imposter has writing the words, a round, and that round's result; Letter Probe has
- * choosing the words, then play; Fake Definitions has writing, picking, and the reveal).
+ * choosing the words, then play; Fake Definitions has writing, picking, and the reveal;
+ * Who Wrote That? has writing, guessing, and the reveal).
  */
-export const PHASES = ["lobby", "prompts", "draw", "guess", "reveal", "unmask", "favourite", "tiles", "imposterWords", "imposterRound", "imposterResult", "probeWords", "probe", "bluffWrite", "bluffVote", "bluffReveal", "results"] as const;
+export const PHASES = ["lobby", "prompts", "draw", "guess", "reveal", "unmask", "favourite", "tiles", "imposterWords", "imposterRound", "imposterResult", "probeWords", "probe", "bluffWrite", "bluffVote", "bluffReveal", "thingsWrite", "thingsGuess", "thingsReveal", "results"] as const;
 export const PhaseSchema = z.enum(PHASES);
 export type Phase = z.infer<typeof PhaseSchema>;
 

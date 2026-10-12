@@ -629,6 +629,17 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .bl-reveal.big .bl-revealed{font-size:clamp(17px,1.6vw,32px);padding:clamp(10px,1vw,20px)}
 .bl-reveal.big .small{font-size:clamp(13px,1.1vw,22px)}
 
+/* who wrote that? */
+.th-prompt{font-size:clamp(24px,7vw,34px);font-weight:800;line-height:1.2;text-align:center;overflow-wrap:anywhere}
+.th-prompt.small{font-size:18px;text-align:left;color:var(--c-text-muted)}
+.th-suspects{display:flex;flex-wrap:wrap;gap:8px}
+.th-suspect{flex:1 1 40%;height:48px;justify-content:flex-start;padding:0 12px;overflow:hidden;background:var(--c-panel)}
+.th-big-prompt{text-align:center;font-size:clamp(34px,5vw,104px)}
+.th-roster{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:clamp(8px,.8vw,16px)}
+.th-seat{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:var(--c-panel);border:1px solid var(--c-line);font-size:clamp(15px,1.4vw,28px);font-weight:600}
+.th-seat.turn{border-color:var(--c-accent)}
+.th-seat.out{opacity:.5}
+
 ${drawCss}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important}

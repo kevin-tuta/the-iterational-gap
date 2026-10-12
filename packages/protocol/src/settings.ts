@@ -2,6 +2,7 @@ import { z } from "zod";
 import { BLUFF } from "./bluff.js";
 import { IMPOSTER, IMPOSTER_CATEGORY_MODES } from "./imposter.js";
 import { LIMITS } from "./limits.js";
+import { THINGS } from "./things.js";
 
 export const PROMPT_SOURCES = ["players", "packs", "mix"] as const;
 export const VOTING_MODES = ["reactions", "favourite", "both", "none"] as const;
@@ -33,6 +34,8 @@ export const SettingsSchema = z.object({
   probeHideAsked: z.boolean(),
   /** Fake Definitions: words in a game. */
   bluffRounds: z.number().int().min(BLUFF.minRounds).max(BLUFF.maxRounds),
+  /** Who Wrote That?: prompts in a game. */
+  thingsRounds: z.number().int().min(THINGS.minRounds).max(THINGS.maxRounds),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export type PromptSource = Settings["promptSource"];
@@ -56,6 +59,7 @@ export const DEFAULT_SETTINGS: Settings = {
   imposterShowVotes: false,
   probeHideAsked: false,
   bluffRounds: 5,
+  thingsRounds: 5,
 };
 
 /** Steps in each story (the opening prompt, then a drawing and a guess per generation). */

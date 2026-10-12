@@ -1,10 +1,10 @@
 # Game Room
 
 A room of browser party games. Players join a room, vote for a game in the lobby, and the host starts the one
-with the most votes. Five games so far: **Drawing Telephone**, **Word Tiles** (Bananagrams rules), **Imposter** (a bluffing game
+with the most votes. Six games so far: **Drawing Telephone**, **Word Tiles** (Bananagrams rules), **Imposter** (a bluffing game
 played out loud; the app deals the cards, takes the vote and keeps score), **Letter Probe** (hide a word,
-take turns asking each other for letters) and **Fake Definitions** (make up a meaning for an obscure word, then
-spot the real one). See `docs/DECISIONS.md`.
+take turns asking each other for letters) **Fake Definitions** (make up a meaning for an obscure word, then
+spot the real one) and **Who Wrote That?** (answer a prompt unsigned, then work out who wrote what). See `docs/DECISIONS.md`.
 
 Drawing Telephone is a party game where prompts mutate as they pass between players as drawings and guesses,
 then every chain is replayed as a time-lapse story. See `docs/` for the Design Plan, Coding Plan

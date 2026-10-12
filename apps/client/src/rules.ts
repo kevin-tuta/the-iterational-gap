@@ -702,6 +702,82 @@ export const RULES: readonly Rule[] = [
     words: "late disconnect reconnect quit refresh leave",
   },
 
+  /* ------------------------------------------------------------------ Who Wrote That? */
+  {
+    game: "things",
+    id: "things-goal",
+    title: "The aim",
+    text: [
+      "Each round the room shows a prompt and everyone answers it without signing their answer. The answers are put up, shuffled, for everyone to see.",
+      "Players then take turns matching an answer to the player who wrote it. You score for every match you make, and most of all for being the last writer nobody has matched.",
+    ],
+    words: "objective how to play game of things guess who anonymous",
+  },
+  {
+    game: "things",
+    id: "things-players",
+    title: "Players and rounds",
+    text: [
+      "3 to 12 players. The host sets 1 to 15 prompts; a game is 5 prompts unless they change it.",
+      "Nobody sits out to read: the room shows the prompt and the answers, so everyone writes and guesses every round.",
+    ],
+    house: "In the tabletop game one player each round reads the answers out, and the game lasts until everyone has been the reader once.",
+    option: "The host sets the number of prompts",
+    words: "minimum maximum how many length reader",
+  },
+  {
+    game: "things",
+    id: "things-write",
+    title: "Writing an answer",
+    text: [
+      "You have 90 seconds to write an answer of up to 100 letters. You can change it until everyone has sent one or time runs out.",
+      "If you send nothing, you watch that round's guessing: you can't guess, and there is nothing of yours to match.",
+      "If fewer than 3 answers come in, there is nothing to work out: the answers are shown with their writers and nobody scores.",
+    ],
+    words: "timer time limit length change blank miss too few",
+  },
+  {
+    game: "things",
+    id: "things-turn",
+    title: "Guessing",
+    text: [
+      "One of the writers, picked at random, guesses first. On your turn, pick an answer and say which player wrote it. You can't pick your own answer or yourself.",
+      "If you are right, you score 1 point, that player is out of the round, and you guess again. If you are wrong, the turn passes to the next writer who hasn't been matched. Everyone sees each guess and whether it was right.",
+      "You have 45 seconds for each guess; if time runs out, the turn passes.",
+      "A player who has been matched takes no more turns that round.",
+    ],
+    words: "turn match right wrong out eliminated timer order pass",
+  },
+  {
+    game: "things",
+    id: "things-end",
+    title: "The end of a round, and scoring",
+    text: [
+      "The round ends when only one writer is left unmatched. That writer scores 6 points.",
+      "The room then shows who wrote every answer and who matched it. The player with the most points after the last prompt wins; players level on points share the place.",
+    ],
+    words: "last standing bonus points score win winner tie reveal",
+  },
+  {
+    game: "things",
+    id: "things-joining",
+    title: "Joining late, leaving, and dropped connections",
+    text: [
+      "Someone who joins while a prompt is being played watches it and plays from the next one.",
+      "A player who leaves during the guessing has their answer shown as theirs, and nobody scores it. If that leaves one writer unmatched, the round ends and that writer scores.",
+      "A player who only loses their connection stays in: their turns run out on the clock, and they can still be matched.",
+    ],
+    words: "late disconnect reconnect quit refresh leave",
+  },
+  {
+    game: "things",
+    id: "things-family",
+    title: "Family mode",
+    text: ["With family mode on, rude words are filtered out of the answers."],
+    option: "When the host turns on Family mode",
+    words: "swearing filter kids profanity",
+  },
+
   /* ------------------------------------------------------------------ both */
   {
     game: "telephone",
@@ -752,6 +828,16 @@ export const RULES: readonly Rule[] = [
       "In the lobby each player has one vote for the next game. Start plays the game with the most votes. A tie is settled at random between the tied games that suit the number of players, and with no votes at all the room plays Drawing Telephone.",
     ],
     words: "vote game choose pick kick remove big screen tie random lobby next word",
+  },
+  {
+    game: "things",
+    id: "room-host-things",
+    title: "The host, and choosing the game",
+    text: [
+      "The big screen is the host whenever one is connected; otherwise the first player to join is. The host changes settings, starts games, moves on after each prompt and can remove players.",
+      "In the lobby each player has one vote for the next game. Start plays the game with the most votes. A tie is settled at random between the tied games that suit the number of players, and with no votes at all the room plays Drawing Telephone.",
+    ],
+    words: "vote game choose pick kick remove big screen tie random lobby next prompt",
   },
 ];
 

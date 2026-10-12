@@ -29,6 +29,10 @@ export interface RoomActions {
   bluffDefinition(text: string): void;
   bluffVote(option: number): void;
   bluffNext(): void;
+  /** Who Wrote That?: send an answer, match an answer to a player, move on to the next prompt. */
+  thingsAnswer(text: string): void;
+  thingsGuess(answer: number, player: PlayerId): void;
+  thingsNext(): void;
   updateSettings(settings: Partial<Settings>): void;
   addBot(): void;
   removeBots(): void;
@@ -162,6 +166,9 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
   const bluffDefinition = useCallback((text: string) => void send({ type: "bluffDefinition", text }), [send]);
   const bluffVote = useCallback((option: number) => void send({ type: "bluffVote", option }), [send]);
   const bluffNext = useCallback(() => void send({ type: "bluffNext" }), [send]);
+  const thingsAnswer = useCallback((text: string) => void send({ type: "thingsAnswer", text }), [send]);
+  const thingsGuess = useCallback((answer: number, player: PlayerId) => void send({ type: "thingsGuess", answer, player }), [send]);
+  const thingsNext = useCallback(() => void send({ type: "thingsNext" }), [send]);
   const updateSettings = useCallback((settings: Partial<Settings>) => void send({ type: "updateSettings", settings }), [send]);
   const addBot = useCallback(() => void send({ type: "addBot" }), [send]);
   const removeBots = useCallback(() => void send({ type: "removeBots" }), [send]);
@@ -214,6 +221,9 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
     bluffDefinition,
     bluffVote,
     bluffNext,
+    thingsAnswer,
+    thingsGuess,
+    thingsNext,
     updateSettings,
     addBot,
     removeBots,

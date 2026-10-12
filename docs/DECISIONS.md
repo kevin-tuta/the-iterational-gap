@@ -577,3 +577,26 @@ plays as a fake; the tabletop game leaves that to the reader's judgement.
 
 **Not yet:** other kinds of card (people, initials, films, laws), a host setting for the clocks, sounds, and a
 browser check.
+
+## Who Wrote That?
+
+**The game is The Game of Things under a working name** (`things` in the code; "Who Wrote That?" on screen is a
+placeholder), rules in our own words. `THINGS` in `protocol/things.ts` holds the numbers; the protocol went to
+version 9 (three phases: `thingsWrite`, `thingsGuess`, `thingsReveal`).
+
+**The room is the reader**, as in Fake Definitions: it shows the prompt and the shuffled answers, so everyone
+writes and guesses every round, and a game is a set number of prompts instead of "until everyone has read".
+The 120 prompts (`core/lib/things/prompts.ts`) are written for this game.
+
+**Scoring follows the classic edition:** 1 point for matching an answer to its writer, 6 to the last writer left
+unmatched. A right guess goes again; a wrong one, or the 45-second clock, passes the turn to the next writer
+still unmatched. The first guesser is picked at random.
+
+**Only writers take part in the guessing.** Someone who sent nothing watches the round. With fewer than three
+answers there is nothing to work out (with two, the first guesser could not be wrong), so the round is laid
+open with no points.
+
+**Every guess is public**, right or wrong, as when spoken at a table. An answer's writer shows on the board
+once matched. A leaver's answer is shown as theirs and scores for nobody.
+
+**Not yet:** a "favourite answer" point (the newer edition has one), sounds, and a browser check.

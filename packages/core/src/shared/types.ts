@@ -1,4 +1,4 @@
-import type { Avatar, Drawing, Emoji, GameId, Phase, PlayerId, ProbeEvent, Reaction, Settings, StepId, Tile, TileCell } from "@dtg/protocol";
+import type { Avatar, Drawing, Emoji, GameId, Phase, PlayerId, ProbeEvent, Reaction, Settings, StepId, ThingsEvent, Tile, TileCell } from "@dtg/protocol";
 
 /**
  * The whole room state. Plain JSON (no Maps, Sets or classes) so an adapter can persist it
@@ -43,8 +43,45 @@ export interface RoomState {
   probe?: ProbeState | null;
   /** Fake Definitions' state while a game of it is being played or its results are showing. */
   bluff?: BluffState | null;
+  /** Who Wrote That?'s state while a game of it is being played or its results are showing. */
+  things?: ThingsState | null;
   /** Testing bots: what each bot will do next and when (absent in rooms saved before bots existed). */
   bots?: BotsState;
+}
+
+/** One answer in Who Wrote That?: who wrote it, and who matched it to them (null while unmatched). */
+export interface ThingsAnswer {
+  id: number;
+  text: string;
+  author: PlayerId;
+  by: PlayerId | null;
+  /** Its writer left the room: it is shown as theirs, and nobody scores it. */
+  gone?: boolean;
+}
+
+/** One round of Who Wrote That?: a prompt, what everyone wrote, then the guessing. */
+export interface ThingsRound {
+  prompt: string;
+  /** While writing: everyone in the round. Once the guessing starts: those who wrote an answer, in turn order. */
+  players: PlayerId[];
+  written: Record<PlayerId, string>;
+  /** Set when writing closes: the answers, shuffled. */
+  answers: ThingsAnswer[] | null;
+  turn: PlayerId | null;
+  last: ThingsEvent | null;
+  seq: number;
+  /** The last writer left unmatched. */
+  survivor: PlayerId | null;
+  points: Record<PlayerId, number>;
+}
+
+export interface ThingsState {
+  rounds: number;
+  round: number;
+  /** Indexes into the prompt list, shuffled; taken from the end. */
+  deck: number[];
+  scores: Record<PlayerId, number>;
+  current: ThingsRound | null;
 }
 
 /** One definition on offer in Fake Definitions: the real one, or a fake with whoever wrote it. */

@@ -20,10 +20,11 @@ import {
   StoryStepSchema,
   TaskSchema,
 } from "./state.js";
+import { THINGS, ThingsEventSchema } from "./things.js";
 import { TileSchema, TilesGridSchema, TilesRefusalSchema } from "./tiles.js";
 
 /** Bump on any incompatible change. A client on an older version is asked to refresh. */
-export const PROTOCOL_VERSION = 8;
+export const PROTOCOL_VERSION = 9;
 
 const v = z.literal(PROTOCOL_VERSION);
 const msg = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
@@ -97,6 +98,12 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   msg("bluffVote", { option: z.number().int().min(0) }),
   /** Fake Definitions: the host moves on from a reveal to the next word, or to the final results. */
   msg("bluffNext", {}),
+  /** Who Wrote That?: this player's answer to the round's prompt. It can be sent again until time is up. */
+  msg("thingsAnswer", { text: z.string().max(THINGS.answerMax) }),
+  /** Who Wrote That?, on your turn: this answer was written by this player. */
+  msg("thingsGuess", { answer: z.number().int().min(0), player: PlayerIdSchema }),
+  /** Who Wrote That?: the host moves on from a reveal to the next prompt, or to the final results. */
+  msg("thingsNext", {}),
   /** Testing: the host adds a computer player to the lobby (it prompts, draws, guesses and votes by itself). */
   msg("addBot", {}),
   /** Testing: the host removes every computer player from the lobby. */
@@ -341,6 +348,45 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
   }),
   /** Fake Definitions: the game is over. */
   msg("bluffResults", { scores: z.array(ScoreLineSchema) }),
+  /** Who Wrote That?, while answers are written: the prompt, who has sent one, and (to its author only) what this recipient sent. */
+  msg("thingsRound", {
+    round: z.number().int().min(0),
+    totalRounds: z.number().int().min(1),
+    prompt: z.string(),
+    players: z.array(PlayerIdSchema),
+    done: z.array(PlayerIdSchema),
+    mine: z.string().nullable(),
+  }),
+  /** Who Wrote That?, during the guessing: the answers, shuffled. An answer's writer shows once it has been matched. */
+  msg("thingsBoard", {
+    round: z.number().int().min(0),
+    totalRounds: z.number().int().min(1),
+    prompt: z.string(),
+    answers: z.array(z.object({ id: z.number().int().min(0), text: z.string(), author: PlayerIdSchema.nullable() })),
+    /** Everyone who wrote an answer this round, in turn order, and those of them already matched. */
+    players: z.array(PlayerIdSchema),
+    out: z.array(PlayerIdSchema),
+    turn: PlayerIdSchema.nullable(),
+    deadline: z.number().nullable(),
+    /** This recipient's own answer (they can't guess it). */
+    own: z.number().int().nullable(),
+    last: ThingsEventSchema.nullable(),
+    scores: z.array(ScoreLineSchema),
+  }),
+  /** Who Wrote That?: a round laid open. Who wrote each answer, and who matched it (null when nobody did). */
+  msg("thingsReveal", {
+    round: z.number().int().min(0),
+    totalRounds: z.number().int().min(1),
+    prompt: z.string(),
+    answers: z.array(z.object({ id: z.number().int().min(0), text: z.string(), author: PlayerIdSchema, by: PlayerIdSchema.nullable() })),
+    /** The last writer left unmatched, who scores for it (null when the round had too few answers to guess at). */
+    survivor: PlayerIdSchema.nullable(),
+    points: z.array(ScoreLineSchema),
+    scores: z.array(ScoreLineSchema),
+    last: z.boolean(),
+  }),
+  /** Who Wrote That?: the game is over. */
+  msg("thingsResults", { scores: z.array(ScoreLineSchema) }),
   msg("commentPosted", { from: PlayerIdSchema, name: z.string(), text: z.string(), at: z.number() }),
   msg("reactionsPosted", { counts: z.record(EmojiSchema, z.number().int()) }),
   msg("error", { code: ErrorCodeSchema, message: z.string() }),

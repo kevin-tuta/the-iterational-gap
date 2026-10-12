@@ -1,4 +1,4 @@
-import { BLUFF, DEFAULT_SETTINGS, GAMES, GAME_MAX_PLAYERS, GAME_MIN_PLAYERS, IMPOSTER, PROBE, TILES, TILE_VALUES, tilesHandSize, type GameId } from "@dtg/protocol";
+import { BLUFF, DEFAULT_SETTINGS, GAMES, GAME_MAX_PLAYERS, GAME_MIN_PLAYERS, IMPOSTER, PROBE, THINGS, TILES, TILE_VALUES, tilesHandSize, type GameId } from "@dtg/protocol";
 import { describe, expect, it } from "vitest";
 import { RULES, findRules, searchTerms } from "./rules.js";
 
@@ -82,6 +82,19 @@ describe("the rule book", () => {
     expect(text("bluff-pick")).toContain(`${BLUFF.voteSeconds} seconds`);
     expect(text("bluff-scoring")).toContain(`scores ${BLUFF.points.real} points`);
     expect(text("bluff-scoring")).toContain(`scores you ${BLUFF.points.fooled} point`);
+  });
+
+  it("states the numbers Who Wrote That? actually uses", () => {
+    const text = (id: string) => RULES.find((r) => r.id === id)!.text.join(" ");
+    expect(text("things-players")).toContain(`${GAME_MIN_PLAYERS.things} to ${GAME_MAX_PLAYERS.things} players`);
+    expect(text("things-players")).toContain(`${THINGS.minRounds} to ${THINGS.maxRounds} prompts`);
+    expect(text("things-players")).toContain(`${DEFAULT_SETTINGS.thingsRounds} prompts unless`);
+    expect(text("things-write")).toContain(`${THINGS.writeSeconds} seconds`);
+    expect(text("things-write")).toContain(`up to ${THINGS.answerMax} letters`);
+    expect(text("things-write")).toContain(`fewer than ${THINGS.minAnswers} answers`);
+    expect(text("things-turn")).toContain(`score ${THINGS.points.match} point`);
+    expect(text("things-turn")).toContain(`${THINGS.turnSeconds} seconds`);
+    expect(text("things-end")).toContain(`scores ${THINGS.points.last} points`);
   });
 
   it("states the numbers Letter Probe actually uses", () => {
