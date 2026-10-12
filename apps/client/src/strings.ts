@@ -2,14 +2,40 @@
  * Every piece of UI text lives here, so translation can be added later (English only for now).
  * Functions are used where a string has a number or a name in it.
  */
-import type { Phase, Settings } from "@dtg/protocol";
+import type { GameId, Phase, Settings, TilesRefusal } from "@dtg/protocol";
 import type { FatalCode } from "./room-state.js";
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
 export const S = {
-  appName: "Drawing Telephone",
-  tagline: "Draw what you're told. Guess what you see. Watch the story fall apart.",
+  appName: "Game Room",
+  tagline: "Party games for one room. Join in, vote for a game, and play.",
+
+  games: {
+    title: "Games",
+    names: { telephone: "Drawing Telephone", tiles: "Word Tiles" } satisfies Record<GameId, string>,
+    blurbs: {
+      telephone: "Draw what you're told. Guess what you see. Watch the story fall apart.",
+      tiles: "Race to fit all your letter tiles into your own crossword grid. Peel, dump, and be first to go out.",
+    } satisfies Record<GameId, string>,
+    players: (min: number) => (min <= 1 ? "Any number of players" : `${min} or more players`),
+    voteTitle: "Vote for a game",
+    voteHint: "The game with the most votes starts. A tie is settled at random.",
+    vote: "Vote",
+    voted: "Your vote",
+    voteFor: (name: string) => `Vote for ${name}`,
+    unvote: (name: string) => `Take back your vote for ${name}`,
+    votes: (n: number) => plural(n, "vote", "votes"),
+    leading: "In the lead",
+    tied: "Tied",
+    noVotes: "No votes yet",
+    willStart: (name: string) => `Next up: ${name}`,
+    willStartTie: "It's a tie: one of the tied games is picked at random",
+    needMore: (n: number, name: string) => `${name} needs ${plural(n, "more player", "more players")}`,
+    testTitle: "Try a game on your own",
+    testBody: "Each button starts a room with bots, so you can play that game through by yourself.",
+    test: (name: string) => `Try ${name} with bots`,
+  },
 
   notFound: {
     title: "Page not found",
@@ -22,9 +48,6 @@ export const S = {
     codeHint: "Four letters, shown on the big screen",
     join: "Join",
     joinBigScreen: "Show on big screen",
-    soloTitle: "Just testing?",
-    soloBody: "Start a room with three bots and play a whole game on your own.",
-    soloPlay: "Play solo with bots",
     hostTitle: "Start a new room",
     hostBody: "Pick how this device takes part. Everyone else joins with the code or the QR code.",
     hostPlay: "Host and play on this device",
@@ -90,6 +113,10 @@ export const S = {
     edit: "Settings",
     editTitle: "Game settings",
     editBody: "Changes show up for everyone straight away.",
+    forGame: (name: string) => `These are the settings for ${name}, the game that's next up.`,
+    forTie: "The vote is tied. Pick which of the tied games to set up.",
+    gameLabel: "Settings for",
+    roomLabel: "Room",
     roundsLabel: "Generations",
     generations: (g: number) => plural(g, "generation", "generations"),
     roundsHint: (g: number, playing: number) =>
@@ -111,8 +138,16 @@ export const S = {
     familyHint: "Filters rude words from names, prompts, guesses and comments.",
     less: (what: string) => `Less ${what}`,
     more: (what: string) => `More ${what}`,
+    tilesLabel: "Word Tiles",
+    scrabbleLabel: "Scrabble mode",
+    scrabbleHint: "Letters carry values and some squares double or triple a letter or a word. Boards are scored when the game ends, going out earns 25, and the highest score wins.",
+    showBoardsLabel: "Show boards on the big screen",
+    showBoardsHint: "The big screen shows everyone's board while they play, letters and all.",
+    tilesScrabble: "Scrabble mode",
+    tilesPlain: "First to go out wins",
+    tilesShowBoards: "Boards on the big screen",
     testingLabel: "Testing",
-    testingHint: "Bots join as players: they write prompts, draw doodles, make guesses and vote, so you can play a whole game on your own.",
+    testingHint: "Bots join as players and play whichever game starts, so you can play a whole game on your own.",
     addBot: "Add a bot",
     removeBots: (n: number) => `Remove ${plural(n, "bot", "bots")}`,
     done: "Done",
@@ -158,6 +193,7 @@ export const S = {
       reveal: "Reveal",
       unmask: "Who did what",
       favourite: "Picking favourites",
+      tiles: "Word Tiles",
       results: "Results",
     } satisfies Record<Phase, string>,
   },
@@ -240,6 +276,82 @@ export const S = {
     emojiBar: "Send a reaction",
   },
 
+  tiles: {
+    bunch: (n: number) => `${plural(n, "tile", "tiles")} in the bunch`,
+    rack: "Your tiles",
+    rackEmpty: "Every tile is on the board. Peel!",
+    rackHint: "Drag a tile onto the board, or tap a square and type. Tap your tiles to take one back.",
+    typingHint: "Type your word. Tab or another tap turns it; arrows move; Backspace takes a letter back; Esc takes the whole word back.",
+    wordHint: "Word picked: drag it, send it to your tiles, or Backspace to take it apart from the end. A letter replaces this tile. Tab turns.",
+    tileHint: "Type a letter to replace this tile, or its own letter to build off it. Tab picks its word; arrows move.",
+    undo: "Undo",
+    toBank: "To bank",
+    toBankLabel: "Return the picked word to your tiles",
+    noRoom: "No room for the word there.",
+    unknown: (letter: string) => `Tile ${letter}, in a word that isn't in the word list`,
+    missing: (letter: string) => `You don't have ${/[AEFHILMNORSX]/.test(letter) ? "an" : "a"} ${letter}. It's marked in red and isn't a tile.`,
+    phantom: (letter: string) => `${letter}, a letter you don't have`,
+    typeHere: "Type letters for the board",
+    keyboard: "Type letters onto the board",
+    cursor: { across: "Typing across", down: "Typing down" },
+    theme: "Board look",
+    themes: { classic: "Classic", wood: "Wood", quartz: "Quartz", marble: "Marble", lava: "Lava" },
+    board: "Your board",
+    peel: "Peel!",
+    bananas: "Bananas!",
+    peelHint: (n: number) => `Place ${plural(n, "more tile", "more tiles")} to peel`,
+    dump: "Dump",
+    dumpHint: "Tap a tile, then Dump: it goes back and you draw three.",
+    dumpLabel: (letter: string) => `Dump the ${letter}: put it back and draw three`,
+    zoomIn: "Bigger squares",
+    zoomOut: "Smaller squares",
+    tile: (letter: string) => `Tile ${letter}`,
+    refused: {
+      unplaced: "Put every tile on the board first.",
+      apart: "All your tiles need to join up into one grid.",
+      words: "Not in the word list:",
+    } satisfies Record<TilesRefusal, string>,
+    peeled: (name: string) => `${name} peeled! Everyone draws a tile.`,
+    youPeeled: "Peel! Everyone draws a tile.",
+    lastTiles: "The bunch is nearly out: the next peel wins.",
+    watching: "You joined mid-game, so you're watching this one. You'll play the next.",
+    placed: (placed: number, tiles: number) => `${placed} of ${tiles} placed`,
+    peels: (n: number) => plural(n, "peel", "peels"),
+    rules: "Build one grid of real words with all your tiles. Peel when you've used them all; first to go out when the bunch runs low wins.",
+    wonBy: (name: string) => `${name} went out. Bananas!`,
+    youWon: "You went out. Bananas!",
+    timeUp: "Time's up. Nobody went out.",
+    left: (n: number) => (n === 0 ? "Every tile used" : `${plural(n, "tile", "tiles")} left over`),
+    notWords: (words: string[]) => `Not words: ${words.join(", ")}`,
+    emptyBoard: "Nothing on the board",
+    score: (n: number) => `${n < 0 ? "−" : ""}${Math.abs(n)} ${Math.abs(n) === 1 ? "pt" : "pts"}`,
+    yourScore: (n: number) => `Board: ${n < 0 ? "−" : ""}${Math.abs(n)} ${Math.abs(n) === 1 ? "pt" : "pts"}`,
+    premiums: { DL: "Double letter", TL: "Triple letter", DW: "Double word", TW: "Triple word" },
+    wonScore: (name: string, n: number) => `${name} wins with ${n} points`,
+    youWonScore: (n: number) => `You win with ${n} points`,
+    wentOut: (name: string) => `${name} went out (+25)`,
+    nobodyOut: "Time ran out before anyone went out",
+    boardOf: (name: string) => `${name}'s board`,
+  },
+
+  rules: {
+    open: "Rule book",
+    title: "Rule book",
+    body: "The rules as this game plays them. Search to settle an argument.",
+    searchLabel: "Search the rules",
+    searchPlaceholder: "peel, tie, proper nouns…",
+    none: "No rule mentions that. Try fewer or different words.",
+    results: (n: number) => plural(n, "rule", "rules"),
+    house: "House rule",
+    checkTitle: "Check a word",
+    checkLabel: "Is it in the word list?",
+    checkPlaceholder: "Type a word",
+    check: "Check",
+    valid: (word: string) => `${word} is in the word list. It's allowed.`,
+    unknown: (word: string) => `${word} is not in the word list. It isn't allowed.`,
+    failed: "Couldn't reach the server to check. Try again.",
+  },
+
   fullscreen: {
     enter: "Full screen",
     exit: "Leave full screen",
@@ -287,15 +399,15 @@ export function fatalText(code: FatalCode): { title: string; body: string; actio
   return table[code] ?? S.fatal.other;
 }
 
-/** One line summarising the host's settings, as short labels. */
-export function settingsLabels(settings: Settings): string[] {
-  const labels = [
-    S.settings.rounds(settings.generations),
-    S.settings.draw(settings.drawSeconds),
-    S.settings.guess(settings.guessSeconds),
-    S.settings.prompts[settings.promptSource],
-    S.settings.voting[settings.voting],
-  ];
+/** One line summarising the host's settings for one game (plus the room's own), as short labels. */
+export function settingsLabels(settings: Settings, game: GameId): string[] {
+  const labels: string[] = [];
+  if (game === "telephone") {
+    labels.push(S.settings.rounds(settings.generations), S.settings.draw(settings.drawSeconds), S.settings.guess(settings.guessSeconds), S.settings.prompts[settings.promptSource], S.settings.voting[settings.voting]);
+  } else {
+    labels.push(settings.tilesScrabble ? S.settings.tilesScrabble : S.settings.tilesPlain);
+    if (settings.tilesShowBoards) labels.push(S.settings.tilesShowBoards);
+  }
   if (settings.familyMode) labels.push(S.settings.family);
   return labels;
 }

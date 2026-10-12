@@ -14,6 +14,7 @@ import { initialRoomState, lobby } from "../features/lobby/lobby.js";
 import { reveal } from "../features/reveal/reveal.js";
 import { rounds } from "../features/rounds/rounds.js";
 import { scoring } from "../features/scoring/scoring.js";
+import { tiles } from "../features/tiles/tiles.js";
 import { voting } from "../features/voting/voting.js";
 import type { Ctx, EventHandlers, Feature, MessageHandlers, RoomEvent, Sender } from "../shared/context.js";
 import { createRng } from "../shared/rng.js";
@@ -25,7 +26,7 @@ import { BOT_CONN, botMessage, nextBotAt, planBots, takeDueBot } from "./bots.js
  * Feature order matters only for events several features handle: late-join must add joiners
  * before rounds opens the round.
  */
-export const FEATURES: readonly Feature[] = [lobby, lateJoin, rounds, reveal, voting, scoring, comments];
+export const FEATURES: readonly Feature[] = [lobby, lateJoin, rounds, reveal, voting, scoring, comments, tiles];
 
 /** What an adapter feeds the room. Connection ids are opaque strings chosen by the adapter. */
 export type RoomInput =

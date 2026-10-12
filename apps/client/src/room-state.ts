@@ -1,8 +1,12 @@
 import {
   DEFAULT_SETTINGS,
+  GAME_MIN_PLAYERS,
+  countGameVotes,
+  leadingGames,
   type Award,
   type Emoji,
   type ErrorCode,
+  type GameId,
   type Phase,
   type PlayerId,
   type PublicPlayer,
@@ -12,6 +16,9 @@ import {
   type StepId,
   type StoryStep,
   type Task,
+  type Tile,
+  type TileCell,
+  type TilesRefusal,
 } from "@dtg/protocol";
 import type { ConnectionStatus } from "./net/connection.js";
 
@@ -54,6 +61,37 @@ export interface ResultsView {
   favourites: { step: StepId; votes: number }[];
 }
 
+/** The word tile game as this device sees it: its own tiles, and how everyone is doing. */
+export interface TilesView {
+  hand: Tile[];
+  /** The layout the room has saved for this player (used to restore the board after a refresh). */
+  grid: TileCell[];
+  /** Tiles drawn in the last deal, and a counter that changes with every deal. */
+  drew: number[];
+  deal: number;
+  bunch: number;
+  players: { player: PlayerId; tiles: number; placed: number; peels: number; score: number | null }[];
+  /** Scrabble mode: what this player's board is worth, as of the last save (null in the plain game). */
+  score: number | null;
+  /** Everyone's board as it stands: only a big screen gets these, and only when the host has turned it on. */
+  boards: { player: PlayerId; tiles: Tile[]; grid: TileCell[] }[] | null;
+  peel: { player: PlayerId; at: number } | null;
+  /** Runs on this player's board that the room says aren't words, as of the last save. */
+  badWords: string[];
+  /** The last refused peel. `id` changes with every refusal. */
+  refused: { id: number; reason: TilesRefusal; words: string[] } | null;
+  results: TilesResultsView | null;
+}
+
+export interface TilesResultsView {
+  winner: PlayerId | null;
+  out: PlayerId | null;
+  reason: "bananas" | "time";
+  boards: { player: PlayerId; tiles: Tile[]; grid: TileCell[]; left: number; bad: string[]; score: number | null }[];
+}
+
+const emptyTiles = (): TilesView => ({ hand: [], grid: [], drew: [], deal: 0, bunch: 0, players: [], peel: null, score: null, boards: null, badWords: [], refused: null, results: null });
+
 /** A burst of emoji from someone in the room, for the floating reactions. */
 export interface EmojiBurst {
   id: number;
@@ -72,6 +110,8 @@ export interface RoomView {
   /** The big screen that hosts, if one does (then `hostId` is null). */
   hostScreen: string | null;
   phase: Phase;
+  /** The game being played; null in the lobby. */
+  game: GameId | null;
   round: number;
   totalRounds: number;
   deadline: number | null;
@@ -85,6 +125,8 @@ export interface RoomView {
   story: StoryView | null;
   unmask: UnmaskView | null;
   results: ResultsView | null;
+  /** The word tile game, while one is being played or its results are showing. */
+  tiles: TilesView | null;
   /** Every story step seen this game (for the favourite vote and results) and every author unmasked. */
   seenSteps: Record<StepId, StoryStep>;
   authors: Record<StepId, PlayerId | null>;
@@ -102,6 +144,7 @@ export function initialView(): RoomView {
     screen: null,
     hostScreen: null,
     phase: "lobby",
+    game: null,
     round: 0,
     totalRounds: 0,
     deadline: null,
@@ -114,6 +157,7 @@ export function initialView(): RoomView {
     story: null,
     unmask: null,
     results: null,
+    tiles: null,
     seenSteps: {},
     authors: {},
     emoji: null,
@@ -156,6 +200,7 @@ function applyMessage(state: RoomView, m: ServerMessage): RoomView {
         screen: m.screen,
         hostScreen: m.room.hostScreen,
         phase: m.room.phase,
+        game: m.room.game,
         round: m.room.round,
         totalRounds: m.room.totalRounds,
         deadline: m.room.deadline,
@@ -167,14 +212,40 @@ function applyMessage(state: RoomView, m: ServerMessage): RoomView {
       return { ...state, players: m.players, hostId: m.hostId, hostScreen: m.hostScreen, settings: m.settings };
     case "phase": {
       const sameRound = m.phase === state.phase && m.round === state.round;
-      const next: RoomView = { ...state, phase: m.phase, round: m.round, totalRounds: m.totalRounds, deadline: m.deadline, task: m.task };
+      const next: RoomView = { ...state, phase: m.phase, game: m.game, round: m.round, totalRounds: m.totalRounds, deadline: m.deadline, task: m.task };
       if (!sameRound) next.progress = null;
       if (!sameRound && ROUND_PHASES.includes(m.phase)) next.submittedRound = null;
       if (m.phase === "lobby" || (ROUND_PHASES.includes(m.phase) && !ROUND_PHASES.includes(state.phase))) {
         // A new game (or back to the lobby): forget the last one.
         Object.assign(next, { story: null, unmask: null, results: null, seenSteps: {}, authors: {}, submittedRound: null });
       }
+      if (m.phase === "lobby" || m.game !== "tiles") next.tiles = null;
+      else if (m.phase === "tiles" && state.phase !== "tiles") next.tiles = emptyTiles();
       return next;
+    }
+    case "tilesHand": {
+      const t = state.tiles ?? emptyTiles();
+      return { ...state, tiles: { ...t, hand: m.tiles, grid: m.grid, drew: m.drew, deal: t.deal + 1 } };
+    }
+    case "tilesProgress": {
+      const t = state.tiles ?? emptyTiles();
+      return { ...state, tiles: { ...t, bunch: m.bunch, players: m.players, peel: m.peel } };
+    }
+    case "tilesWords": {
+      const t = state.tiles ?? emptyTiles();
+      return { ...state, tiles: { ...t, badWords: m.bad, score: m.score } };
+    }
+    case "tilesBoards": {
+      const t = state.tiles ?? emptyTiles();
+      return { ...state, tiles: { ...t, boards: m.boards } };
+    }
+    case "tilesRefused": {
+      const t = state.tiles ?? emptyTiles();
+      return { ...state, tiles: { ...t, refused: { id: (t.refused?.id ?? 0) + 1, reason: m.reason, words: m.words } } };
+    }
+    case "tilesResults": {
+      const t = state.tiles ?? emptyTiles();
+      return { ...state, tiles: { ...t, results: { winner: m.winner, out: m.out, reason: m.reason, boards: m.boards } } };
     }
     case "story": {
       const seenSteps = { ...state.seenSteps };
@@ -228,6 +299,15 @@ export const playingPlayers = (v: RoomView): PublicPlayer[] => v.players.filter(
 /** Players the lobby lists: everyone who hasn't left. */
 export const presentPlayers = (v: RoomView): PublicPlayer[] => v.players.filter((p) => p.status !== "left");
 export const playerName = (v: RoomView, id: PlayerId | null | undefined): string => v.players.find((p) => p.id === id)?.name ?? "Someone";
+/** The games in the lead among the people who will play (one, or several on a tie), and each game's votes. */
+export const gameVotes = (v: RoomView): GameId[] => playingPlayers(v).flatMap((p) => p.vote ?? []);
+export const leadingGamesOf = (v: RoomView): GameId[] => leadingGames(gameVotes(v));
+export const voteCounts = (v: RoomView): Record<GameId, number> => countGameVotes(gameVotes(v));
+/** How many more players the game in the lead needs before the host can start (0 = ready). */
+export const playersNeeded = (v: RoomView): number =>
+  Math.max(0, Math.min(...leadingGamesOf(v).map((g) => GAME_MIN_PLAYERS[g])) - playingPlayers(v).length);
+/** This device's own vote, if it has one. */
+export const myVote = (v: RoomView): GameId | null => v.players.find((p) => p.id === v.you)?.vote ?? null;
 export const botCount = (v: RoomView): number => v.players.filter((p) => p.bot && p.status !== "left").length;
 /** True while this device still owes work for the current round. */
 export const owesWork = (v: RoomView): boolean =>

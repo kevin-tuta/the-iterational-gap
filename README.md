@@ -1,6 +1,10 @@
-# Drawing Telephone Game
+# Game Room
 
-A browser party game where prompts mutate as they pass between players as drawings and guesses,
+A room of browser party games. Players join a room, vote for a game in the lobby, and the host starts the one
+with the most votes. Two games so far: **Drawing Telephone** and **Word Tiles** (Bananagrams rules, see
+`docs/DECISIONS.md`).
+
+Drawing Telephone is a party game where prompts mutate as they pass between players as drawings and guesses,
 then every chain is replayed as a time-lapse story. See `docs/` for the Design Plan, Coding Plan
 and mockups, `CHECKLIST.md` for build progress, and `docs/DECISIONS.md` for choices made while
 building.
@@ -56,8 +60,8 @@ pnpm client:build
 pnpm server:dev
 ```
 
-Open `http://localhost:8787` and choose **Play solo with bots**: you get a room with three bots and are its
-host. Bots write prompts, draw quick doodles (sometimes little animations), make (often wrong) guesses, vote
+Open `http://localhost:8787` and choose **Try Drawing Telephone with bots** or **Try Word Tiles with bots**: you
+get a room with bots, already voted for that game, and are its host. Press **Start game**. Bots write prompts, draw quick doodles (sometimes little animations), make (often wrong) guesses, vote
 👍/👎 and judge matches, a few seconds after each round starts, so a round ends as soon as you hand in. As host you can add or remove bots any time in the
 lobby under **Settings → Testing**. Open `http://localhost:8787/CODE/screen` in a second window to watch the
 big screen too.

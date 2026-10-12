@@ -14,7 +14,7 @@ try {
   await backend.wire(ctx);
   const p = await ctx.newPage();
   await p.goto(backend.origin);
-  await p.getByRole("button", { name: "Play solo with bots" }).click();
+  await p.getByRole("button", { name: "Try Drawing Telephone with bots" }).click();
   await p.getByLabel("Your name").fill("Kev");
   await p.getByRole("button", { name: "Join room" }).click();
   await p.locator(".tag.bot").nth(2).waitFor();

@@ -305,3 +305,114 @@ licensed for use in other apps, so we don't use them. Instead there is a new def
 same way as the others (swung drums, soft 7th and 9th chords, a lazy melody that changes each loop, a dull
 low-pass and vinyl crackle), and all themes got a soft reverb.
 
+
+## Game menu, voting and Word Tiles
+
+**One room, several games.** `GAMES` in `protocol/games.ts` is the menu. In the lobby each player has one vote
+(`voteGame`; it shows on the roster as `vote`). The host's Start plays the game with the most votes among the
+people who will play. A tie is settled at random among the tied games that have enough players; with no votes
+at all the room plays Drawing Telephone (which also keeps every older test and habit working). Each game has its
+own minimum (`GAME_MIN_PLAYERS`): Drawing Telephone 3, Word Tiles 1. Votes are kept for Play again. The protocol
+went to version 4 (`game` in the room snapshot and in `phase`).
+
+**Each game is a set of core features.** `gameStarting` carries the game, and a game's features ignore the
+others' starts. `lobby` and `results` are shared phases; Word Tiles adds one phase, `tiles`. Its state is
+`RoomState.tiles`, beside Drawing Telephone's `RoomState.game`.
+
+**Word Tiles follows Bananagrams**, with three choices of ours. (1) The room checks the grid at every peel, not
+only at the end: every tile down, all joined up, every run across and down a real word. A refused peel names the
+runs that aren't words, so there are no "rotten bananas". (2) The bunch is sized for a party game: each player's
+starting hand plus 12 tiles per player (`TILES.peelsPerPlayer`), drawn from as many 144-tile sets as needed, so a
+game lasts about a dozen peels whatever the room size. (3) There is a 15-minute limit; if nobody has gone out,
+players are ranked by tiles left over (tiles not in the main grid, or in a run that isn't a word).
+
+**The word list is ENABLE** (public domain), built into `core/lib/words/enable.ts` by
+`scripts/build-word-list.mjs`. Words are grouped by length and run together in order, so a lookup is a binary
+search over a string and nothing is built when the Durable Object wakes. It adds about 1.5 MB to the Worker
+before compression. Only the server has it: phones learn which runs were refused, not the list.
+
+**Layouts live on the phone and are saved to the room** (`tilesGrid`, a moment after each move), so a refresh
+restores the board, the big screen can show progress, and every board can be shown at the end. Other players'
+letters are never sent during play, only counts.
+
+**Late joiners watch** a Word Tiles game in progress and play the next one. A player who leaves is out of it.
+
+**Bots** lay short words (up to six letters) off letters already on their board, most awkward letters first,
+peel when everything is down and dump when nothing fits, one move every 10 to 20 seconds.
+
+**Not yet:** keyboard-only tile placement, sounds for peels, a Word Tiles section in the host's settings (the
+limits above are constants), and a browser check for the tile board.
+
+## Word Tiles: typing, picking words, live word marks and board looks
+
+**The word list is not the Scrabble dictionary.** The official Scrabble lists (NWL in North America, Collins
+elsewhere) are copyrighted and licensed, so the game uses ENABLE, a public-domain list made for word games. It
+agrees with them on most words but lacks newer additions such as QI and ZA.
+
+**One cursor does three jobs.** Tapping a square or a board tile puts the typing cursor there, with an arrow and
+a fading strip showing which way letters will go. Tapping it again, or Space, turns it. Typed letters come from
+the loose tiles; a tile already in the way is stepped over, and one with the very letter typed is used as it
+stands, so a word can be typed through a crossing. With the cursor resting on a tile and nothing typed yet, the
+word through that tile in the cursor's direction is "picked" (on a tile, the cursor starts in the direction the
+tile already has a word).
+
+**A letter you don't hold** still goes down, as a flat red block with a red note. It is not a tile: the room
+never hears of it, it doesn't count for a peel, and Backspace, Esc or a tap removes it.
+
+**Shared letters stay.** Returning a picked word to the bank, or dragging it somewhere else, takes only the
+tiles no other word runs through. A moved word therefore leaves its crossings behind (and has gaps where they
+were). A word dropped where it would overlap other tiles or leave the board doesn't move.
+
+**Words are marked as they are built.** Every save of the layout (a quarter of a second after a change) is
+answered with the runs that aren't in the list (`tilesWords`), and those get the yellow border and question
+mark. The list itself stays on the server. A peel is still checked in full.
+
+**Typing on phones.** Phones only send letters while a text field has focus, so the board has a hidden one. The
+**Aa** button says whether a tap on the board focuses it (and so raises the on-screen keyboard); it starts on
+where there is a mouse, off on touch screens, where dragging is the main way to play.
+
+**Board looks** are plain CSS (gradients, no image files), set by `data-wt-theme` and remembered on the device.
+Lava is deliberately dim: dark basalt, faint ember seams, warm letters, nothing animated.
+
+**Later changes to typing.** Tab (not Space) turns the cursor. Backspace only takes back letters typed in the
+current word and stops at its start. Tapping a tile that is in a word starts the cursor *across* that word,
+since building off a word is far more common than lengthening it; a second tap or Tab turns it, which picks the
+word itself for moving or returning. Undo (the button on the board, Ctrl+Z or Cmd+Z) steps back through the last
+100 changes to the board, cursor included; a dump is the room's doing and cannot be undone.
+
+**Editing words from the keyboard.** Arrow keys walk the cursor (it resumes where it last was). With the cursor
+resting on a tile, the first letter typed replaces that tile, which goes back to the bank; typing the tile's own
+letter keeps it and carries on, which is how to build off a tile. With the cursor lying along a word and nothing
+typed, Backspace lifts the word's far-end tile each press, skipping letters a crossing word shares, and follows
+the word back when the tile under the cursor goes. Across a word (the default after a tap) Backspace does nothing,
+so a stray press can't pull a letter out of the middle of it.
+
+## Word Tiles options, and the rule book
+
+**Boards on the big screen** (`tilesShowBoards`, off by default). When on, big screens are sent every board on
+each change (`tilesBoards`). Phones never are: the message goes only to display connections.
+
+**Scrabble mode** (`tilesScrabble`, off by default) keeps the Word Tiles game (own grids, peel, dump, going out)
+and adds scoring. Letter values are the usual ones. Premium squares follow a pattern that repeats every 8
+squares, so every part of the 32 × 32 board has the same chances: TW on the corners of each 8 × 8 block, DW in
+its middle, DL on its edges, TL on its diagonals (one square in eight). A premium counts for whatever tile is on
+it when the game ends, since there are no turns. A board's score is every real word in the main grid (letters
+with letter premiums, times word premiums), less the face value of every tile not in such a word, on the board
+or off it. Going out adds 25 (`TILES.outBonus`). The highest score wins, even over the player who went out. The
+score shown during play is the board as it would count right now, so it starts well below zero and climbs as
+tiles go down.
+
+**Settings added later get their defaults** in rooms saved before they existed (the snapshot and
+`updateSettings` both merge over `DEFAULT_SETTINGS`). The protocol went to version 5.
+
+**The rule book is ours, not the publishers'.** `apps/client/src/rules.ts` states the rules as the room applies
+them, in our own words: that is what settles an argument, and the official rule books are not ours to reprint.
+Where we differ from the tabletop game the entry carries a "House rule" note saying what the original does, and
+rules that depend on a host setting say so. A test ties the numbers quoted (hand sizes, bunch size, time limit,
+bonus, letter values) to the constants the room uses; rule text that describes behaviour has to be kept in step
+by hand, so change it with the code. "Check a word" asks the server (`GET /api/words/:word`), which has the list.
+
+**Settings follow the vote.** The settings sheet and the summary chips show the settings of the game in the lead,
+the one Start will play. On a tie the host chooses which tied game to set up; the chips show the first. Family
+mode and the testing bots are the room's own and always show. Every game's settings are still kept in one
+`Settings` object, so a game's choices survive the vote swinging away and back. The app itself is named Game Room.

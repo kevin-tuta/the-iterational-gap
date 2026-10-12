@@ -59,7 +59,8 @@ export const rounds: Feature = {
   },
 
   events: {
-    gameStarting(ctx) {
+    gameStarting(ctx, e) {
+      if (e.game !== "telephone") return;
       const s = ctx.state;
       const players = playingPlayers(s).map((p) => p.id);
       // A story is the prompt plus a drawing and a guess per generation. With more steps than players,

@@ -28,6 +28,18 @@ export async function lookupRoom(code: string, fetchFn: typeof fetch = fetch): P
   }
 }
 
+/** Asks the server whether a word is in the word list ("failed" when it can't be reached). */
+export async function checkWord(word: string, fetchFn: typeof fetch = fetch): Promise<"valid" | "unknown" | "failed"> {
+  try {
+    const res = await fetchFn(`/api/words/${encodeURIComponent(word)}`);
+    if (!res.ok) return "failed";
+    const body = (await res.json()) as { valid?: unknown };
+    return body.valid === true ? "valid" : "unknown";
+  } catch {
+    return "failed";
+  }
+}
+
 /** ws:// or wss:// address of a room's socket, on the same host as the page. */
 export function roomSocketUrl(code: string, loc: { protocol: string; host: string }): string {
   const scheme = loc.protocol === "https:" ? "wss" : "ws";

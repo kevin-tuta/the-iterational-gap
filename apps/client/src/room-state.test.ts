@@ -14,6 +14,7 @@ const player = (id: string, name: string, extra: Partial<PublicPlayer> = {}): Pu
 
 const snapshot = (players: PublicPlayer[], hostId: string | null): RoomSnapshot => ({
   phase: "lobby",
+  game: null,
   players,
   hostId,
   hostScreen: null,
@@ -79,7 +80,7 @@ describe("room view reducer", () => {
     let v = apply(initialView(), welcome("p1", [player("p1", "Ann")], "p1"));
     v = apply(v, serverMsg({ type: "progress", done: 1, total: 3 }));
     expect(v.progress).toEqual({ done: 1, total: 3 });
-    v = apply(v, serverMsg({ type: "phase", phase: "draw", round: 1, totalRounds: 4, deadline: 5000, task: { kind: "wait", reason: "sittingOut" } }));
+    v = apply(v, serverMsg({ type: "phase", phase: "draw", game: "telephone", round: 1, totalRounds: 4, deadline: 5000, task: { kind: "wait", reason: "sittingOut" } }));
     expect(v.phase).toBe("draw");
     expect(v.round).toBe(1);
     expect(v.totalRounds).toBe(4);
@@ -139,7 +140,7 @@ describe("room view reducer", () => {
 describe("game data", () => {
   const start = (): RoomView => apply(initialView(), welcome("p1", [player("p1", "Ann"), player("p2", "Ben"), player("p3", "Cy")], "p1"));
   const phase = (p: "prompts" | "draw" | "guess" | "reveal" | "unmask" | "favourite" | "results" | "lobby", round: number, task: RoomView["task"] = null, deadline: number | null = 5000) =>
-    serverMsg({ type: "phase", phase: p, round, totalRounds: 3, deadline, task });
+    serverMsg({ type: "phase", phase: p, game: p === "lobby" ? null : "telephone", round, totalRounds: 3, deadline, task });
 
   it("remembers handing in for the round, even if the phase is sent again (reconnect)", () => {
     let v = apply(start(), phase("draw", 1, { kind: "draw", text: "a cat" }));

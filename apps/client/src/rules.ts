@@ -1,0 +1,343 @@
+import type { GameId } from "@dtg/protocol";
+
+/**
+ * The rule book: the rules as this app plays them, in our own words. It is what settles an argument at
+ * the table, so every entry must match what the room actually does (see docs/DECISIONS.md, and update
+ * both together). `house` marks where we differ from the tabletop game; `option` names a host setting
+ * the rule depends on. `words` are extra search terms that don't appear in the text.
+ */
+export interface Rule {
+  game: GameId;
+  id: string;
+  title: string;
+  text: readonly string[];
+  house?: string;
+  option?: string;
+  words?: string;
+}
+
+export const RULES: readonly Rule[] = [
+  /* ------------------------------------------------------------------ Word Tiles */
+  {
+    game: "tiles",
+    id: "tiles-goal",
+    title: "The aim",
+    text: [
+      "Everyone builds their own crossword grid from their own letter tiles, all at the same time. There are no turns.",
+      "The first player to fit every one of their tiles into one valid grid, once the bunch has run low, goes out and wins.",
+    ],
+    words: "objective win how to play bananagrams",
+  },
+  {
+    game: "tiles",
+    id: "tiles-start",
+    title: "Starting tiles and the bunch",
+    text: [
+      "With up to 4 players everyone starts with 21 tiles; with 5 or 6 players, 15; with 7 or more, 11.",
+      "The bunch (the tiles left to draw) starts with 12 tiles for each player. Letters come from standard 144-tile sets, using as many sets as the room needs.",
+    ],
+    house: "The tabletop game puts all 144 tiles in play, which makes a two-player game last about fifty peels. Here a game lasts about a dozen peels whatever the size of the room.",
+    words: "hand deal how many letters distribution",
+  },
+  {
+    game: "tiles",
+    id: "tiles-grid",
+    title: "What counts as a valid grid",
+    text: [
+      "Every run of two or more letters, reading across (left to right) and down (top to bottom), must be a word in the word list.",
+      "All your tiles must join up into a single grid. Tiles touch along their sides; touching only at corners does not join them.",
+      "Words cannot be read backwards or diagonally. A tile standing alone is not in a word.",
+      "You may rearrange your grid as much as you like at any time.",
+    ],
+    words: "connected crossword diagonal backwards rearrange legal layout",
+  },
+  {
+    game: "tiles",
+    id: "tiles-words",
+    title: "Which words are allowed",
+    text: [
+      "The room checks words against ENABLE, a public word list of about 169,000 words of 2 to 15 letters. A word is allowed if, and only if, it is on that list. Use Check a word in this rule book to settle it.",
+      "Plurals and verb forms are on the list. Proper names, abbreviations, and words that need a hyphen or an apostrophe are not.",
+      "A word the room doesn't know is marked on your board with a yellow border and a question mark, a moment after you place it.",
+    ],
+    house: "This is not the official Scrabble dictionary, which cannot be used without a licence. The two agree on most words, but some newer Scrabble words, such as QI and ZA, are not allowed here.",
+    words: "dictionary valid spelling challenge dispute scrabble proper nouns names two-letter qi za",
+  },
+  {
+    game: "tiles",
+    id: "tiles-peel",
+    title: "Peel",
+    text: [
+      "When every one of your tiles is on the board in a valid grid, press Peel. Every player, you included, then draws one tile from the bunch.",
+      "The room checks your grid when you peel. If a tile is still off the board, the tiles don't all join up, or a run isn't a word, the peel is refused and nobody draws.",
+    ],
+    house: "In the tabletop game a peel is taken on trust and grids are only checked at the end, when a wrong one makes you a \"rotten banana\". Here every peel is checked, so nobody can go out on a grid that doesn't hold up.",
+    words: "draw refused rotten banana check",
+  },
+  {
+    game: "tiles",
+    id: "tiles-dump",
+    title: "Dump",
+    text: [
+      "At any time you can put one tile back in the bunch and draw three in its place. Select the tile, then press Dump.",
+      "A dump needs at least three tiles in the bunch. Nobody else draws when you dump, and a dump cannot be undone.",
+    ],
+    words: "swap exchange trade return tile three",
+  },
+  {
+    game: "tiles",
+    id: "tiles-out",
+    title: "Going out, and winning",
+    text: [
+      "Once the bunch holds fewer tiles than there are players, the next valid peel goes out (\"Bananas!\") and the game ends at once.",
+      "In the plain game, the player who goes out wins. Everyone else is ranked by how few tiles they had left over: tiles off the board, apart from their main grid, or in a run that isn't a word.",
+    ],
+    words: "bananas end finish winner ranking last tiles",
+  },
+  {
+    game: "tiles",
+    id: "tiles-time",
+    title: "The time limit",
+    text: [
+      "A game lasts at most 15 minutes. If nobody has gone out by then, the game ends and boards are judged as they stand.",
+      "In the plain game nobody wins on time; players are ranked by tiles left over, fewest first.",
+    ],
+    house: "The tabletop game has no clock.",
+    words: "timer clock timeout draw tie",
+  },
+  {
+    game: "tiles",
+    id: "tiles-ties",
+    title: "Ties",
+    text: [
+      "In the plain game, players level on tiles left over are separated by who peeled more often.",
+      "In Scrabble mode, players level on points are separated by who had fewer tiles left over.",
+    ],
+    words: "tie break draw equal level",
+  },
+  {
+    game: "tiles",
+    id: "tiles-scrabble",
+    title: "Scrabble mode: scoring",
+    text: [
+      "Letters are worth: 1 point for A E I L N O R S T U; 2 for D G; 3 for B C M P; 4 for F H V W Y; 5 for K; 8 for J X; 10 for Q Z.",
+      "A board is scored as it stands when the game ends. Every real word in your main grid scores the sum of its letters, so a letter that sits in two words counts in both.",
+      "Tiles that are not in a real word in your main grid, and tiles still off the board, each cost their face value.",
+      "Going out earns 25 points. The highest score wins, even if someone else went out.",
+    ],
+    house: "This is Word Tiles scored with letter values, not the board game Scrabble: everyone still builds their own grid at the same time, peels and dumps.",
+    option: "Only when the host turns on Scrabble mode",
+    words: "points values score letter worth bonus",
+  },
+  {
+    game: "tiles",
+    id: "tiles-premiums",
+    title: "Scrabble mode: premium squares",
+    text: [
+      "Some squares are marked. DL doubles and TL triples the letter on it. DW doubles and TW triples every word that runs through it.",
+      "A premium counts whenever a tile sits on it at the end of the game, however long the tile has been there. A word on two word premiums has both applied.",
+      "The pattern is the same for every player and repeats every eight squares.",
+    ],
+    house: "In Scrabble a premium square counts only on the turn a tile is first played on it. Here there are no turns, so it counts for whatever is on it when the game ends.",
+    option: "Only when the host turns on Scrabble mode",
+    words: "double triple letter word bonus square multiplier power-up dl tl dw tw",
+  },
+  {
+    game: "tiles",
+    id: "tiles-red",
+    title: "Red letters are not tiles",
+    text: [
+      "If you type a letter you hold no tile for, it appears as a flat red block so you can see the word you meant. It is not a tile: it is never part of your grid, it scores nothing, and it does not count towards a peel.",
+    ],
+    words: "phantom missing typing keyboard",
+  },
+  {
+    game: "tiles",
+    id: "tiles-shared",
+    title: "Shared letters when moving or returning a word",
+    text: [
+      "When you move a whole word, send it back to your tiles, or take it apart with Backspace, any letter that another word also runs through stays where it is.",
+    ],
+    words: "intersect crossing bank move word undo",
+  },
+  {
+    game: "tiles",
+    id: "tiles-private",
+    title: "What other players can see",
+    text: [
+      "During a game other players see only how many tiles you hold and how many you have placed (and your score in Scrabble mode), never your letters.",
+      "If the host turns on Show boards on the big screen, the big screen shows everyone's board as they play. Every board is shown to everyone when the game ends.",
+    ],
+    words: "hidden secret peek look big screen show boards",
+  },
+  {
+    game: "tiles",
+    id: "tiles-joining",
+    title: "Joining late, leaving, and dropped connections",
+    text: [
+      "Someone who joins while a game is running watches it and plays the next one.",
+      "A player who leaves is out of that game. A player who only loses their connection keeps their tiles, still draws when someone peels, and gets their board back when they return.",
+    ],
+    words: "late disconnect reconnect quit refresh",
+  },
+
+  /* ------------------------------------------------------------------ Drawing Telephone */
+  {
+    game: "telephone",
+    id: "tel-goal",
+    title: "The aim",
+    text: [
+      "Each story starts with a written prompt. The next player draws it, the next guesses what the drawing shows, the next draws that guess, and so on. At the end every story is replayed for the room.",
+      "Points come from the room's votes during the replay. The player with the most points wins.",
+    ],
+    words: "objective how to play gartic telestrations",
+  },
+  {
+    game: "telephone",
+    id: "tel-players",
+    title: "Players and story length",
+    text: [
+      "At least 3 players are needed, and a room holds up to 30.",
+      "The host sets 1 to 6 generations. A generation is one drawing and one guess, so a story has the prompt plus two steps per generation.",
+      "Nobody works on the same story twice in a row. When a story has more steps than there are players, people will come back to it later.",
+    ],
+    words: "minimum maximum rounds generations length",
+  },
+  {
+    game: "telephone",
+    id: "tel-prompts",
+    title: "Opening prompts",
+    text: [
+      "The host chooses whether players write the prompts, the game deals them from a pack, or players may do either (\"Surprise me\").",
+      "A prompt left empty, or not sent in time, is replaced by one from the pack.",
+    ],
+    words: "write pack surprise curated blank",
+  },
+  {
+    game: "telephone",
+    id: "tel-timers",
+    title: "Timers and handing in",
+    text: [
+      "Every round has a timer set by the host. At zero, whatever you have drawn or typed is handed in for you.",
+      "A round ends early as soon as everyone has handed in. Once handed in, a drawing or a guess cannot be changed.",
+    ],
+    words: "deadline time out auto submit late finish early",
+  },
+  {
+    game: "telephone",
+    id: "tel-missing",
+    title: "Players who drop out or join late",
+    text: [
+      "If you are disconnected when a round ends, your step is handed in blank. Miss two rounds in a row while disconnected and you are out of the game; the rest of your steps are skipped and left out of the stories.",
+      "Someone who joins mid-game starts at the next guessing round by writing a prompt, which begins a new story.",
+      "If you leave by mistake you can return to your seat, with your score, from the same device or by joining with the same name.",
+    ],
+    words: "disconnect leave rejoin late joiner blank skipped return",
+  },
+  {
+    game: "telephone",
+    id: "tel-reveal",
+    title: "The reveal",
+    text: [
+      "Stories are replayed one step at a time, with the same step showing on every device. The host (or the big screen) moves it on; the player who started a story can move that story on too.",
+      "Each step stays up for at least 5 seconds. Nobody is told who drew or wrote a step until the story has ended and its votes are counted.",
+    ],
+    words: "replay next pace anonymous author unmask who drew",
+  },
+  {
+    game: "telephone",
+    id: "tel-thumbs",
+    title: "Thumbs",
+    text: [
+      "While a story plays, you can give any step a thumbs up (+1 point to whoever made it) or a thumbs down (−1). You get one thumb per step and can change it until the story ends.",
+      "Votes are counted when the story ends. Votes on your own steps do not count.",
+    ],
+    option: "When voting is set to Thumbs or Thumbs + favourite",
+    words: "vote like dislike reaction points score own",
+  },
+  {
+    game: "telephone",
+    id: "tel-match",
+    title: "Matches",
+    text: [
+      "A guess that follows a drawing can be voted a Match: it got what the drawing was meant to show. The room judges, so different wording or a typo can still be a match.",
+      "It is a match when more than half of the people who voted on that story say so. The drawer and the guesser do not get a say on their own pair.",
+      "A match gives 2 points to the drawer and 2 to the guesser.",
+    ],
+    option: "When voting is set to Thumbs or Thumbs + favourite",
+    words: "correct right guess majority judge same meaning",
+  },
+  {
+    game: "telephone",
+    id: "tel-favourite",
+    title: "The favourite vote",
+    text: [
+      "If the host turns it on, everyone picks one favourite drawing or guess from the whole game after the last story. You cannot pick your own. Each pick is worth 2 points to whoever made it.",
+    ],
+    option: "When voting is set to Favourite only or Thumbs + favourite",
+    words: "final vote best pick",
+  },
+  {
+    game: "telephone",
+    id: "tel-awards",
+    title: "Scores, awards and ties",
+    text: [
+      "Scores run for one game and start again with the next.",
+      "Awards go to the most thumbs up, the most thumbs down, the best artist and best guesser (most matches), and the crowd favourite.",
+      "There is no tie-break: players level on points share the place, and players level for an award share it.",
+    ],
+    words: "winner ranking draw equal tie-break",
+  },
+  {
+    game: "telephone",
+    id: "tel-family",
+    title: "Family mode",
+    text: ["With family mode on, rude words are filtered out of names, prompts, guesses and comments."],
+    option: "When the host turns on Family mode",
+    words: "swearing filter kids profanity",
+  },
+
+  /* ------------------------------------------------------------------ both */
+  {
+    game: "telephone",
+    id: "room-host",
+    title: "The host, and choosing the game",
+    text: [
+      "The big screen is the host whenever one is connected; otherwise the first player to join is. The host changes settings, starts games and can remove players.",
+      "In the lobby each player has one vote for the next game. Start plays the game with the most votes. A tie is settled at random between the tied games, and with no votes at all the room plays Drawing Telephone.",
+    ],
+    words: "vote game choose pick kick remove big screen tie random lobby",
+  },
+  {
+    game: "tiles",
+    id: "room-host-tiles",
+    title: "The host, and choosing the game",
+    text: [
+      "The big screen is the host whenever one is connected; otherwise the first player to join is. The host changes settings, starts games and can remove players.",
+      "In the lobby each player has one vote for the next game. Start plays the game with the most votes. A tie is settled at random between the tied games, and with no votes at all the room plays Drawing Telephone.",
+    ],
+    words: "vote game choose pick kick remove big screen tie random lobby",
+  },
+];
+
+/** Lower-case words of a search, with punctuation dropped. */
+export function searchTerms(query: string): string[] {
+  return query.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w !== "");
+}
+
+/**
+ * The rules that answer a search: every word typed must appear (as the start of a word) in the rule's title,
+ * text, notes or extra search terms. With nothing typed, all the rules of `game`. Title matches come first.
+ */
+export function findRules(query: string, game: GameId, rules: readonly Rule[] = RULES): Rule[] {
+  const terms = searchTerms(query);
+  if (terms.length === 0) return rules.filter((r) => r.game === game);
+  const hay = (r: Rule): string => ` ${[r.title, ...r.text, r.house ?? "", r.option ?? "", r.words ?? ""].join(" ").toLowerCase().replace(/[^a-z0-9]+/g, " ")}`;
+  const hits = rules.filter((r) => {
+    const text = hay(r);
+    return terms.every((t) => text.includes(` ${t}`));
+  });
+  const inTitle = (r: Rule): boolean => terms.some((t) => ` ${r.title.toLowerCase()}`.includes(` ${t}`));
+  // The current game's rules first, then title matches.
+  return hits.sort((a, b) => Number(b.game === game) - Number(a.game === game) || Number(inTitle(b)) - Number(inTitle(a)));
+}

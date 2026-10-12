@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DrawingSchema } from "./drawing.js";
+import { GameIdSchema } from "./games.js";
 import { LIMITS } from "./limits.js";
 import { SettingsSchema } from "./settings.js";
 import {
@@ -16,9 +17,10 @@ import {
   StoryStepSchema,
   TaskSchema,
 } from "./state.js";
+import { TileSchema, TilesGridSchema, TilesRefusalSchema } from "./tiles.js";
 
 /** Bump on any incompatible change. A client on an older version is asked to refresh. */
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 5;
 
 const v = z.literal(PROTOCOL_VERSION);
 const msg = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
@@ -37,6 +39,9 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   /** Clock sync: a few round-trips on join and reconnect. */
   msg("timeSync", { clientSent: z.number() }),
   msg("updateSettings", { settings: SettingsSchema.partial() }),
+  /** In the lobby: this player's pick for the next game (null takes the vote back). */
+  msg("voteGame", { game: GameIdSchema.nullable() }),
+  /** The host starts the game with the most votes (a tie is settled at random). */
   msg("startGame", {}),
   msg("submitPrompt", {
     round: z.number().int().min(0),
@@ -57,6 +62,12 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   msg("kick", { player: PlayerIdSchema }),
   msg("leave", {}),
   msg("playAgain", {}),
+  /** Word tiles: saves where this player's tiles sit (sent as they move them, so a refresh or the results show it). */
+  msg("tilesGrid", { grid: TilesGridSchema }),
+  /** Word tiles: "Peel!" — every tile is in one grid of real words, so everyone draws a tile. With the bunch run out, it wins. */
+  msg("tilesPeel", { grid: TilesGridSchema }),
+  /** Word tiles: "Dump!" — puts one tile back in the bunch and draws three. */
+  msg("tilesDump", { tile: z.number().int().min(0) }),
   /** Testing: the host adds a computer player to the lobby (it prompts, draws, guesses and votes by itself). */
   msg("addBot", {}),
   /** Testing: the host removes every computer player from the lobby. */
@@ -104,6 +115,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
   }),
   msg("phase", {
     phase: PhaseSchema,
+    /** The game being played; null in the lobby. */
+    game: GameIdSchema.nullable(),
     round: z.number().int().min(0),
     totalRounds: z.number().int().min(0),
     deadline: z.number().nullable(),
@@ -134,6 +147,30 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     scores: z.array(ScoreLineSchema),
     awards: z.array(z.object({ award: AwardSchema, players: z.array(PlayerIdSchema), count: z.number().int() })),
     favourites: z.array(z.object({ step: StepIdSchema, votes: z.number().int() })),
+  }),
+  /** Word tiles, to one player: their tiles (all of them), the grid the room has saved for them, and the tiles just drawn. */
+  msg("tilesHand", { tiles: z.array(TileSchema), grid: TilesGridSchema, drew: z.array(z.number().int().min(0)) }),
+  /** Word tiles, to everyone: how each player is doing (never their letters) and who peeled last. */
+  msg("tilesProgress", {
+    bunch: z.number().int().min(0),
+    /** `score` is the board's worth so far in Scrabble mode, and null otherwise. */
+    players: z.array(z.object({ player: PlayerIdSchema, tiles: z.number().int().min(0), placed: z.number().int().min(0), peels: z.number().int().min(0), score: z.number().int().nullable() })),
+    peel: z.object({ player: PlayerIdSchema, at: z.number() }).nullable(),
+  }),
+  /** Word tiles, to a player after each save of their layout: the runs on their board that aren't in the word list. */
+  msg("tilesWords", { bad: z.array(z.string()), score: z.number().int().nullable() }),
+  /** Word Tiles, to big screens when the host has turned it on: every player's board as it stands. */
+  msg("tilesBoards", { boards: z.array(z.object({ player: PlayerIdSchema, tiles: z.array(TileSchema), grid: TilesGridSchema })) }),
+  /** Word tiles, to the player whose peel was refused. `words` lists the runs that aren't words. */
+  msg("tilesRefused", { reason: TilesRefusalSchema, words: z.array(z.string()) }),
+  /** Word tiles: the game is over. Boards are in finishing order; `left` counts tiles not in a grid of real words. */
+  msg("tilesResults", {
+    /** Who won: whoever went out, or in Scrabble mode whoever scored most (null when nobody did either). */
+    winner: PlayerIdSchema.nullable(),
+    /** Who went out, if anyone. */
+    out: PlayerIdSchema.nullable(),
+    reason: z.enum(["bananas", "time"]),
+    boards: z.array(z.object({ player: PlayerIdSchema, tiles: z.array(TileSchema), grid: TilesGridSchema, left: z.number().int().min(0), bad: z.array(z.string()), score: z.number().int().nullable() })),
   }),
   msg("commentPosted", { from: PlayerIdSchema, name: z.string(), text: z.string(), at: z.number() }),
   msg("reactionsPosted", { counts: z.record(EmojiSchema, z.number().int()) }),

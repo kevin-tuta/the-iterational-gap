@@ -82,11 +82,11 @@ async function scribble(p: Page): Promise<void> {
 try {
   /* ---------------------------------------------------------------- solo start from the home page */
   const phone = await open({ ...devices["iPhone 13"] }, origin);
-  await phone.getByRole("button", { name: "Play solo with bots" }).click();
-  await phone.waitForURL(/\/SLWB\?bots=3$/);
+  await phone.getByRole("button", { name: "Try Drawing Telephone with bots" }).click();
+  await phone.waitForURL(/\/SLWB\?game=telephone&bots=3$/);
   await phone.getByLabel("Your name").fill("Kevin");
   await phone.getByRole("button", { name: "Join room" }).click();
-  check(await eventually(async () => (await phone.locator(".tag.bot").count()) === 3), "Play solo with bots: three bots join the host's lobby");
+  check(await eventually(async () => (await phone.locator(".tag.bot").count()) === 3), "Try Drawing Telephone with bots: three bots join the host's lobby");
   check(await eventually(async () => new URL(phone.url()).search === ""), "...and the ?bots link is tidied away (a refresh won't add more)");
   check(!(await phone.getByRole("button", { name: "Start game" }).isDisabled()), "Start is enabled with one person and three bots");
 
@@ -236,7 +236,7 @@ try {
   const meId = entry.room.state.players.find((p) => !p.bot)!.id;
   for (const [conn, ws] of entry.sockets) {
     if (entry.room.state.conns[conn] !== undefined) {
-      ws.send(JSON.stringify({ v: PROTOCOL_VERSION, type: "phase", phase: "draw", round: 3, totalRounds: 5, deadline: entry.room.state.deadline, task: entry.room.state.conns[conn] === meId ? { kind: "draw", text: prompt } : null }));
+      ws.send(JSON.stringify({ v: PROTOCOL_VERSION, type: "phase", phase: "draw", game: "telephone", round: 3, totalRounds: 5, deadline: entry.room.state.deadline, task: entry.room.state.conns[conn] === meId ? { kind: "draw", text: prompt } : null }));
     }
   }
   check(deadline > entry.room.state.deadline, "(test) deadline pulled in");

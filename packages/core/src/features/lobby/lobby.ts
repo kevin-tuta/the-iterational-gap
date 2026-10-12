@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, LIMITS, SettingsSchema, type Settings } from "@dtg/protocol";
+import { DEFAULT_SETTINGS, GAME_MIN_PLAYERS, LIMITS, SettingsSchema, leadingGames, type Settings } from "@dtg/protocol";
 import { prepareText, uniqueName } from "../../lib/text/sanitize.js";
 import type { Ctx, Feature } from "../../shared/context.js";
 import { token } from "../../shared/rng.js";
@@ -63,9 +63,20 @@ export const lobby: Feature = {
       const s = ctx.state;
       if (!canHost(s, from)) return ctx.error(from.conn, "notHost", "Only the host can change settings");
       if (s.phase !== "lobby") return ctx.error(from.conn, "wrongPhase", "Settings can only change in the lobby");
-      const merged = SettingsSchema.safeParse({ ...s.settings, ...stripUndefined(msg.settings) });
+      // Rooms saved before a setting existed get its default.
+      const merged = SettingsSchema.safeParse({ ...DEFAULT_SETTINGS, ...s.settings, ...stripUndefined(msg.settings) });
       if (!merged.success) return ctx.error(from.conn, "badMessage", "Invalid settings");
       s.settings = merged.data;
+      ctx.broadcast(roomUpdate(s));
+    },
+
+    voteGame(ctx, from, msg) {
+      const s = ctx.state;
+      if (!from.player) return ctx.error(from.conn, "notAllowed", "Only players vote");
+      if (s.phase !== "lobby") return ctx.error(from.conn, "wrongPhase", "Voting is open in the lobby");
+      const votes = (s.votes ??= {});
+      if (msg.game === null) delete votes[from.player.id];
+      else votes[from.player.id] = msg.game;
       ctx.broadcast(roomUpdate(s));
     },
 
@@ -73,8 +84,17 @@ export const lobby: Feature = {
       const s = ctx.state;
       if (!canHost(s, from)) return ctx.error(from.conn, "notHost", "Only the host can start");
       if (s.phase !== "lobby") return ctx.error(from.conn, "wrongPhase", "The game has already started");
-      if (playingPlayers(s).length < LIMITS.minPlayers) return ctx.error(from.conn, "tooFewPlayers", `At least ${LIMITS.minPlayers} players are needed`);
-      ctx.emit({ type: "gameStarting" });
+      // The game with the most votes plays; a tie is settled at random among the tied games that have enough players.
+      const playing = playingPlayers(s);
+      const leaders = leadingGames(playing.flatMap((p) => s.votes?.[p.id] ?? []));
+      const ready = leaders.filter((g) => playing.length >= GAME_MIN_PLAYERS[g]);
+      if (ready.length === 0) {
+        const need = Math.min(...leaders.map((g) => GAME_MIN_PLAYERS[g]));
+        return ctx.error(from.conn, "tooFewPlayers", `At least ${need} players are needed`);
+      }
+      const game = ready.length === 1 ? ready[0]! : ready[ctx.rng.int(ready.length)]!;
+      s.gameId = game;
+      ctx.emit({ type: "gameStarting", game });
     },
 
     kick(ctx, from, msg) {
@@ -191,6 +211,7 @@ export const lobby: Feature = {
       p.connected = false;
       if (s.phase === "lobby") s.players = s.players.filter((x) => x.id !== e.player);
       else p.status = "left";
+      if (s.votes) delete s.votes[e.player];
       if (s.hostId === e.player) passHost(ctx);
       ctx.broadcast(roomUpdate(s));
     },
@@ -205,6 +226,7 @@ export const lobby: Feature = {
         if (p.avatar.kind === "selfie") p.avatar = { kind: "none" };
       }
       s.game = null;
+      s.gameId = null;
       setPhase(ctx, "lobby", null);
       ctx.broadcast(roomUpdate(s));
     },

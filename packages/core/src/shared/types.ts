@@ -1,4 +1,4 @@
-import type { Avatar, Drawing, Emoji, Phase, PlayerId, Reaction, Settings, StepId } from "@dtg/protocol";
+import type { Avatar, Drawing, Emoji, GameId, Phase, PlayerId, Reaction, Settings, StepId, Tile, TileCell } from "@dtg/protocol";
 
 /**
  * The whole room state. Plain JSON (no Maps, Sets or classes) so an adapter can persist it
@@ -31,8 +31,37 @@ export interface RoomState {
   screenConns?: Record<string, string>;
   /** The big screen that hosts (one does whenever one is connected); then `hostId` is null. */
   hostScreen?: string | null;
+  /** Each player's pick for the next game (absent in rooms saved before there was a choice). */
+  votes?: Record<PlayerId, GameId>;
+  /** The game being played; null or absent in the lobby. `game` below is Drawing Telephone's own state. */
+  gameId?: GameId | null;
+  /** The word tile game's state while one is being played or its results are showing. */
+  tiles?: TilesState | null;
   /** Testing bots: what each bot will do next and when (absent in rooms saved before bots existed). */
   bots?: BotsState;
+}
+
+/** The word tile game: each player races to fit all their tiles into their own grid of words. */
+export interface TilesState {
+  /** Letters still to be drawn (taken from the end). */
+  bunch: string[];
+  /** Id for the next tile drawn. */
+  nextTile: number;
+  /** Players in the game. */
+  players: PlayerId[];
+  hands: Record<PlayerId, Tile[]>;
+  /** Where each player last said their tiles sit. */
+  grids: Record<PlayerId, TileCell[]>;
+  peels: Record<PlayerId, number>;
+  lastPeel: { player: PlayerId; at: number } | null;
+  /** Scrabble mode (set from the host's settings when the game starts): boards are scored and the best score wins. */
+  scrabble?: boolean;
+  /** Big screens get every board as it changes. */
+  showBoards?: boolean;
+  /** Set when the game ends: who went out, or nobody when time ran out. */
+  over: { winner: PlayerId | null; reason: "bananas" | "time" } | null;
+  /** Testing bots: moves each has made, so every next move is a new task. */
+  botMoves?: Record<PlayerId, number>;
 }
 
 /** A bot's next move: `key` names the task ("r3" = round 3, "v2" = votes on story 2, "fav") so it is done once per game. */

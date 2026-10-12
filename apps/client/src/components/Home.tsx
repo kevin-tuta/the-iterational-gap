@@ -1,16 +1,22 @@
 import { useState, type FormEvent } from "react";
+import { GAMES, GAME_MIN_PLAYERS, type GameId } from "@dtg/protocol";
 import { createRoom } from "../api.js";
 import { cleanCodeInput, navigate, playerPath, screenPath } from "../route.js";
 import { S } from "../strings.js";
 import { Icon } from "./Icon.js";
+import { RuleBookButton } from "./RuleBook.js";
 
+/** Bots that join a "try it on your own" room: enough for the game to start and feel like a game. */
+const SOLO_BOTS: Record<GameId, number> = { telephone: 3, tiles: 2 };
+
+/** The front page: join a room, start one, or try any of the games alone. Which game a room plays is voted on in its lobby. */
 export function Home() {
   const [code, setCode] = useState("");
-  const [busy, setBusy] = useState<"play" | "screen" | "solo" | null>(null);
+  const [busy, setBusy] = useState<"play" | "screen" | GameId | null>(null);
   const [error, setError] = useState<string | null>(null);
   const ready = code.length === 4;
 
-  const create = async (as: "play" | "screen" | "solo"): Promise<void> => {
+  const create = async (as: "play" | "screen" | GameId): Promise<void> => {
     setBusy(as);
     setError(null);
     const result = await createRoom();
@@ -19,7 +25,9 @@ export function Home() {
       setError(result.reason === "rateLimited" ? S.home.createRateLimited : S.home.createFailed);
       return;
     }
-    navigate(as === "screen" ? screenPath(result.code) : as === "solo" ? `${playerPath(result.code)}?bots=3` : playerPath(result.code));
+    if (as === "screen") navigate(screenPath(result.code));
+    else if (as === "play") navigate(playerPath(result.code));
+    else navigate(`${playerPath(result.code)}?game=${as}&bots=${SOLO_BOTS[as]}`);
   };
 
   const join = (e: FormEvent): void => {
@@ -90,13 +98,36 @@ export function Home() {
           ) : null}
         </section>
 
-        <section className="card">
-          <h2 className="card-title">{S.home.soloTitle}</h2>
-          <p className="muted">{S.home.soloBody}</p>
-          <button type="button" className="btn ghost" disabled={busy !== null} onClick={() => void create("solo")}>
-            <Icon name="bot" />
-            {busy === "solo" ? S.home.creating : S.home.soloPlay}
-          </button>
+        <section className="card" aria-labelledby="games-title">
+          <h2 id="games-title" className="card-title">
+            {S.games.title}
+          </h2>
+          <ul className="game-menu">
+            {GAMES.map((g) => (
+              <li key={g} className="game-item">
+                <span className="game-item-name">{S.games.names[g]}</span>
+                <span className="muted small">{S.games.blurbs[g]}</span>
+                <span className="lbl">{S.games.players(GAME_MIN_PLAYERS[g])}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="muted small">{S.games.voteHint}</p>
+          <RuleBookButton game={GAMES[0]} />
+        </section>
+
+        <section className="card" aria-labelledby="test-title">
+          <h2 id="test-title" className="card-title">
+            {S.games.testTitle}
+          </h2>
+          <p className="muted">{S.games.testBody}</p>
+          <div className="stack">
+            {GAMES.map((g) => (
+              <button key={g} type="button" className="btn ghost" disabled={busy !== null} onClick={() => void create(g)}>
+                <Icon name="bot" />
+                {busy === g ? S.home.creating : S.games.test(S.games.names[g])}
+              </button>
+            ))}
+          </div>
         </section>
       </div>
     </main>

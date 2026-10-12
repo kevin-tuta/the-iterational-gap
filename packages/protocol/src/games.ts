@@ -1,0 +1,34 @@
+import { z } from "zod";
+import { LIMITS } from "./limits.js";
+
+/** The games a room can play, in menu order. Players vote in the lobby and the host starts the leader. */
+export const GAMES = ["telephone", "tiles"] as const;
+export const GameIdSchema = z.enum(GAMES);
+export type GameId = z.infer<typeof GameIdSchema>;
+
+/** Fewest players each game can start with (testing bots count). */
+export const GAME_MIN_PLAYERS: Record<GameId, number> = {
+  telephone: LIMITS.minPlayers,
+  tiles: 1,
+};
+
+/** The game a room plays when nobody has voted. */
+export const DEFAULT_GAME: GameId = GAMES[0];
+
+/** Votes per game, from each voter's pick. */
+export function countGameVotes(votes: readonly GameId[]): Record<GameId, number> {
+  const counts = Object.fromEntries(GAMES.map((g) => [g, 0])) as Record<GameId, number>;
+  for (const v of votes) counts[v]++;
+  return counts;
+}
+
+/**
+ * The games in the lead, in menu order: one game, or several when they tie (the room then picks one of
+ * them at random). With no votes at all it is the default game.
+ */
+export function leadingGames(votes: readonly GameId[]): GameId[] {
+  if (votes.length === 0) return [DEFAULT_GAME];
+  const counts = countGameVotes(votes);
+  const top = Math.max(...GAMES.map((g) => counts[g]));
+  return GAMES.filter((g) => counts[g] === top);
+}

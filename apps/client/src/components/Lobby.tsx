@@ -1,12 +1,13 @@
 import { useCallback, useState } from "react";
-import { LIMITS, type PlayerId, type PublicPlayer, type Settings } from "@dtg/protocol";
-import { hostOf, isHost, playingPlayers, presentPlayers, screenHosts, type RoomView } from "../room-state.js";
+import type { GameId, PlayerId, PublicPlayer, Settings } from "@dtg/protocol";
+import { hostOf, isHost, playersNeeded, presentPlayers, screenHosts, type RoomView } from "../room-state.js";
 import { S } from "../strings.js";
 import type { JoinBase } from "../use-join-base.js";
 import { Avatar } from "./Avatar.js";
 import { ConfirmButton } from "./ConfirmButton.js";
 import { Icon } from "./Icon.js";
 import { FullscreenButton } from "./FullscreenButton.js";
+import { GameVote, startNote } from "./GameVote.js";
 import { InviteSheet } from "./InviteSheet.js";
 import { SettingsSheet } from "./SettingsSheet.js";
 import { SettingsSummary } from "./SettingsSummary.js";
@@ -16,6 +17,7 @@ interface LobbyProps {
   view: RoomView;
   joinBase: JoinBase;
   onStart: () => void;
+  onVote: (game: GameId | null) => void;
   onKick: (player: PlayerId) => void;
   onLeave: () => void;
   onSettings: (settings: Partial<Settings>) => void;
@@ -23,8 +25,8 @@ interface LobbyProps {
   onRemoveBots: () => void;
 }
 
-/** The player's lobby: who is here (live), the settings, and either Start (host) or a waiting note. */
-export function Lobby({ code, view, joinBase, onStart, onKick, onLeave, onSettings, onAddBot, onRemoveBots }: LobbyProps) {
+/** The player's lobby: who is here (live), the vote for the next game, the settings, and either Start (host) or a waiting note. */
+export function Lobby({ code, view, joinBase, onStart, onVote, onKick, onLeave, onSettings, onAddBot, onRemoveBots }: LobbyProps) {
   const [inviting, setInviting] = useState(false);
   const [editing, setEditing] = useState(false);
   // Stable callbacks: the sheets focus their close button when these change, which must not happen on every roster update.
@@ -33,7 +35,7 @@ export function Lobby({ code, view, joinBase, onStart, onKick, onLeave, onSettin
   const imHost = isHost(view);
   const host = hostOf(view);
   const present = presentPlayers(view);
-  const need = Math.max(0, LIMITS.minPlayers - playingPlayers(view).length);
+  const need = playersNeeded(view);
   const offline = present.filter((p) => !p.connected).length;
 
   return (
@@ -64,6 +66,8 @@ export function Lobby({ code, view, joinBase, onStart, onKick, onLeave, onSettin
         </ul>
       </section>
 
+      <GameVote view={view} onVote={onVote} />
+
       <section className="settings-block" aria-label={S.settings.title}>
         <SettingsSummary view={view} />
         {imHost ? (
@@ -81,7 +85,7 @@ export function Lobby({ code, view, joinBase, onStart, onKick, onLeave, onSettin
               {S.lobby.start}
             </button>
             <p className="muted small foot-note" aria-live="polite">
-              {need > 0 ? S.lobby.needMore(need) : offline > 0 ? S.lobby.offlineNote(offline) : "\u00A0"}
+              {need > 0 ? startNote(view) : offline > 0 ? S.lobby.offlineNote(offline) : startNote(view)}
             </p>
           </>
         ) : (

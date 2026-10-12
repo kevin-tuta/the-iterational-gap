@@ -1,7 +1,7 @@
 # Build checklist
 
 Ticked items are built and pass their tests. Milestones follow the Coding Plan; each ends with a
-gate that must pass before the next one starts. Last updated: 2026-10-10 (play screens and testing bots).
+gate that must pass before the next one starts. Last updated: 2026-10-12 (game menu, voting and Word Tiles).
 
 To try milestone 2 on your devices, open the Drawing Lab page (or `apps/drawing-lab/dist/drawing-lab.html`).
 
@@ -121,6 +121,33 @@ Client pass:
 - [x] Next only after a step has been up 5 seconds (countdown on the button)
 - [x] Time-lapse of a still drawing about 1.5 s
 - [x] Lofi music theme (synthesized; Lofi Girl's own tracks aren't licensed for this) and reverb on all themes
+
+## Game menu and Word Tiles (requested 2026-10-12)
+
+- [x] Home page lists the games; a room's lobby is where players vote, and Start plays the game with the most votes (tie: random among the tied; no votes: Drawing Telephone)
+- [x] Votes show live on every phone and on the big screen, with who voted for what and what Start will play
+- [x] "Try … with bots" on the home page for each game: a room with bots, already voted for that game
+- [x] Word Tiles (Bananagrams rules): hands of 21/15/11, Peel, Dump (one back, three drawn), first to go out when the bunch has fewer tiles than players
+- [x] Words checked by the room at every peel against ENABLE (168,551 words of 2–15 letters); refused runs are named and marked on the board
+- [x] Phone board: drag tiles or tap a tile then a square, three square sizes, layout saved to the room (a refresh restores it)
+- [x] Typing: tap a square (or a tile) for a cursor with its direction shown; type to lay tiles; Tab or a second tap turns it; Backspace takes one back (never past the start of the word being typed); Esc takes the whole word back; Enter finishes
+- [x] Arrow keys move the cursor; typing a letter on a tile replaces it (its own letter builds off it); with the cursor along a word, Backspace takes the word apart from its far end (shared letters stay)
+- [x] Undo (button on the board, Ctrl+Z or Cmd+Z): steps back through the last 100 changes to the board
+- [x] A typed letter you hold no tile for still appears, as a flat red block that is not a tile, with a red note
+- [x] Tapping a tile of a word starts the cursor across that word (building off it); tap again or Tab to pick the word itself: drag it to move it whole, or **To bank** (or Delete) to return it; letters another word shares stay put
+- [x] Words the list doesn't know are marked as you build: a yellow border and a "?" on the right-most tile (across) or top-most (down)
+- [x] Board looks, chosen per device: Classic, Wood, Quartz, Marble, Lava
+- [x] Big screen: bunch, clock and everyone's progress during play (never letters); every board at the end
+- [x] Testing bots play Word Tiles by the real rules (they build grids, peel and dump)
+- [x] Automated: voting, dealing, peel refusals, dump, going out, time-out, reconnect, late joiners and whole bot games (unit tests)
+- [x] Host setting: the big screen shows every board live (off by default; phones never get other players' letters)
+- [x] Host setting: Scrabble mode. Letter values on the tiles, premium squares (DL, TL, DW, TW) repeating every 8 squares, a live score, +25 for going out, highest score wins
+- [x] Rule book on the home page and every results screen: both games' rules as the app plays them, keyword search, house rules and option-only rules labelled, and "Check a word" against the server's word list
+- [x] The app is called Game Room (home page, tab title, installed app name)
+- [x] The settings sheet and the lobby's summary show only the next-up game's settings (on a tied vote the host picks which tied game to set up), then the room's own: family mode and testing bots
+- [x] Browser checks (`pnpm client:e2e`) pass after the home page change
+- [ ] A Word Tiles browser check, and a look at the five board looks on real screens
+- [ ] **Gate:** you play Word Tiles on your phone (dragging on a real touch screen) and with a few people
 
 ## Milestone 6 — Extras
 

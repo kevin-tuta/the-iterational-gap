@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DrawingSchema } from "./drawing.js";
+import { GameIdSchema } from "./games.js";
 import { LIMITS } from "./limits.js";
 import { SettingsSchema } from "./settings.js";
 
@@ -24,7 +25,8 @@ export const AvatarSchema = z.discriminatedUnion("kind", [
 ]);
 export type Avatar = z.infer<typeof AvatarSchema>;
 
-export const PHASES = ["lobby", "prompts", "draw", "guess", "reveal", "unmask", "favourite", "results"] as const;
+/** `lobby` and `results` are shared by every game; the rest belong to one game ("tiles" is the word tile game's playing phase). */
+export const PHASES = ["lobby", "prompts", "draw", "guess", "reveal", "unmask", "favourite", "tiles", "results"] as const;
 export const PhaseSchema = z.enum(PHASES);
 export type Phase = z.infer<typeof PhaseSchema>;
 
@@ -37,6 +39,8 @@ export const PublicPlayerSchema = z.object({
   status: z.enum(["playing", "waiting", "left"]),
   /** A computer player added for testing. */
   bot: z.boolean().optional(),
+  /** The game this player voted for in the lobby, if any. */
+  vote: GameIdSchema.optional(),
 });
 export type PublicPlayer = z.infer<typeof PublicPlayerSchema>;
 
@@ -83,6 +87,8 @@ export type ScoreLine = z.infer<typeof ScoreLineSchema>;
 
 export const RoomSnapshotSchema = z.object({
   phase: PhaseSchema,
+  /** The game being played; null in the lobby. */
+  game: GameIdSchema.nullable(),
   players: z.array(PublicPlayerSchema),
   hostId: PlayerIdSchema.nullable(),
   /** The big screen that hosts (it does whenever one is connected); then `hostId` is null. */

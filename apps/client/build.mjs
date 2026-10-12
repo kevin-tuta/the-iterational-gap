@@ -26,7 +26,7 @@ const page = (script) => `<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#111214">
 <meta name="color-scheme" content="dark">
-<title>Drawing Telephone</title>
+<title>Game Room</title>
 <link rel="icon" href="${favicon}">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes">
@@ -65,8 +65,8 @@ const options = {
 const iconSvg =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#FF7A45"/><path d="M150 370l16-80 144-144 64 64-144 144z" fill="none" stroke="#111214" stroke-width="30" stroke-linejoin="round"/></svg>';
 const manifest = {
-  name: "Drawing Telephone",
-  short_name: "Drawing Tel.",
+  name: "Game Room",
+  short_name: "Game Room",
   start_url: "/",
   display: "fullscreen",
   orientation: "any",

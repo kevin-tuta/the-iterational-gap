@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { REVEAL_MIN_SHOW_MS, votingHasFavourite, votingHasReactions, type PlayerId, type Reaction, type StepId, type StoryStep } from "@dtg/protocol";
 import { toPerf, useTimeLeft } from "../game-hooks.js";
 import { hostOf, isHost, playerName, screenHosts, type RoomView, type StoryView } from "../room-state.js";
+import { RuleBookButton } from "./RuleBook.js";
 import { S } from "../strings.js";
 import type { UseRoom } from "../use-room.js";
 import { Avatar } from "./Avatar.js";
@@ -347,6 +348,7 @@ export function ResultsScreen({ room, onLeave }: { room: UseRoom; onLeave: () =>
         ) : (
           <p className="waiting">{playAgainLine(view)}</p>
         )}
+        <RuleBookButton game="telephone" />
         <ConfirmButton className="linkish centered" label={<><Icon name="leave" size={16} /> {S.lobby.leave}</>} armedLabel={S.lobby.leaveConfirm} onConfirm={onLeave} />
       </footer>
     </main>
@@ -463,6 +465,7 @@ export function BigResults({ view, onPlayAgain }: { view: RoomView; onPlayAgain:
     <main className="big-game">
       <header className="big-head">
         <h1 className="big-title">{S.game.resultsTitle}</h1>
+        <RuleBookButton game="telephone" className="btn ghost big-rules" />
         {onPlayAgain ? (
           <button type="button" className="btn primary big-next" onClick={onPlayAgain}>
             {S.game.playAgain}

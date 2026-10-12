@@ -1,6 +1,7 @@
 import {
   BLANK_DRAWING,
   DEADLINE_GRACE_MS,
+  DEFAULT_SETTINGS,
   type Phase,
   type PlayerId,
   type PublicPlayer,
@@ -24,11 +25,14 @@ export function connsOf(state: RoomState, player: PlayerId): string[] {
 }
 
 export function publicPlayers(state: RoomState): PublicPlayer[] {
-  return state.players.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, connected: p.connected, status: p.status, ...(p.bot ? { bot: true } : {}) }));
+  return state.players.map((p) => {
+    const vote = state.votes?.[p.id];
+    return { id: p.id, name: p.name, avatar: p.avatar, connected: p.connected, status: p.status, ...(p.bot ? { bot: true } : {}), ...(vote ? { vote } : {}) };
+  });
 }
 
 export function roomUpdate(state: RoomState): ServerMessageBody {
-  return { type: "roomUpdate", players: publicPlayers(state), hostId: state.hostId, hostScreen: state.hostScreen ?? null, settings: state.settings };
+  return { type: "roomUpdate", players: publicPlayers(state), hostId: state.hostId, hostScreen: state.hostScreen ?? null, settings: { ...DEFAULT_SETTINGS, ...state.settings } };
 }
 
 /** The connection id → big screen id map lives in `conns` as null; screens keep their own list of connections. */
@@ -51,10 +55,11 @@ export function canHost(state: RoomState, from: Sender): boolean {
 export function snapshot(state: RoomState): RoomSnapshot {
   return {
     phase: state.phase,
+    game: state.gameId ?? null,
     players: publicPlayers(state),
     hostId: state.hostId,
     hostScreen: state.hostScreen ?? null,
-    settings: state.settings,
+    settings: { ...DEFAULT_SETTINGS, ...state.settings },
     round: state.game?.round ?? 0,
     totalRounds: state.game?.totalRounds ?? 0,
     deadline: state.deadline,
@@ -132,6 +137,7 @@ export function phaseMessage(state: RoomState, player: PlayerId | null): ServerM
   return {
     type: "phase",
     phase: state.phase,
+    game: state.gameId ?? null,
     round: state.game?.round ?? 0,
     totalRounds: state.game?.totalRounds ?? 0,
     deadline: state.deadline,

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { LIMITS } from "@dtg/protocol";
-import { botCount, isHost, owesWork } from "../room-state.js";
+import { GAMES, LIMITS, type GameId } from "@dtg/protocol";
+import { botCount, isHost, myVote, owesWork } from "../room-state.js";
 import { lookupRoom, type LookupResult } from "../api.js";
 import { navigate } from "../route.js";
 import { forgetSeat, loadLastName, recallSeat, saveLastName, sessionSeat } from "../seat.js";
@@ -11,6 +11,7 @@ import { useWakeLock } from "../use-wake-lock.js";
 import { Lobby } from "./Lobby.js";
 import { FavouriteScreen, ResultsScreen, StoryFlow } from "./RevealScreens.js";
 import { DrawScreen, GuessScreen, PromptScreen, WaitScreen } from "./TaskScreens.js";
+import { TilesResultsScreen, TilesScreen } from "./TilesScreens.js";
 import { ReconnectBanner, Toast } from "./Feedback.js";
 import { FatalScreen, Message, Page, Splash, goHome } from "./Screens.js";
 
@@ -135,16 +136,31 @@ function NameForm({ code, onSubmit }: { code: string; onSubmit: (name: string) =
   );
 }
 
-/** `/ABCD?bots=3` (from "Play solo with bots"): once this device is the host in the lobby, add that many bots, once. */
-function useSoloBots(room: UseRoom): void {
-  const want = useRef<number>(Math.min(8, Number(new URLSearchParams(window.location.search).get("bots")) || 0));
+/**
+ * `/ABCD?game=tiles&bots=2` (from "Try … with bots" on the home page): once this device is in the lobby it
+ * votes for that game, and once it is the host it adds that many bots. Each happens once.
+ */
+function useSoloSetup(room: UseRoom): void {
+  const want = useRef<{ bots: number; game: GameId | null } | null>(null);
+  if (want.current === null) {
+    const q = new URLSearchParams(window.location.search);
+    const game = GAMES.find((g) => g === q.get("game")) ?? null;
+    want.current = { bots: Math.min(8, Number(q.get("bots")) || 0), game };
+  }
   const { view } = room;
   useEffect(() => {
-    if (want.current <= 0 || !view.welcomed || view.phase !== "lobby" || !isHost(view)) return;
-    const missing = want.current - botCount(view);
-    want.current = 0;
-    for (let i = 0; i < missing; i++) room.addBot();
-    window.history.replaceState(null, "", window.location.pathname);
+    const w = want.current;
+    if (!w || !view.welcomed || view.phase !== "lobby" || view.you === null) return;
+    if (w.game !== null) {
+      if (myVote(view) !== w.game) room.voteGame(w.game);
+      w.game = null;
+    }
+    if (w.bots > 0 && isHost(view)) {
+      const missing = w.bots - botCount(view);
+      w.bots = 0;
+      for (let i = 0; i < missing; i++) room.addBot();
+    }
+    if (w.game === null && w.bots <= 0 && window.location.search !== "") window.history.replaceState(null, "", window.location.pathname);
   }, [view, room]);
 }
 
@@ -153,7 +169,7 @@ function PlayerSeat({ code, name }: { code: string; name: string }) {
   const joinBase = useJoinBase();
   const { view } = room;
   useWakeLock(view.welcomed && view.phase !== "lobby");
-  useSoloBots(room);
+  useSoloSetup(room);
 
   if (view.fatal) return <FatalScreen fatal={view.fatal} />;
   if (!view.welcomed) {
@@ -174,6 +190,7 @@ function PlayerSeat({ code, name }: { code: string; name: string }) {
           view={view}
           joinBase={joinBase}
           onStart={room.startGame}
+          onVote={room.voteGame}
           onKick={room.kick}
           onLeave={leave}
           onSettings={room.updateSettings}
@@ -204,12 +221,14 @@ function GameScreen({ room, onLeave }: { room: UseRoom; onLeave: () => void }) {
         if (task.kind === "guess") return <GuessScreen key={`guess-${view.round}`} room={room} drawing={task.drawing} />;
       }
       return <WaitScreen room={room} onLeave={onLeave} />;
+    case "tiles":
+      return <TilesScreen room={room} onLeave={onLeave} />;
     case "reveal":
     case "unmask":
       return view.story ? <StoryFlow key={`story-${view.story.index}`} room={room} /> : <Splash text={S.game.counting} />;
     case "favourite":
       return <FavouriteScreen room={room} />;
     case "results":
-      return <ResultsScreen room={room} onLeave={onLeave} />;
+      return view.game === "tiles" ? <TilesResultsScreen room={room} onLeave={onLeave} /> : <ResultsScreen room={room} onLeave={onLeave} />;
   }
 }

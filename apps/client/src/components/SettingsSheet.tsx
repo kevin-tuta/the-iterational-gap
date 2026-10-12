@@ -1,6 +1,6 @@
-import { useEffect, useRef, type ReactNode } from "react";
-import { LIMITS, PROMPT_PACKS, type PromptSource, type Settings, type VotingMode } from "@dtg/protocol";
-import { botCount, playingPlayers, presentPlayers, type RoomView } from "../room-state.js";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { LIMITS, PROMPT_PACKS, type GameId, type PromptSource, type Settings, type VotingMode } from "@dtg/protocol";
+import { botCount, leadingGamesOf, playingPlayers, presentPlayers, type RoomView } from "../room-state.js";
 import { S } from "../strings.js";
 import { Icon } from "./Icon.js";
 
@@ -63,8 +63,10 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /**
- * The host's settings, as a bottom sheet. Every change goes to the room at once and the sheet shows
- * the room's settings (not a local copy), so what you see is what everyone else sees.
+ * The host's settings, as a bottom sheet: those of the game that's next up (the one in the lead of the
+ * vote; on a tie the host picks which tied game to set up), then the room's own. Every change goes to
+ * the room at once and the sheet shows the room's settings (not a local copy), so what you see is what
+ * everyone else sees.
  */
 export function SettingsSheet(props: { view: RoomView; onChange: (s: Partial<Settings>) => void; onAddBot: () => void; onRemoveBots: () => void; onClose: () => void }) {
   const { view, onChange, onClose } = props;
@@ -73,6 +75,9 @@ export function SettingsSheet(props: { view: RoomView; onChange: (s: Partial<Set
   const playing = playingPlayers(view).length;
   const bots = botCount(view);
   const full = presentPlayers(view).length >= LIMITS.maxPlayers;
+  const leaders = leadingGamesOf(view);
+  const [picked, setPicked] = useState<GameId | null>(null);
+  const game = picked !== null && leaders.includes(picked) ? picked : leaders[0]!;
 
   useEffect(() => {
     closeRef.current?.focus();
@@ -114,8 +119,13 @@ export function SettingsSheet(props: { view: RoomView; onChange: (s: Partial<Set
             <Icon name="close" />
           </button>
         </div>
-        <p className="muted small">{S.settings.editBody}</p>
+        <p className="muted small">
+          {leaders.length > 1 ? S.settings.forTie : S.settings.forGame(S.games.names[game])} {S.settings.editBody}
+        </p>
+        {leaders.length > 1 ? <Segmented label={S.settings.gameLabel} options={leaders} names={S.games.names} value={game} onPick={setPicked} /> : null}
 
+        {game === "telephone" ? (
+          <>
         <Section title={S.settings.roundsLabel}>
           <Stepper
             label={S.settings.generations(s.generations)}
@@ -137,7 +147,27 @@ export function SettingsSheet(props: { view: RoomView; onChange: (s: Partial<Set
         {s.promptSource !== "players" ? <Segmented label={S.settings.packLabel} options={PROMPT_PACKS} names={S.settings.packs} value={s.pack} onPick={(pack) => onChange({ pack })} /> : null}
         <Segmented label={S.settings.votingLabel} options={VOTINGS} names={S.settings.votings} value={s.voting} onPick={(voting) => onChange({ voting })} />
         <p className="muted small">{S.settings.votingHint}</p>
+          </>
+        ) : (
+          <>
+          <label className="toggle-row">
+            <span className="grow">
+              <span className="toggle-title">{S.settings.scrabbleLabel}</span>
+              <span className="muted small block">{S.settings.scrabbleHint}</span>
+            </span>
+            <input type="checkbox" role="switch" className="switch" checked={s.tilesScrabble} onChange={(e) => onChange({ tilesScrabble: e.target.checked })} />
+          </label>
+          <label className="toggle-row">
+            <span className="grow">
+              <span className="toggle-title">{S.settings.showBoardsLabel}</span>
+              <span className="muted small block">{S.settings.showBoardsHint}</span>
+            </span>
+            <input type="checkbox" role="switch" className="switch" checked={s.tilesShowBoards} onChange={(e) => onChange({ tilesShowBoards: e.target.checked })} />
+          </label>
+          </>
+        )}
 
+        <h3 className="lbl settings-room">{S.settings.roomLabel}</h3>
         <label className="toggle-row">
           <span className="grow">
             <span className="toggle-title">{S.settings.familyLabel}</span>

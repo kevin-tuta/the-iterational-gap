@@ -4,6 +4,7 @@ import { textsMatch } from "../lib/text/match.js";
 import type { Rng } from "../shared/rng.js";
 import type { BotsState, PlayerState, RoomState } from "../shared/types.js";
 import { assignmentOf, chainById, latestText, matchInfo, storySteps, taskFor } from "../shared/view.js";
+import { tilesBotMove } from "./tiles-bot.js";
 
 /**
  * Testing bots: computer players the host can add in the lobby so one person can play a whole game.
@@ -27,6 +28,12 @@ function botsState(state: RoomState): BotsState {
 
 /** What a bot owes right now: a key naming the task and how long a person might take over it (ms). */
 function pendingTask(state: RoomState, bot: PlayerState): { key: string; min: number; max: number } | null {
+  if (state.phase === "tiles") {
+    // One move at a time (a word placed, a peel, a dump), paced so a person playing along can keep up.
+    const t = state.tiles;
+    if (!t || t.over || !t.players.includes(bot.id)) return null;
+    return { key: `t${t.botMoves?.[bot.id] ?? 0}`, min: 10_000, max: 20_000 };
+  }
   const game = state.game;
   if (!game) return null;
   if ((state.phase === "prompts" || state.phase === "draw" || state.phase === "guess") && game.roundOpen) {
@@ -98,6 +105,7 @@ export function takeDueBot(state: RoomState, now: number): PlayerState | null {
 
 /** The message a bot sends for its current task, built from the room as it is now. */
 export function botMessage(state: RoomState, bot: PlayerState, rng: Rng): ClientMessageBody | null {
+  if (state.phase === "tiles") return tilesBotMove(state, bot, rng);
   const game = state.game;
   if (!game) return null;
   const task = taskFor(state, bot.id);

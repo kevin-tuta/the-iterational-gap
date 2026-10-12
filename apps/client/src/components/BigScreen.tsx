@@ -1,7 +1,6 @@
 import { useCallback, useState, type CSSProperties } from "react";
-import { LIMITS } from "@dtg/protocol";
 import { joinUrl, readableBase } from "../join-url.js";
-import { hostOf, isScreenHost, playingPlayers, presentPlayers } from "../room-state.js";
+import { hostOf, isScreenHost, playersNeeded, presentPlayers } from "../room-state.js";
 import { S } from "../strings.js";
 import { tileGrid } from "../tile-grid.js";
 import { useJoinBase, type JoinBase } from "../use-join-base.js";
@@ -15,6 +14,8 @@ import { Icon } from "./Icon.js";
 import { QrCode } from "./QrCode.js";
 import { BigFavourite, BigResults, BigRound, BigStory } from "./RevealScreens.js";
 import { FatalScreen, Splash } from "./Screens.js";
+import { GameVote, startNote } from "./GameVote.js";
+import { BigTiles, BigTilesResults } from "./TilesScreens.js";
 import { SoundControl, useRoomSounds } from "./SoundControl.js";
 import { SettingsSheet } from "./SettingsSheet.js";
 import { SettingsSummary } from "./SettingsSummary.js";
@@ -63,7 +64,7 @@ function ScreenLobby({ code, room, joinBase }: { code: string; room: UseRoom; jo
   const { view } = room;
   const present = presentPlayers(view);
   const host = hostOf(view);
-  const need = Math.max(0, LIMITS.minPlayers - playingPlayers(view).length);
+  const need = playersNeeded(view);
   const hosting = isScreenHost(view);
   const [editing, setEditing] = useState(false);
   const closeSettings = useCallback(() => setEditing(false), []);
@@ -145,6 +146,8 @@ function ScreenLobby({ code, room, joinBase }: { code: string; room: UseRoom; jo
             <span className="spinner" aria-hidden="true" />
             {status}
           </p>
+          <GameVote view={view} onVote={null} big />
+          <p className="muted screen-next">{startNote(view)}</p>
           <SettingsSummary view={view} className="settings screen-settings" />
           {hosting ? (
             <div className="screen-host-actions">
@@ -179,8 +182,14 @@ function ScreenInGame({ room }: { room: UseRoom }) {
       return view.story ? <BigStory key={view.story.index} view={view} serverNow={serverNow} onAdvance={room.advanceReveal} /> : <Splash big text={S.game.counting} />;
     case "favourite":
       return <BigFavourite view={view} serverNow={serverNow} />;
+    case "tiles":
+      return <BigTiles view={view} serverNow={serverNow} />;
     case "results":
-      return <BigResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;
+      return view.game === "tiles" ? (
+        <BigTilesResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />
+      ) : (
+        <BigResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />
+      );
     default:
       return null;
   }

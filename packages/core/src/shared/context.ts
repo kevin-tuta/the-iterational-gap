@@ -1,4 +1,4 @@
-import type { ClientMessageOf, ClientMessageType, ErrorCode, PlayerId, ServerMessageBody, StepId } from "@dtg/protocol";
+import type { ClientMessageOf, ClientMessageType, ErrorCode, GameId, PlayerId, ServerMessageBody, StepId } from "@dtg/protocol";
 import type { Rng } from "./rng.js";
 import type { PlayerState, RoomState, ScreenState, VoteRecord } from "./types.js";
 
@@ -18,7 +18,8 @@ export type RoomEvent =
   /** A big screen (re)joined on this connection: it needs the story in progress, if any. */
   | { type: "screenJoined"; conn: string }
   | { type: "playerRemoved"; player: PlayerId; reason: "left" | "kicked" | "gone" }
-  | { type: "gameStarting" }
+  /** The host started the game the room voted for. Each game's features act only on their own. */
+  | { type: "gameStarting"; game: GameId }
   | { type: "roundStarting"; round: number }
   | { type: "roundEnded"; round: number }
   | { type: "roundsComplete" }

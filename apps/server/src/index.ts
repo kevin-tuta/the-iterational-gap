@@ -1,3 +1,4 @@
+import { isWord } from "@dtg/core";
 import { generateRoomCode, normalizeRoomCode, secureInt } from "./codes.js";
 import { RateLimiter } from "./rate-limit.js";
 import type { Env } from "./room-do.js";
@@ -11,6 +12,7 @@ export { RoomDO } from "./room-do.js";
  *   POST /api/rooms            create a room → { code }
  *   GET  /api/rooms/:code      does it exist? → { exists }
  *   GET  /api/rooms/:code/ws   WebSocket upgrade into the room
+ *   GET  /api/words/:word      is it in the word list? → { word, valid } (for the rule book's "Check a word")
  *   GET  /api/health           → { ok: true }
  *
  * Anything else under /api is a 404. The web client's files are static assets served by the platform
@@ -38,6 +40,14 @@ export default {
       if (request.method !== "POST") return json({ error: "method not allowed" }, 405);
       if (!createLimiter.take(clientIp(request))) return json({ error: "rateLimited" }, 429);
       return createRoom(env);
+    }
+
+    const w = /^\/api\/words\/([^/]+)$/.exec(path);
+    if (w) {
+      if (request.method !== "GET") return json({ error: "method not allowed" }, 405);
+      if (!lookupLimiter.take(clientIp(request))) return json({ error: "rateLimited" }, 429);
+      const word = decodeURIComponent(w[1]!).trim().toUpperCase();
+      return json({ word, valid: /^[A-Z]{2,15}$/.test(word) && isWord(word) });
     }
 
     const m = /^\/api\/rooms\/([^/]+)(\/ws)?$/.exec(path);

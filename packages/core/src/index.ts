@@ -6,3 +6,4 @@ export { familyFilter, containsBlocked } from "./lib/text/filter.js";
 export { textsMatch } from "./lib/text/match.js";
 export { PACKS, drawPrompts } from "./lib/prompts/packs.js";
 export { POINTS } from "./features/scoring/scoring.js";
+export { isWord } from "./lib/words/dictionary.js";

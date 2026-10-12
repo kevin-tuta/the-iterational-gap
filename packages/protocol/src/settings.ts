@@ -15,6 +15,10 @@ export const SettingsSchema = z.object({
   pack: z.enum(PROMPT_PACKS),
   voting: z.enum(VOTING_MODES),
   familyMode: z.boolean(),
+  /** Word Tiles: letters carry values and squares carry premiums; the highest score wins. */
+  tilesScrabble: z.boolean(),
+  /** Word Tiles: the big screen shows everyone's board while they play. */
+  tilesShowBoards: z.boolean(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export type PromptSource = Settings["promptSource"];
@@ -30,6 +34,8 @@ export const DEFAULT_SETTINGS: Settings = {
   // Thumbs (and match) on every step; the end-of-game favourite vote is the host's choice.
   voting: "reactions",
   familyMode: false,
+  tilesScrabble: false,
+  tilesShowBoards: false,
 };
 
 /** Steps in each story (the opening prompt, then a drawing and a guess per generation). */
