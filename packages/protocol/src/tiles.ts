@@ -2,8 +2,13 @@ import { z } from "zod";
 
 /** The word tile game: everyone builds their own crossword grid from letter tiles, racing to use them all. */
 export const TILES = {
-  /** A player's board is `board` × `board` cells. */
+  /** In Scrabble mode a player's board is `board` × `board` cells. */
   board: 32,
+  /**
+   * The plain game's board has no edge a player can reach: squares run to `openBoard` a side, and a grid
+   * built out from the middle with every tile a player can hold (`maxHand`) stops short of it.
+   */
+  openBoard: 512,
   /** The game ends at this limit even if nobody has gone out. */
   maxSeconds: 15 * 60,
   /** Tiles in the bunch at the start, per player, on top of the starting hands: about how many peels a game lasts. */
@@ -53,7 +58,7 @@ export function tilesHandSize(players: number): number {
 export const TileSchema = z.object({ id: z.number().int().min(0), letter: z.string().regex(/^[A-Z]$/) });
 export type Tile = z.infer<typeof TileSchema>;
 
-const coord = z.number().int().min(0).max(TILES.board - 1);
+const coord = z.number().int().min(0).max(TILES.openBoard - 1);
 /** Where one tile sits on its owner's board. */
 export const TileCellSchema = z.object({ id: z.number().int().min(0), x: coord, y: coord });
 export type TileCell = z.infer<typeof TileCellSchema>;

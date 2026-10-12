@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
 import { TILES, TILE_VALUES, premiumAt, type PlayerId, type Premium, type Tile, type TileCell } from "@dtg/protocol";
 import { useDeadline } from "../game-hooks.js";
 import { hostOf, isHost, playerName, screenHosts, type RoomView, type TilesView } from "../room-state.js";
 import { S } from "../strings.js";
-import { bounds, gridFromLayout, keepHeld, layoutFromGrid, liftTile, liftTiles, ownTiles, placeTile, shiftTiles, tileAt, tilesInWords, unknownWords, wordAt, type Layout } from "../tiles/layout.js";
+import { boardWindow, bounds, gridFromLayout, isCrossed, lineAt, tilesIn, keepHeld, layoutFromGrid, liftTile, liftTiles, ownTiles, placeTile, shiftTiles, tileAt, tilesInWords, unknownWords, wordAt, type BoardWindow, type Layout } from "../tiles/layout.js";
 import { TILE_THEMES, useTileTheme, type TileTheme } from "../tiles/theme.js";
-import { backspace, cancelTyping, prunePhantoms, squareKey, startTyping, turn, typeLetter, type Board, type Cursor, type Phantoms, type Typing } from "../tiles/typing.js";
+import { backspace, cancelTyping, clearGroup, fillPhantoms, phantomsIn, prunePhantoms, shiftGroup, squareKey, startTyping, turn, typeLetter, type Board, type Cursor, type Group, type Phantoms, type Typing } from "../tiles/typing.js";
 import type { UseRoom } from "../use-room.js";
 import { Avatar } from "./Avatar.js";
 import { ConfirmButton } from "./ConfirmButton.js";
@@ -87,6 +87,11 @@ const PREMIUMS: readonly { x: number; y: number; kind: Premium }[] = Array.from(
   return { x, y, kind: premiumAt(x, y) };
 }).filter((p): p is { x: number; y: number; kind: Premium } => p.kind !== null);
 
+const squareXY = (key: string): { x: number; y: number } => {
+  const [x, y] = key.split(",").map(Number) as [number, number];
+  return { x, y };
+};
+
 /** Squares ahead of the cursor that are tinted to show which way the word will run. */
 const TRAIL = 5;
 const ARROWS: Readonly<Record<string, readonly [number, number]>> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -104,6 +109,15 @@ function TilesBoard({ room, tiles: t, theme, onTheme }: { room: UseRoom; tiles: 
   // Whether a tap on the board brings up the keyboard: on by default where there is a real one.
   const [keys, setKeys] = useState(() => (typeof window.matchMedia === "function" ? window.matchMedia("(pointer: fine)").matches : true));
   const [selected, setSelected] = useState<number | null>(null);
+  // A group picked by dragging a box over the board: its tiles and red letters go back, or move, as one.
+  const [sel, setSel] = useState<Group | null>(null);
+  // "Move" is on: the arrows (or a tap on a square) move the group.
+  const [moving, setMoving] = useState(false);
+  // "Select" is on: a drag anywhere on the board draws the box, even from a tile or with a finger (which otherwise scrolls).
+  const [selectMode, setSelectMode] = useState(false);
+  const [marquee, setMarquee] = useState<{ from: { x: number; y: number }; to: { x: number; y: number } } | null>(null);
+  const lasso = useRef<{ from: { x: number; y: number }; px: number; py: number; active: boolean; tile: number | null } | null>(null);
+  const skipClick = useRef(false);
   const [ghost, setGhost] = useState<{ id: number; x: number; y: number; group: number[] } | null>(null);
   const [zoom, setZoom] = useState(1);
   // The board as it was before each change, newest last, for Undo.
@@ -118,6 +132,8 @@ function TilesBoard({ room, tiles: t, theme, onTheme }: { room: UseRoom; tiles: 
   const keyInput = useRef<HTMLInputElement>(null);
   const cell = CELL_SIZES[zoom]!;
   const scrabble = view.settings.tilesScrabble;
+  // Scrabble mode's premiums sit on a board with edges; the plain game's board goes on as far as anyone can build.
+  const size = scrabble ? TILES.board : TILES.openBoard;
 
   const hand = t.hand;
   const grid = useMemo(() => gridFromLayout(layout, hand), [layout, hand]);
@@ -126,17 +142,41 @@ function TilesBoard({ room, tiles: t, theme, onTheme }: { room: UseRoom; tiles: 
   // Runs the room doesn't know as words, from its answer to the last save: marked as soon as it arrives.
   const unknown = useMemo(() => unknownWords(grid, hand, t.badWords), [grid, hand, t.badWords]);
   const typed = useMemo(() => new Set(typing?.run.flatMap((e) => (e.kind === "tile" ? [e.id] : [])) ?? []), [typing]);
+  // The picked group as it stands now: what has since left the board (an undo, a dump, a red letter filled) is no longer in it.
+  const group = useMemo<Group | null>(() => {
+    if (!sel) return null;
+    const ids = sel.ids.filter((id) => id in layout);
+    const keys = sel.keys.filter((k) => k in phantoms);
+    return ids.length + keys.length > 0 ? { ids, keys } : null;
+  }, [sel, layout, phantoms]);
+  const dropGroup = (): void => {
+    setSel(null);
+    setMoving(false);
+  };
   const goingOut = t.bunch < t.players.length;
 
   /** Every change the player makes to the board goes through here: it also clears the last refusal. */
   const setBoard = (next: Board): void => {
     if (next.layout !== layout || next.phantoms !== phantoms) setHistory((h) => [...h.slice(-(UNDO_STEPS - 1)), { layout, phantoms, typing }]);
-    setLayout(next.layout);
-    setPhantoms(prunePhantoms(next.phantoms, next.layout));
+    // A letter that was missing is filled as soon as a tile for it comes free.
+    const filled = fillPhantoms({ layout: next.layout, phantoms: prunePhantoms(next.phantoms, next.layout) }, hand);
+    setLayout(filled.layout);
+    setPhantoms(filled.phantoms);
     setRefusal(null);
     setWarn(null);
   };
   const move = (next: Layout): void => setBoard({ layout: next, phantoms });
+  /** Slides the picked group; says so when there is no room. */
+  const moveGroup = (dx: number, dy: number): void => {
+    if (!group) return;
+    const r = shiftGroup({ layout, phantoms }, group, dx, dy, size);
+    if (!r) {
+      setWarn(S.tiles.noRoom);
+      return;
+    }
+    setBoard(r.board);
+    setSel(r.group);
+  };
   /** Puts the board back as it was before the last change (a dumped tile stays dumped). */
   const undo = (): void => {
     const last = history.at(-1);
@@ -150,10 +190,13 @@ function TilesBoard({ room, tiles: t, theme, onTheme }: { room: UseRoom; tiles: 
     setWarn(null);
   };
 
-  // A dumped tile leaves the board with it.
+  // A dumped tile leaves the board with it, and a newly drawn one goes straight to a square waiting for its letter.
   useEffect(() => {
-    setLayout((l) => keepHeld(l, hand));
+    const filled = fillPhantoms({ layout: keepHeld(layout, hand), phantoms }, hand);
+    setLayout(filled.layout);
+    setPhantoms(filled.phantoms);
     setSelected((s) => (s !== null && !hand.some((x) => x.id === s) ? null : s));
+    // Only a change of tiles: the board's own changes are filled as they are made.
   }, [hand]);
 
   // Newly drawn tiles glow for a moment.
@@ -193,29 +236,48 @@ function TilesBoard({ room, tiles: t, theme, onTheme }: { room: UseRoom; tiles: 
     // Once, with the board as restored.
   }, []);
 
+  // The part of the board that is drawn: everything on it and the cursor, with room all round. It grows as the
+  // grid does and never shrinks, so there is always more board to build on and nothing jumps about.
+  const cursor = typing?.cursor ?? null;
+  const cursorShown = cursor !== null && cursor.x < size && cursor.y < size;
+  const winRef = useRef<BoardWindow | null>(null);
+  const win = useMemo(() => {
+    const squares = [...Object.values(layout), ...Object.keys(phantoms).map(squareXY), ...(cursor && cursorShown ? [cursor] : [])];
+    return (winRef.current = boardWindow(winRef.current, squares, size));
+  }, [layout, phantoms, cursor, cursorShown, size]);
+  // When the board grows to the left or upwards, scroll by as much so what was in view stays put.
+  const origin = useRef({ x: win.x, y: win.y });
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (el) {
+      el.scrollLeft += (origin.current.x - win.x) * cell;
+      el.scrollTop += (origin.current.y - win.y) * cell;
+    }
+    origin.current = { x: win.x, y: win.y };
+    // The square size changing re-centres the board below; only the board growing is made up for here.
+  }, [win.x, win.y]);
+
   // Start with the grid (or the middle of an empty board) in view, and keep it there when the squares change size.
   useEffect(() => {
     const el = scroller.current;
     if (!el) return;
-    const b = bounds(grid) ?? { x: TILES.board / 2, y: TILES.board / 2, w: 0, h: 0 };
-    el.scrollLeft = (b.x + b.w / 2) * cell - el.clientWidth / 2;
-    el.scrollTop = (b.y + b.h / 2) * cell - el.clientHeight / 2;
+    const b = bounds(grid) ?? { x: win.x + win.w / 2, y: win.y + win.h / 2, w: 0, h: 0 };
+    el.scrollLeft = (b.x + b.w / 2 - win.x) * cell - el.clientWidth / 2;
+    el.scrollTop = (b.y + b.h / 2 - win.y) * cell - el.clientHeight / 2;
     // Only a change of square size re-centres; moving tiles must not scroll the board.
   }, [cell]);
 
   // Keep the typing cursor in view as the word grows.
-  const cursor = typing?.cursor ?? null;
-  const cursorShown = cursor !== null && cursor.x < TILES.board && cursor.y < TILES.board;
   useEffect(() => {
     const el = scroller.current;
     if (!el || !cursor) return;
-    const left = cursor.x * cell;
-    const top = cursor.y * cell;
+    const left = (cursor.x - win.x) * cell;
+    const top = (cursor.y - win.y) * cell;
     if (left < el.scrollLeft) el.scrollLeft = left - cell;
     else if (left + cell > el.scrollLeft + el.clientWidth) el.scrollLeft = left + 2 * cell - el.clientWidth;
     if (top < el.scrollTop) el.scrollTop = top - cell;
     else if (top + cell > el.scrollTop + el.clientHeight) el.scrollTop = top + 2 * cell - el.clientHeight;
-  }, [cursor, cell]);
+  }, [cursor, cell, win.x, win.y]);
 
   // With the cursor resting on a tile and nothing typed yet, the word through it (the cursor's way) is picked.
   const cursorDown = cursor?.dir === "down";
@@ -229,20 +291,26 @@ function TilesBoard({ room, tiles: t, theme, onTheme }: { room: UseRoom; tiles: 
   /** Points the typing cursor at a square; pointing at the square it is on turns the word instead. */
   const pointAt = (x: number, y: number): void => {
     setWarn(null);
+    dropGroup();
     setTyping((cur) => {
       if (cur && cur.cursor.x === x && cur.cursor.y === y) return turn(cur);
       if (tileAt(layout, x, y) === null) return startTyping(x, y, cur?.cursor.dir ?? "across");
-      // On a tile of a word, start across the word: building off it is far more common than making it longer.
+      // On a tile of a word, start along the word, so typing writes over it. A second tap (or Tab) turns to build off it.
       const inAcross = wordAt(layout, x, y, false).length >= 2;
       const inDown = wordAt(layout, x, y, true).length >= 2;
-      return startTyping(x, y, inAcross && !inDown ? "down" : "across");
+      return startTyping(x, y, inDown && !inAcross ? "down" : "across");
     });
     if (keys) keyInput.current?.focus({ preventScroll: true });
     else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   };
 
-  /** Sends the picked word back to the player's tiles, leaving the letters other words share. */
+  /** Sends the picked group, or the picked word (leaving the letters other words share), back to the player's tiles. */
   const toBank = (): void => {
+    if (group) {
+      setBoard(clearGroup({ layout, phantoms }, group));
+      dropGroup();
+      return;
+    }
     if (word.length === 0) return;
     move(liftTiles(layout, wordOwn));
     setTyping(null);
@@ -252,17 +320,33 @@ function TilesBoard({ room, tiles: t, theme, onTheme }: { room: UseRoom; tiles: 
   /** A key while a word is being typed. Returns whether the key was used. */
   const press = (key: string): boolean => {
     const arrow = ARROWS[key];
+    if (group) {
+      if (key === "Backspace" || key === "Delete") {
+        toBank();
+        return true;
+      }
+      if (key === "Escape" || key === "Enter") {
+        dropGroup();
+        return true;
+      }
+      if (arrow && moving) {
+        moveGroup(arrow[0], arrow[1]);
+        return true;
+      }
+      // Anything else lets go of the group and does what it usually does.
+      dropGroup();
+    }
     if (arrow) {
       // Arrows walk the cursor over the board. With no cursor, it picks up where the last one was, or
       // (the first time) starts in the middle of what's showing.
       const el = scroller.current;
       const from = typing?.cursor ?? lastCursor.current ?? {
-        x: Math.floor(((el?.scrollLeft ?? 0) + (el?.clientWidth ?? 0) / 2) / cell) - arrow[0],
-        y: Math.floor(((el?.scrollTop ?? 0) + (el?.clientHeight ?? 0) / 2) / cell) - arrow[1],
+        x: win.x + Math.floor(((el?.scrollLeft ?? 0) + (el?.clientWidth ?? 0) / 2) / cell) - arrow[0],
+        y: win.y + Math.floor(((el?.scrollTop ?? 0) + (el?.clientHeight ?? 0) / 2) / cell) - arrow[1],
         dir: "across" as const,
       };
-      const x = Math.max(0, Math.min(TILES.board - 1, from.x + arrow[0]));
-      const y = Math.max(0, Math.min(TILES.board - 1, from.y + arrow[1]));
+      const x = Math.max(0, Math.min(size - 1, from.x + arrow[0]));
+      const y = Math.max(0, Math.min(size - 1, from.y + arrow[1]));
       setTyping(startTyping(x, y, from.dir));
       setSelected(tileAt(layout, x, y));
       setWarn(null);
@@ -282,16 +366,19 @@ function TilesBoard({ room, tiles: t, theme, onTheme }: { room: UseRoom; tiles: 
     } else if (key === "Tab") {
       setTyping(turn(typing));
     } else if (key === "Backspace" && typing.run.length === 0) {
-      // Nothing typed yet: Backspace takes the picked word apart from its far end (letters another word shares stay).
-      const lone = word.length === 1 && wordAt(layout, typing.cursor.x, typing.cursor.y, typing.cursor.dir !== "down").length < 2;
-      const last = word.length >= 2 ? wordOwn.at(-1) : lone ? word[0] : undefined;
-      if (last !== undefined) {
-        move(liftTile(layout, last));
-        // When the tile under the cursor goes, the cursor steps back onto what is left of the word, so Backspace can carry on.
-        const at = layout[last];
-        const { x, y, dir } = typing.cursor;
-        const back = dir === "down" ? { x, y: y - 1 } : { x: x - 1, y };
-        if (at && at.x === x && at.y === y && back.x >= 0 && back.y >= 0) setTyping(startTyping(back.x, back.y, dir));
+      // Nothing typed yet: Backspace takes the line through the cursor apart from its far end, red letters
+      // included. A letter another word shares stays, and so does a lone tile that is part of a word the other way.
+      const { x, y, dir } = typing.cursor;
+      const down = dir === "down";
+      const line = lineAt(layout, phantoms, x, y, down);
+      const removable = (sq: (typeof line)[number]): boolean => sq.id === null || (line.length >= 2 ? !isCrossed(layout, sq.id, down) : wordAt(layout, x, y, !down).length < 2);
+      const last = line.findLast(removable);
+      if (last) {
+        if (last.id !== null) move(liftTile(layout, last.id));
+        else setBoard({ layout, phantoms: Object.fromEntries(Object.entries(phantoms).filter(([k]) => k !== squareKey(last.x, last.y))) });
+        // When the square under the cursor goes, the cursor steps back onto what is left of the word, so Backspace can carry on.
+        const back = down ? { x, y: y - 1 } : { x: x - 1, y };
+        if (last.x === x && last.y === y && back.x >= 0 && back.y >= 0) setTyping(startTyping(back.x, back.y, dir));
       }
     } else if (key === "Backspace") {
       const r = backspace(now, typing);
@@ -299,7 +386,7 @@ function TilesBoard({ room, tiles: t, theme, onTheme }: { room: UseRoom; tiles: 
       setTyping(r.typing);
     } else if (/^[a-zA-Z]$/.test(key)) {
       const letter = key.toUpperCase();
-      const r = typeLetter(now, typing, hand, letter);
+      const r = typeLetter(now, typing, hand, letter, size);
       setBoard(r.board);
       setTyping(r.typing);
       setWarn(r.missing ? S.tiles.missing(letter) : null);
@@ -339,7 +426,56 @@ function TilesBoard({ room, tiles: t, theme, onTheme }: { room: UseRoom; tiles: 
     if (!r || !inside(scroller.current, x, y)) return null;
     const cx = Math.floor((x - r.left) / cell);
     const cy = Math.floor((y - r.top) / cell);
-    return cx < 0 || cy < 0 || cx >= TILES.board || cy >= TILES.board ? null : { x: cx, y: cy };
+    return cx < 0 || cy < 0 || cx >= win.w || cy >= win.h ? null : { x: win.x + cx, y: win.y + cy };
+  };
+
+  /** A drag that draws a box over the board. Starts from an empty square with a mouse; from anywhere when Select is on. */
+  const lassoStart = (e: PointerEvent<HTMLElement>, tile: number | null): void => {
+    const sq = squareAt(e.clientX, e.clientY);
+    if (!sq) return;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // As for a tile drag: without capture the box still follows the pointer while it is over the board.
+    }
+    lasso.current = { from: sq, px: e.clientX, py: e.clientY, active: false, tile };
+  };
+  const lassoMove = (e: PointerEvent<HTMLElement>): void => {
+    const l = lasso.current;
+    if (!l) return;
+    if (!l.active && Math.hypot(e.clientX - l.px, e.clientY - l.py) < DRAG_START) return;
+    l.active = true;
+    const sq = squareAt(e.clientX, e.clientY);
+    if (sq) setMarquee({ from: l.from, to: sq });
+  };
+  /** Ends the drag: everything inside the box is picked. A press that never became a drag is left to be a tap. */
+  const lassoEnd = (e: PointerEvent<HTMLElement>): void => {
+    const l = lasso.current;
+    lasso.current = null;
+    if (!l) return;
+    if (!l.active) {
+      if (l.tile !== null) tapTile(l.tile);
+      return;
+    }
+    const to = squareAt(e.clientX, e.clientY) ?? marquee?.to ?? l.from;
+    const picked = { ids: tilesIn(layout, l.from, to), keys: phantomsIn(phantoms, l.from, to) };
+    setMarquee(null);
+    setSel(picked.ids.length + picked.keys.length > 0 ? picked : null);
+    setMoving(false);
+    setTyping(null);
+    setSelected(null);
+    setWarn(null);
+    // The click that follows this release must not move the cursor there.
+    skipClick.current = true;
+    setTimeout(() => (skipClick.current = false), 0);
+  };
+  const lassoCancel = (): void => {
+    lasso.current = null;
+    setMarquee(null);
+  };
+  const onBoardDown = (e: PointerEvent<HTMLDivElement>): void => {
+    if (e.button !== 0 || (e.target instanceof HTMLElement && e.target.closest("button"))) return;
+    if (selectMode || e.pointerType === "mouse") lassoStart(e, null);
   };
 
   /** A tap on a tile: one in the rack is picked up (or put down); one on the board also takes the typing cursor. */
@@ -355,16 +491,21 @@ function TilesBoard({ room, tiles: t, theme, onTheme }: { room: UseRoom; tiles: 
 
   const onDown = (e: PointerEvent<HTMLButtonElement>, id: number): void => {
     if (e.button !== 0) return;
+    if (selectMode && id in layout) {
+      lassoStart(e, id);
+      return;
+    }
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
       // Some browsers refuse capture for a pointer that has already lifted; the drag still works while over the tile.
     }
-    // A tile of the picked word takes the word's own tiles along; any other tile moves alone.
-    const group = wordOwn.length > 1 && wordOwn.includes(id) ? wordOwn : [id];
-    drag.current = { id, x: e.clientX, y: e.clientY, moved: false, group };
+    // A tile of the picked group or word takes the rest along (a word, only its own tiles); any other tile moves alone.
+    const along = group?.ids.includes(id) ? [...group.ids] : wordOwn.length > 1 && wordOwn.includes(id) ? wordOwn : [id];
+    drag.current = { id, x: e.clientX, y: e.clientY, moved: false, group: along };
   };
   const onMove = (e: PointerEvent<HTMLButtonElement>): void => {
+    if (lasso.current) return lassoMove(e);
     const d = drag.current;
     if (!d) return;
     if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < DRAG_START) return;
@@ -372,6 +513,7 @@ function TilesBoard({ room, tiles: t, theme, onTheme }: { room: UseRoom; tiles: 
     setGhost({ id: d.id, x: e.clientX, y: e.clientY, group: d.group });
   };
   const onUp = (e: PointerEvent<HTMLButtonElement>): void => {
+    if (lasso.current) return lassoEnd(e);
     const d = drag.current;
     drag.current = null;
     setGhost(null);
@@ -382,9 +524,13 @@ function TilesBoard({ room, tiles: t, theme, onTheme }: { room: UseRoom; tiles: 
     }
     const sq = squareAt(e.clientX, e.clientY);
     const from = layout[d.id];
-    if (d.group.length > 1 && from) {
+    if (group?.ids.includes(d.id) && from) {
+      // The picked group goes as one, red letters and all, and stays picked.
+      if (sq) moveGroup(sq.x - from.x, sq.y - from.y);
+      else if (inside(rack.current, e.clientX, e.clientY)) toBank();
+    } else if (d.group.length > 1 && from) {
       if (sq) {
-        const next = shiftTiles(layout, d.group, sq.x - from.x, sq.y - from.y, TILES.board);
+        const next = shiftTiles(layout, d.group, sq.x - from.x, sq.y - from.y, size);
         if (next) move(next);
         else setWarn(S.tiles.noRoom);
       } else if (inside(rack.current, e.clientX, e.clientY)) move(liftTiles(layout, d.group));
@@ -396,6 +542,7 @@ function TilesBoard({ room, tiles: t, theme, onTheme }: { room: UseRoom; tiles: 
   const onCancel = (): void => {
     drag.current = null;
     setGhost(null);
+    lassoCancel();
   };
   /** A keyboard "click" (no pointer) taps too; pointer taps are handled on release. */
   const onTileClick = (e: MouseEvent, id: number): void => {
@@ -405,8 +552,18 @@ function TilesBoard({ room, tiles: t, theme, onTheme }: { room: UseRoom; tiles: 
 
   /** A tap on an empty square: a tile picked up from the rack goes there; otherwise the typing cursor does. */
   const onBoardClick = (e: MouseEvent): void => {
+    if (skipClick.current) {
+      skipClick.current = false;
+      return;
+    }
     const sq = squareAt(e.clientX, e.clientY);
     if (!sq) return;
+    if (group && moving) {
+      // The group's top-left corner goes to the square tapped.
+      const at = [...group.ids.map((id) => layout[id]!), ...group.keys.map(squareXY)];
+      moveGroup(sq.x - Math.min(...at.map((a) => a.x)), sq.y - Math.min(...at.map((a) => a.y)));
+      return;
+    }
     if (selected !== null && !(selected in layout)) {
       move(placeTile(layout, selected, sq.x, sq.y));
       setSelected(null);
@@ -427,7 +584,7 @@ function TilesBoard({ room, tiles: t, theme, onTheme }: { room: UseRoom; tiles: 
     <button
       key={tile.id}
       type="button"
-      className={`wt-tile${selected === tile.id ? " selected" : ""}${ghost?.group.includes(tile.id) ? " dragging" : ""}${fresh.has(tile.id) ? " fresh" : ""}${word.includes(tile.id) ? " in-word" : ""}${typed.has(tile.id) ? " typed" : ""}${style && unknown.tiles.has(tile.id) ? " unknown" : ""}`}
+      className={`wt-tile${selected === tile.id ? " selected" : ""}${ghost?.group.includes(tile.id) ? " dragging" : ""}${fresh.has(tile.id) ? " fresh" : ""}${word.includes(tile.id) || group?.ids.includes(tile.id) ? " in-word" : ""}${typed.has(tile.id) ? " typed" : ""}${style && unknown.tiles.has(tile.id) ? " unknown" : ""}`}
       style={style}
       aria-label={style && unknown.tiles.has(tile.id) ? S.tiles.unknown(tile.letter) : S.tiles.tile(tile.letter)}
       aria-pressed={selected === tile.id}
@@ -461,7 +618,13 @@ function TilesBoard({ room, tiles: t, theme, onTheme }: { room: UseRoom; tiles: 
         ? refusal.reason === "words"
           ? `${S.tiles.refused.words} ${refusal.words.join(", ")}`
           : S.tiles.refused[refusal.reason]
-        : typing
+        : group
+          ? moving
+            ? S.tiles.movingHint
+            : S.tiles.groupHint(group.ids.length + group.keys.length)
+          : selectMode
+            ? S.tiles.selectHint
+            : typing
           ? word.length > 1
             ? S.tiles.wordHint
             : word.length === 1
@@ -493,7 +656,29 @@ function TilesBoard({ room, tiles: t, theme, onTheme }: { room: UseRoom; tiles: 
 
       <div className="wt-stage">
       <div ref={scroller} className="wt-scroller" aria-label={S.tiles.board}>
-        <div ref={board} className="wt-board" style={{ width: TILES.board * cell, height: TILES.board * cell }} onClick={onBoardClick}>
+        <div
+          ref={board}
+          className={`wt-board${selectMode ? " selecting" : ""}`}
+          // The board's texture is pinned to the squares, not to the corner of the part that is drawn.
+          style={{ width: win.w * cell, height: win.h * cell, backgroundPosition: `${-win.x * cell}px ${-win.y * cell}px` }}
+          onClick={onBoardClick}
+          onPointerDown={onBoardDown}
+          onPointerMove={lassoMove}
+          onPointerUp={lassoEnd}
+          onPointerCancel={lassoCancel}
+        >
+          {marquee ? (
+            <span
+              className="wt-marquee"
+              aria-hidden="true"
+              style={{
+                left: (Math.min(marquee.from.x, marquee.to.x) - win.x) * cell,
+                top: (Math.min(marquee.from.y, marquee.to.y) - win.y) * cell,
+                width: (Math.abs(marquee.to.x - marquee.from.x) + 1) * cell,
+                height: (Math.abs(marquee.to.y - marquee.from.y) + 1) * cell,
+              }}
+            />
+          ) : null}
           {scrabble
             ? PREMIUMS.map((p) => (
                 <span key={`pr-${p.x}-${p.y}`} className={`wt-prem wt-prem-${p.kind.toLowerCase()}`} title={S.tiles.premiums[p.kind]} style={{ left: p.x * cell, top: p.y * cell }} aria-hidden="true">
@@ -507,33 +692,36 @@ function TilesBoard({ room, tiles: t, theme, onTheme }: { room: UseRoom; tiles: 
                 className="wt-trail"
                 aria-hidden="true"
                 style={{
-                  left: cursor.x * cell,
-                  top: cursor.y * cell,
-                  width: (across ? Math.min(TRAIL, TILES.board - cursor.x) : 1) * cell,
-                  height: (across ? 1 : Math.min(TRAIL, TILES.board - cursor.y)) * cell,
+                  left: (cursor.x - win.x) * cell,
+                  top: (cursor.y - win.y) * cell,
+                  width: (across ? Math.min(TRAIL, win.x + win.w - cursor.x) : 1) * cell,
+                  height: (across ? 1 : Math.min(TRAIL, win.y + win.h - cursor.y)) * cell,
                   backgroundImage: `linear-gradient(${across ? "to right" : "to bottom"}, rgba(255,122,69,.45), rgba(255,122,69,0))`,
                 }}
               />
-              <span className="wt-cursor" role="img" aria-label={S.tiles.cursor[cursor.dir]} style={{ left: cursor.x * cell, top: cursor.y * cell }}>
+              <span className="wt-cursor" role="img" aria-label={S.tiles.cursor[cursor.dir]} style={{ left: (cursor.x - win.x) * cell, top: (cursor.y - win.y) * cell }}>
                 {across ? "→" : "↓"}
               </span>
             </>
           ) : null}
           {Object.entries(phantoms).map(([key, letter]) => {
-            const [x, y] = key.split(",").map(Number) as [number, number];
+            const { x, y } = squareXY(key);
             return (
-              <span key={`ph-${key}`} className="wt-tile wt-phantom" role="img" aria-label={S.tiles.phantom(letter)} style={{ left: x * cell, top: y * cell }}>
+              <span key={`ph-${key}`} className={`wt-tile wt-phantom${group?.keys.includes(key) ? " in-word" : ""}`} role="img" aria-label={S.tiles.phantom(letter)} style={{ left: (x - win.x) * cell, top: (y - win.y) * cell }}>
                 {letter}
               </span>
             );
           })}
           {hand.map((tile) => {
             const at = layout[tile.id];
-            return at ? tileButton(tile, { left: at.x * cell, top: at.y * cell }) : null;
+            return at ? tileButton(tile, { left: (at.x - win.x) * cell, top: (at.y - win.y) * cell }) : null;
           })}
         </div>
       </div>
         <div className="wt-zoom">
+          <button type="button" className="icon-btn ring-btn wt-select-btn" aria-label={S.tiles.select} title={S.tiles.select} aria-pressed={selectMode} onClick={() => setSelectMode((on) => !on)}>
+            <span className="wt-select-ico" aria-hidden="true" />
+          </button>
           <button type="button" className="icon-btn ring-btn" aria-label={S.tiles.undo} title={S.tiles.undo} disabled={history.length === 0} onClick={undo}>
             <Icon name="undo" />
           </button>
@@ -554,9 +742,14 @@ function TilesBoard({ room, tiles: t, theme, onTheme }: { room: UseRoom; tiles: 
         <button type="button" className="icon-btn ring-btn wt-keys-btn" aria-label={S.tiles.keyboard} aria-pressed={keys} onClick={() => setKeys((k) => !k)}>
           Aa
         </button>
-        <button type="button" className="btn ghost wt-bank" disabled={word.length === 0} aria-label={S.tiles.toBankLabel} onClick={toBank}>
+        <button type="button" className="btn ghost wt-bank" disabled={word.length === 0 && !group} aria-label={group ? S.tiles.groupToBankLabel : S.tiles.toBankLabel} onClick={toBank}>
           {S.tiles.toBank}
         </button>
+        {group ? (
+          <button type="button" className="btn ghost wt-dump wt-move" aria-pressed={moving} title={S.tiles.moveHint} onClick={() => setMoving((on) => !on)}>
+            {S.tiles.move}
+          </button>
+        ) : (
         <button
           type="button"
           className="btn ghost wt-dump"
@@ -571,6 +764,7 @@ function TilesBoard({ room, tiles: t, theme, onTheme }: { room: UseRoom; tiles: 
         >
           {S.tiles.dump}
         </button>
+        )}
         <button type="button" className="btn primary wt-peel" disabled={loose.length > 0} title={loose.length > 0 ? S.tiles.peelHint(loose.length) : undefined} onClick={() => room.tilesPeel(grid)}>
           {goingOut ? S.tiles.bananas : S.tiles.peel}
         </button>

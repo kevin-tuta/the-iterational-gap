@@ -148,8 +148,45 @@ export const RULES: readonly Rule[] = [
     title: "Red letters are not tiles",
     text: [
       "If you type a letter you hold no tile for, it appears as a flat red block so you can see the word you meant. It is not a tile: it is never part of your grid, it scores nothing, and it does not count towards a peel.",
+      "A red letter is filled by itself as soon as a tile with that letter comes free: when you draw one, or when one goes back to your tiles from elsewhere on the board. Tap a red letter to remove it.",
+      "Backspace treats a red letter as part of its word: taking a word apart from its end removes the red letters along with the tiles.",
     ],
-    words: "phantom missing typing keyboard",
+    words: "phantom missing typing keyboard fill automatic auto",
+  },
+  {
+    game: "tiles",
+    id: "tiles-typing",
+    title: "Typing over tiles",
+    text: [
+      "Tap a square or a tile and type: each letter goes down where the cursor is, and the cursor moves on. A tile already there with that very letter is kept. Any other tile there is replaced: it goes back to your tiles and the letter you typed takes its square.",
+      "So a word can be changed by typing over it. With DUDS on the board, tap its D and type DUDES: the D, U and D stay, the E takes the place of the S, and the S goes on the end.",
+      "A tap on a tile points the cursor along its word. Tap the tile again, or press Tab, to turn the cursor and build a new word off it instead.",
+      "Backspace takes the last letter typed back and puts back what it replaced. Undo steps back through whole changes.",
+    ],
+    words: "replace overwrite swap change edit keyboard type over existing",
+  },
+  {
+    game: "tiles",
+    id: "tiles-select",
+    title: "Picking several tiles at once",
+    text: [
+      "Drag a box over the board to pick every tile inside it: one row of a word, or a whole area. With a mouse, start the drag on an empty square. With a finger, or to start on a tile, turn on Select (the dashed square by the zoom buttons) first.",
+      "Backspace, or To bank, sends all the picked tiles back to your tiles in one go. Red letters inside the box go too.",
+      "Press Move and the arrow keys slide the picked tiles a square at a time; a tap on a square puts their top-left corner there. Dragging any one of them moves them all. They won't move onto tiles that aren't picked.",
+      "Esc lets go of the picked tiles, and so does a tap elsewhere.",
+    ],
+    words: "select multiple group area row box drag marquee lasso move relocate arrows backspace delete",
+  },
+  {
+    game: "tiles",
+    id: "tiles-board",
+    title: "The size of the board",
+    text: [
+      "In the plain game the board has no edge: it grows as your grid does, so there is always room to build further in every direction.",
+      "In Scrabble mode the board is 32 squares by 32, so the premium squares are laid out the same for everyone.",
+    ],
+    option: "The board has edges only in Scrabble mode",
+    words: "infinite endless edge room space limit big grow 32",
   },
   {
     game: "tiles",

@@ -163,3 +163,99 @@ export function bounds(grid: readonly TileCell[]): { x: number; y: number; w: nu
   const y = Math.min(...ys);
   return { x, y, w: Math.max(...xs) - x + 1, h: Math.max(...ys) - y + 1 };
 }
+
+/** The tiles inside a rectangle of squares (corners given in any order), in reading order. */
+export function tilesIn(layout: Layout, a: { x: number; y: number }, b: { x: number; y: number }): number[] {
+  const [x0, x1] = [Math.min(a.x, b.x), Math.max(a.x, b.x)];
+  const [y0, y1] = [Math.min(a.y, b.y), Math.max(a.y, b.y)];
+  return Object.entries(layout)
+    .filter(([, at]) => at.x >= x0 && at.x <= x1 && at.y >= y0 && at.y <= y1)
+    .sort(([, p], [, q]) => p.y - q.y || p.x - q.x)
+    .map(([id]) => Number(id));
+}
+
+/** One square of a line of letters: a tile (`id`), or a letter that is missing (`id` null). */
+export interface LineSquare {
+  x: number;
+  y: number;
+  id: number | null;
+}
+
+/**
+ * The unbroken line of letters through a square, across or down, in reading order: tiles and the squares
+ * in `missing` ("x,y" keys of letters typed without a tile) alike. Empty when the square holds neither.
+ */
+export function lineAt(layout: Layout, missing: Readonly<Record<string, unknown>>, x: number, y: number, down: boolean): LineSquare[] {
+  const at = (px: number, py: number): LineSquare | null => {
+    const id = tileAt(layout, px, py);
+    return id !== null || `${px},${py}` in missing ? { x: px, y: py, id } : null;
+  };
+  if (!at(x, y)) return [];
+  const [dx, dy] = down ? [0, 1] : [1, 0];
+  let sx = x;
+  let sy = y;
+  while (at(sx - dx, sy - dy)) {
+    sx -= dx;
+    sy -= dy;
+  }
+  const line: LineSquare[] = [];
+  for (let sq = at(sx, sy); sq; sq = at(sx, sy)) {
+    line.push(sq);
+    sx += dx;
+    sy += dy;
+  }
+  return line;
+}
+
+/** Whether a tile is also part of a word running the other way (so taking a word apart leaves it where it is). */
+export function isCrossed(layout: Layout, id: number, down: boolean): boolean {
+  const at = layout[id];
+  if (!at) return false;
+  const [dx, dy] = down ? [1, 0] : [0, 1];
+  return tileAt(layout, at.x - dx, at.y - dy) !== null || tileAt(layout, at.x + dx, at.y + dy) !== null;
+}
+
+/** A rectangle of board squares. */
+export interface BoardWindow {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Empty squares kept around everything on the board, the step the window grows by, and its smallest side. */
+const WINDOW_MARGIN = 10;
+const WINDOW_STEP = 8;
+const WINDOW_MIN = 32;
+
+/**
+ * The part of a board (`size` squares a side) to show: everything in `squares` with room to spare all
+ * round, so there is always somewhere further to build. It only ever grows from `prev`, in steps, and
+ * starts in the middle of an empty board. A board no bigger than the smallest window is shown whole.
+ */
+export function boardWindow(prev: BoardWindow | null, squares: readonly { x: number; y: number }[], size: number): BoardWindow {
+  if (size <= WINDOW_MIN) return prev ?? { x: 0, y: 0, w: size, h: size };
+  const mid = Math.floor(size / 2);
+  const xs = squares.length > 0 ? squares.map((s) => s.x) : [mid];
+  const ys = squares.length > 0 ? squares.map((s) => s.y) : [mid];
+  const span = (values: number[], from: number | null, length: number): [number, number] => {
+    let lo = Math.min(...values) - WINDOW_MARGIN;
+    let hi = Math.max(...values) + WINDOW_MARGIN + 1;
+    const short = WINDOW_MIN - (hi - lo);
+    if (short > 0) {
+      lo -= Math.ceil(short / 2);
+      hi += Math.floor(short / 2);
+    }
+    lo = Math.floor(lo / WINDOW_STEP) * WINDOW_STEP;
+    hi = Math.ceil(hi / WINDOW_STEP) * WINDOW_STEP;
+    if (from !== null) {
+      lo = Math.min(lo, from);
+      hi = Math.max(hi, from + length);
+    }
+    return [Math.max(0, lo), Math.min(size, hi)];
+  };
+  const [x0, x1] = span(xs, prev?.x ?? null, prev?.w ?? 0);
+  const [y0, y1] = span(ys, prev?.y ?? null, prev?.h ?? 0);
+  if (prev && prev.x === x0 && prev.y === y0 && prev.w === x1 - x0 && prev.h === y1 - y0) return prev;
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}

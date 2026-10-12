@@ -1,5 +1,5 @@
 import { TILES, type Tile } from "@dtg/protocol";
-import { liftTile, placeTile, tileAt, type Layout } from "./layout.js";
+import { liftTile, liftTiles, placeTile, shiftTiles, tileAt, type Layout } from "./layout.js";
 
 export type Direction = "across" | "down";
 
@@ -35,7 +35,7 @@ export interface Board {
 }
 
 export const squareKey = (x: number, y: number): string => `${x},${y}`;
-const onBoard = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < TILES.board && y < TILES.board;
+const onBoard = (x: number, y: number, size: number): boolean => x >= 0 && y >= 0 && x < size && y < size;
 const step = (c: Cursor, by: number): Cursor => (c.dir === "across" ? { ...c, x: c.x + by } : { ...c, y: c.y + by });
 
 export const startTyping = (x: number, y: number, dir: Direction = "across"): Typing => ({ cursor: { x, y, dir }, run: [] });
@@ -49,48 +49,120 @@ function without(phantoms: Phantoms, key: string): Phantoms {
 }
 
 /**
- * Types one letter at the cursor. Tiles already on the board in the way are stepped over, and one with
- * this very letter is used as it stands. On an empty square, a tile with the letter comes from the
- * player's loose tiles; with none to spare the letter still goes down, as a phantom (`missing`).
- * Nothing happens when the word would run off the board.
- *
- * The first letter typed with the cursor resting on a tile replaces that tile: it goes back to the
- * player's tiles and the typed letter takes its square (typing the tile's own letter keeps it).
+ * Types one letter at the cursor, over whatever is there. A tile with this very letter is kept as it
+ * stands. Any other tile is replaced: it goes back to the player's tiles and the typed letter takes its
+ * square, so a word can be typed straight over another (DUDS becomes DUDES by typing DUDES from its D).
+ * The letter comes from the player's loose tiles, the one just sent back included; with none to spare
+ * it still goes down, as a phantom (`missing`). Nothing happens when the word would run off the board
+ * (`size` squares a side).
  */
-export function typeLetter(board: Board, typing: Typing, hand: readonly Tile[], letter: string): { board: Board; typing: Typing; missing: boolean } {
-  const letters = new Map(hand.map((t) => [t.id, t.letter]));
-  let cursor = typing.cursor;
+export function typeLetter(board: Board, typing: Typing, hand: readonly Tile[], letter: string, size: number = TILES.board): { board: Board; typing: Typing; missing: boolean } {
+  const { cursor } = typing;
+  if (!onBoard(cursor.x, cursor.y, size)) return { board, typing, missing: false };
   const run = typing.run.slice();
-  const resting = run.length === 0 && onBoard(cursor.x, cursor.y) ? tileAt(board.layout, cursor.x, cursor.y) : null;
-  if (resting !== null && letters.get(resting) !== letter) {
-    const key = squareKey(cursor.x, cursor.y);
-    const lifted = liftTile(board.layout, resting);
-    const spare = hand.find((t) => t.letter === letter && !(t.id in lifted));
-    run.push({ kind: "swap", id: spare?.id ?? null, old: resting, x: cursor.x, y: cursor.y });
-    const next: Board = spare ? { layout: placeTile(lifted, spare.id, cursor.x, cursor.y), phantoms: board.phantoms } : { layout: lifted, phantoms: { ...board.phantoms, [key]: letter } };
-    return { board: next, typing: { cursor: step(cursor, 1), run }, missing: !spare };
-  }
-  for (;;) {
-    if (!onBoard(cursor.x, cursor.y)) return { board, typing, missing: false };
-    const there = tileAt(board.layout, cursor.x, cursor.y);
-    if (there === null) break;
-    run.push({ kind: "over" });
-    cursor = step(cursor, 1);
-    if (letters.get(there) === letter) return { board, typing: { cursor, run }, missing: false };
-  }
   const key = squareKey(cursor.x, cursor.y);
+  const there = tileAt(board.layout, cursor.x, cursor.y);
+  const moved = step(cursor, 1);
+  if (there !== null) {
+    if (hand.find((t) => t.id === there)?.letter === letter) {
+      run.push({ kind: "over" });
+      return { board, typing: { cursor: moved, run }, missing: false };
+    }
+    const lifted = liftTile(board.layout, there);
+    const spare = hand.find((t) => t.letter === letter && !(t.id in lifted));
+    run.push({ kind: "swap", id: spare?.id ?? null, old: there, x: cursor.x, y: cursor.y });
+    const next: Board = spare ? { layout: placeTile(lifted, spare.id, cursor.x, cursor.y), phantoms: board.phantoms } : { layout: lifted, phantoms: { ...board.phantoms, [key]: letter } };
+    return { board: next, typing: { cursor: moved, run }, missing: !spare };
+  }
   const spare = hand.find((t) => t.letter === letter && !(t.id in board.layout));
   if (spare) {
     run.push({ kind: "tile", id: spare.id });
-    return { board: { layout: placeTile(board.layout, spare.id, cursor.x, cursor.y), phantoms: without(board.phantoms, key) }, typing: { cursor: step(cursor, 1), run }, missing: false };
+    return { board: { layout: placeTile(board.layout, spare.id, cursor.x, cursor.y), phantoms: without(board.phantoms, key) }, typing: { cursor: moved, run }, missing: false };
   }
   run.push({ kind: "phantom", key });
-  return { board: { layout: board.layout, phantoms: { ...board.phantoms, [key]: letter } }, typing: { cursor: step(cursor, 1), run }, missing: true };
+  return { board: { layout: board.layout, phantoms: { ...board.phantoms, [key]: letter } }, typing: { cursor: moved, run }, missing: true };
+}
+
+/** A square's coordinates from its key. */
+const squareOf = (key: string): { x: number; y: number } => {
+  const [x, y] = key.split(",").map(Number) as [number, number];
+  return { x, y };
+};
+
+/**
+ * Fills phantoms from the player's loose tiles: wherever a letter is missing and a tile with that letter
+ * is now spare (sent back from the board, or just drawn), the tile goes there. Oldest phantom first.
+ */
+export function fillPhantoms(board: Board, hand: readonly Tile[]): Board {
+  let { layout, phantoms } = board;
+  for (const [key, letter] of Object.entries(board.phantoms)) {
+    const { x, y } = squareOf(key);
+    if (tileAt(layout, x, y) === null) {
+      const spare = hand.find((t) => t.letter === letter && !(t.id in layout));
+      if (!spare) continue;
+      layout = placeTile(layout, spare.id, x, y);
+    }
+    phantoms = without(phantoms, key);
+  }
+  return layout === board.layout && phantoms === board.phantoms ? board : { layout, phantoms };
+}
+
+/** A group picked on the board: tiles, and the squares of missing (red) letters picked with them. */
+export interface Group {
+  ids: readonly number[];
+  keys: readonly string[];
+}
+
+/** The missing letters inside a rectangle of squares (corners in any order), by square key. */
+export function phantomsIn(phantoms: Phantoms, a: { x: number; y: number }, b: { x: number; y: number }): string[] {
+  return Object.keys(phantoms).filter((key) => {
+    const { x, y } = squareOf(key);
+    return x >= Math.min(a.x, b.x) && x <= Math.max(a.x, b.x) && y >= Math.min(a.y, b.y) && y <= Math.max(a.y, b.y);
+  });
+}
+
+/** Sends a group's tiles back to the player's tiles and takes its missing letters off the board. */
+export function clearGroup(board: Board, group: Group): Board {
+  const gone = new Set(group.keys);
+  return { layout: liftTiles(board.layout, group.ids), phantoms: Object.fromEntries(Object.entries(board.phantoms).filter(([k]) => !gone.has(k))) };
+}
+
+/**
+ * Slides a group by the same number of squares, missing letters and all. Null when any of it would leave
+ * the board (`size` squares a side) or land on a letter that isn't moving with it.
+ */
+export function shiftGroup(board: Board, group: Group, dx: number, dy: number, size: number): { board: Board; group: Group } | null {
+  if (dx === 0 && dy === 0) return { board, group };
+  const layout = shiftTiles(board.layout, group.ids, dx, dy, size);
+  if (!layout) return null;
+  const moving = new Set(group.keys);
+  const stays = (key: string): boolean => key in board.phantoms && !moving.has(key);
+  for (const id of group.ids) {
+    const at = layout[id];
+    if (at && stays(squareKey(at.x, at.y))) return null;
+  }
+  const phantoms: Record<string, string> = Object.fromEntries(Object.entries(board.phantoms).filter(([k]) => !moving.has(k)));
+  const keys: string[] = [];
+  for (const key of group.keys) {
+    const from = squareOf(key);
+    const x = from.x + dx;
+    const y = from.y + dy;
+    const to = squareKey(x, y);
+    if (!onBoard(x, y, size) || tileAt(layout, x, y) !== null || stays(to)) return null;
+    phantoms[to] = board.phantoms[key]!;
+    keys.push(to);
+  }
+  return { board: { layout, phantoms }, group: { ids: group.ids, keys } };
 }
 
 function undo(board: Board, entry: Entry): Board {
   if (entry.kind === "tile") return { ...board, layout: liftTile(board.layout, entry.id) };
-  if (entry.kind === "phantom") return { ...board, phantoms: without(board.phantoms, entry.key) };
+  if (entry.kind === "phantom") {
+    // A phantom that has since been filled by a real tile takes that tile off with it.
+    const { x, y } = squareOf(entry.key);
+    const filled = tileAt(board.layout, x, y);
+    return { layout: filled === null ? board.layout : liftTile(board.layout, filled), phantoms: without(board.phantoms, entry.key) };
+  }
   if (entry.kind === "swap") {
     const cleared = entry.id === null ? board.layout : liftTile(board.layout, entry.id);
     return { layout: placeTile(cleared, entry.old, entry.x, entry.y), phantoms: without(board.phantoms, squareKey(entry.x, entry.y)) };
@@ -110,7 +182,8 @@ export function backspace(board: Board, typing: Typing): { board: Board; typing:
 
 /** Cancels the word being typed: every tile it put down goes back to the player's tiles and its phantoms go. */
 export function cancelTyping(board: Board, typing: Typing): Board {
-  return typing.run.reduce(undo, board);
+  // Newest first: a tile sent back by one letter may have been put down again by a later one.
+  return typing.run.reduceRight(undo, board);
 }
 
 /** Phantoms that can stay: a square that now holds a real tile loses its phantom. */

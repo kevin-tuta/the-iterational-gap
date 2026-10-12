@@ -44,6 +44,9 @@ describe("the rule book", () => {
     expect(text("tiles-scrabble")).toContain(`${TILES.outBonus} points`);
     expect(text("tiles-dump")).toContain("draw three");
     expect(TILES.dumpDraw).toBe(3);
+    expect(text("tiles-board")).toContain(`${TILES.board} squares by ${TILES.board}`);
+    // "No edge": a grid built out from the middle with every tile a player can hold stops short of it.
+    expect(TILES.openBoard / 2).toBeGreaterThan(TILES.maxHand);
     // The letter values quoted in the rule book are the ones the room scores with.
     const quoted: Record<number, string> = { 1: "AEILNORSTU", 2: "DG", 3: "BCMP", 4: "FHVWY", 5: "K", 8: "JX", 10: "QZ" };
     for (const [value, letters] of Object.entries(quoted)) for (const l of letters) expect(TILE_VALUES[l], l).toBe(Number(value));

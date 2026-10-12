@@ -387,6 +387,39 @@ typed, Backspace lifts the word's far-end tile each press, skipping letters a cr
 the word back when the tile under the cursor goes. Across a word (the default after a tap) Backspace does nothing,
 so a stray press can't pull a letter out of the middle of it.
 
+## Word Tiles: typing over, missing letters, and a board without edges
+
+**Typing replaces what is under the cursor** (this supersedes "a tile in the way is stepped over" above). A tile
+with the very letter typed is kept; any other tile goes back to the bank and the typed letter takes its square,
+drawn from the bank, the tile just sent back included. So DUDS becomes DUDES by typing DUDES from its D.
+Backspace undoes one square at a time, putting back what was replaced.
+
+**A tap on a tile points the cursor along its word** (this too supersedes the earlier choice of pointing across
+it), so that tapping a word and typing writes over it. The word is therefore picked straight away: it can be
+dragged whole, sent to the bank, or taken apart from its far end with Backspace. A second tap, or Tab, turns the
+cursor to build off the tile instead. A tile dragged without tapping it first still moves alone.
+
+**Missing letters fill themselves** (`fillPhantoms`). A red letter is a square waiting for a tile: after every
+change to the board, and whenever the hand changes (a peel, a dump), each one whose letter is now spare in the
+bank takes that tile, oldest first. Tapping a red letter still removes it.
+
+**The plain game's board has no edge a player can reach.** Squares run to `TILES.openBoard` (512) a side and an
+empty board starts in the middle; a joined-up grid of every tile a player can hold (`maxHand`, 240) stops short
+of the edge. The phone draws only a window (`boardWindow`): everything on the board plus ten squares all round,
+at least 32 a side, growing in steps of eight and never shrinking; when it grows left or up the view is scrolled
+by as much, so nothing moves under the finger. Scrabble mode keeps its 32 × 32 board, and the room drops any
+square outside it. The protocol's version is unchanged: only the largest coordinate it accepts grew.
+
+**Picking several tiles** (`Group`: tile ids and red-letter squares). A drag draws a box and picks everything in
+it. With a mouse the drag starts on an empty square, since a drag on a tile moves that tile and a finger's drag
+scrolls the board; the Select switch makes any drag on the board draw the box. Backspace, Delete or To bank
+returns the group (`clearGroup`); Move turns the arrows into nudges and a tap into "put the top-left corner
+here"; dragging one picked tile moves them all (`shiftGroup`, which refuses a move onto anything not picked). The
+group stays picked after a move and is let go by Esc, Enter, a tap elsewhere, or any other key.
+
+**Backspace takes red letters with it.** With nothing typed, Backspace takes the line through the cursor apart
+from its far end, and that line now runs through red letters (`lineAt`) instead of stopping at them.
+
 ## Word Tiles options, and the rule book
 
 **Boards on the big screen** (`tilesShowBoards`, off by default). When on, big screens are sent every board on

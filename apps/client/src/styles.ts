@@ -424,6 +424,11 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .wt-trail{position:absolute;pointer-events:none;border-radius:calc(var(--cell) * .16)}
 .wt-keys{position:fixed;left:0;bottom:0;width:1px;height:1px;padding:0;border:0;opacity:0;font-size:16px;pointer-events:none}
 .wt-keys-btn{font-weight:800;font-size:14px}
+.wt-select-btn[aria-pressed=true],.wt-move[aria-pressed=true]{border-color:var(--c-accent);color:var(--c-accent);background:var(--c-accent-soft)}
+.wt-select-ico{width:16px;height:16px;border:2px dashed currentColor;border-radius:3px}
+.wt-board.selecting{touch-action:none;cursor:crosshair}
+.wt-marquee{position:absolute;z-index:3;pointer-events:none;border:2px dashed var(--c-accent);background:rgba(255,122,69,.14);border-radius:4px}
+.wt-phantom.in-word{box-shadow:0 0 0 2px var(--c-accent)}
 .wt-keys-btn[aria-pressed=true]{border-color:var(--c-accent);color:var(--c-accent);background:var(--c-accent-soft)}
 .wt-ghost{position:fixed;z-index:60;pointer-events:none;transform:translate(-50%,-75%) scale(1.25);box-shadow:0 8px 20px rgba(0,0,0,.5)}
 .wt-theme{position:relative;flex-shrink:0}

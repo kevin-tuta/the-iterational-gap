@@ -26,7 +26,7 @@ export const tiles: Feature = {
       if (!t || !p || !t.players.includes(p.id)) return;
       const hand = t.hands[p.id] ?? [];
       const before = t.grids[p.id]?.length ?? 0;
-      const grid = (t.grids[p.id] = cleanGrid(msg.grid, hand));
+      const grid = (t.grids[p.id] = cleanGrid(msg.grid, hand, boardSize(t)));
       if (grid.length !== before || t.scrabble) broadcastProgress(ctx, t);
       sendBoards(ctx, t);
       // Tell the player straight away which runs aren't words, so they needn't peel to find out.
@@ -40,7 +40,7 @@ export const tiles: Feature = {
       const id = from.player!.id;
       const hand = t.hands[id] ?? [];
       const before = t.grids[id]?.length ?? 0;
-      const grid = (t.grids[id] = cleanGrid(msg.grid, hand));
+      const grid = (t.grids[id] = cleanGrid(msg.grid, hand, boardSize(t)));
       if (grid.length !== before) broadcastProgress(ctx, t);
 
       if (grid.length < hand.length) return ctx.send(from.conn, { type: "tilesRefused", reason: "unplaced", words: [] });
@@ -190,11 +190,15 @@ function draw(t: TilesState, player: PlayerId, count: number): number[] {
   return drew;
 }
 
-/** A player's layout with anything that isn't theirs, or is listed twice, taken out. */
-function cleanGrid(grid: readonly TileCell[], hand: readonly Tile[]): TileCell[] {
+/** Squares a side: Scrabble mode's premiums are laid out on a board with edges; the plain game's has none to speak of. */
+const boardSize = (t: TilesState): number => (t.scrabble ? TILES.board : TILES.openBoard);
+
+/** A player's layout with anything that isn't theirs, is listed twice, or is off the board taken out. */
+function cleanGrid(grid: readonly TileCell[], hand: readonly Tile[], size: number): TileCell[] {
   const mine = new Set(hand.map((x) => x.id));
   const out: TileCell[] = [];
   for (const c of grid) {
+    if (c.x >= size || c.y >= size) continue;
     if (!mine.delete(c.id)) continue;
     out.push({ id: c.id, x: c.x, y: c.y });
   }
