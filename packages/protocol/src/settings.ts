@@ -54,6 +54,8 @@ export const SettingsSchema = z.object({
   mapSeconds: z.number().int().min(MAP.minSeconds).max(MAP.maxSeconds),
   /** Pinpoint: how long the prompt shows on its own before the map opens. */
   mapPauseSeconds: z.number().int().min(0).max(MAP.maxPauseSeconds),
+  /** Pinpoint: a quick pin earns a bonus. Off, only how close the pin is counts; the time to pin still applies. */
+  mapSpeedBonus: z.boolean(),
   /** Pinpoint: the kinds of place asked for, and the continents they come from. */
   mapKinds: z.array(MapKindSchema).min(1).max(MAP_KINDS.length),
   mapContinents: z.array(MapContinentSchema).min(1).max(MAP_CONTINENTS.length),
@@ -91,6 +93,7 @@ export const DEFAULT_SETTINGS: Settings = {
   mapRounds: 8,
   mapSeconds: 30,
   mapPauseSeconds: 2,
+  mapSpeedBonus: true,
   mapKinds: [...MAP_KINDS],
   mapContinents: [...MAP_CONTINENTS],
   mindGraceMs: 150,

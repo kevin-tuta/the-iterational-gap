@@ -1,5 +1,5 @@
-import { useCallback, useState } from "react";
-import type { GameId, PlayerId, PublicPlayer, Settings } from "@dtg/protocol";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { LIMITS, type GameId, type PlayerId, type PublicPlayer } from "@dtg/protocol";
 import { hostOf, isHost, playersNeeded, playersOver, presentPlayers, screenHosts, type RoomView } from "../room-state.js";
 import { S } from "../strings.js";
 import type { JoinBase } from "../use-join-base.js";
@@ -9,8 +9,7 @@ import { Icon } from "./Icon.js";
 import { FullscreenButton } from "./FullscreenButton.js";
 import { GameVote, startNote } from "./GameVote.js";
 import { InviteSheet } from "./InviteSheet.js";
-import { SettingsSheet } from "./SettingsSheet.js";
-import { SettingsSummary } from "./SettingsSummary.js";
+import { BotControls } from "./GameOptions.js";
 
 interface LobbyProps {
   code: string;
@@ -20,24 +19,25 @@ interface LobbyProps {
   onVote: (game: GameId | null) => void;
   onKick: (player: PlayerId) => void;
   onLeave: () => void;
-  onSettings: (settings: Partial<Settings>) => void;
+  onRename: (name: string) => void;
   onAddBot: () => void;
   onRemoveBots: () => void;
 }
 
-/** The player's lobby: who is here (live), the vote for the next game, the settings, and either Start (host) or a waiting note. */
-export function Lobby({ code, view, joinBase, onStart, onVote, onKick, onLeave, onSettings, onAddBot, onRemoveBots }: LobbyProps) {
+/** The player's lobby: who is here (live), the vote for the next game, and either closing the vote (host) or a waiting note. A game's options come after the vote, in setup. */
+export function Lobby({ code, view, joinBase, onStart, onVote, onKick, onLeave, onRename, onAddBot, onRemoveBots }: LobbyProps) {
   const [inviting, setInviting] = useState(false);
-  const [editing, setEditing] = useState(false);
+  const [renaming, setRenaming] = useState(false);
   // Stable callbacks: the sheets focus their close button when these change, which must not happen on every roster update.
   const closeInvite = useCallback(() => setInviting(false), []);
-  const closeSettings = useCallback(() => setEditing(false), []);
+  const closeRename = useCallback(() => setRenaming(false), []);
   const imHost = isHost(view);
   const host = hostOf(view);
   const present = presentPlayers(view);
   const need = playersNeeded(view);
   const over = playersOver(view);
   const offline = present.filter((p) => !p.connected).length;
+  const me = present.find((p) => p.id === view.you);
 
   return (
     <main className="page lobby">
@@ -62,22 +62,22 @@ export function Lobby({ code, view, joinBase, onStart, onVote, onKick, onLeave, 
         </h2>
         <ul className="roster-list">
           {present.map((p) => (
-            <PlayerRow key={p.id} player={p} isYou={p.id === view.you} isHost={p.id === view.hostId} canKick={imHost && p.id !== view.you} onKick={onKick} />
+            <PlayerRow key={p.id} player={p} isYou={p.id === view.you} isHost={p.id === view.hostId} canKick={imHost && p.id !== view.you} onKick={onKick} onRename={p.id === view.you ? () => setRenaming(true) : null} />
           ))}
         </ul>
       </section>
 
       <GameVote view={view} onVote={onVote} />
 
-      <section className="settings-block" aria-label={S.settings.title}>
-        <SettingsSummary view={view} />
-        {imHost ? (
-          <button type="button" className="btn ghost compact settings-btn" onClick={() => setEditing(true)}>
-            <Icon name="sliders" size={18} />
-            {S.settings.edit}
-          </button>
-        ) : null}
-      </section>
+      {imHost ? (
+        <section className="settings-block" aria-labelledby="testing-title">
+          <h2 id="testing-title" className="lbl section-lbl">
+            {S.lobby.testing}
+          </h2>
+          <p className="muted small">{S.settings.testingHint}</p>
+          <BotControls view={view} onAddBot={onAddBot} onRemoveBots={onRemoveBots} />
+        </section>
+      ) : null}
 
       <footer className="lobby-foot">
         {imHost ? (
@@ -92,21 +92,19 @@ export function Lobby({ code, view, joinBase, onStart, onVote, onKick, onLeave, 
         ) : (
           <p className="waiting" aria-live="polite">
             <span className="spinner" aria-hidden="true" />
-            {screenHosts(view) ? S.lobby.waitingForScreen : host ? S.lobby.waitingForHost(host.name) : S.lobby.waitingForHostUnknown}
+            {screenHosts(view) ? S.lobby.waitingForVoteScreen : host ? S.lobby.waitingForVote(host.name) : S.lobby.waitingForHostUnknown}
           </p>
         )}
         <ConfirmButton className="linkish centered" label={<><Icon name="leave" size={16} /> {S.lobby.leave}</>} armedLabel={S.lobby.leaveConfirm} onConfirm={onLeave} />
       </footer>
 
       {inviting ? <InviteSheet code={code} joinBase={joinBase} onClose={closeInvite} /> : null}
-      {editing && imHost ? (
-        <SettingsSheet view={view} onChange={onSettings} onAddBot={onAddBot} onRemoveBots={onRemoveBots} onClose={closeSettings} />
-      ) : null}
+      {renaming && me ? <RenameSheet name={me.name} onSave={onRename} onClose={closeRename} /> : null}
     </main>
   );
 }
 
-function PlayerRow(props: { player: PublicPlayer; isYou: boolean; isHost: boolean; canKick: boolean; onKick: (id: PlayerId) => void }) {
+function PlayerRow(props: { player: PublicPlayer; isYou: boolean; isHost: boolean; canKick: boolean; onKick: (id: PlayerId) => void; onRename: (() => void) | null }) {
   const { player } = props;
   return (
     <li className={`player-row${player.connected ? "" : " offline"}`}>
@@ -126,6 +124,11 @@ function PlayerRow(props: { player: PublicPlayer; isYou: boolean; isHost: boolea
           {player.status === "waiting" ? <span className="tag">{S.lobby.waitingToPlay}</span> : null}
         </span>
       </div>
+      {props.onRename ? (
+        <button type="button" className="linkish" onClick={props.onRename}>
+          {S.lobby.changeName}
+        </button>
+      ) : null}
       {props.canKick ? (
         <ConfirmButton
           className="kick"
@@ -137,5 +140,50 @@ function PlayerRow(props: { player: PublicPlayer; isYou: boolean; isHost: boolea
         />
       ) : null}
     </li>
+  );
+}
+
+/** A bottom sheet to change your own name. The room may adjust it (to keep names apart), so the lobby shows what it became. */
+function RenameSheet({ name, onSave, onClose }: { name: string; onSave: (name: string) => void; onClose: () => void }) {
+  const [text, setText] = useState(name);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const next = text.trim();
+
+  useEffect(() => {
+    inputRef.current?.select();
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const submit = (e: FormEvent): void => {
+    e.preventDefault();
+    if (next === "") return;
+    if (next !== name) onSave(next);
+    onClose();
+  };
+
+  return (
+    <div className="scrim" onClick={onClose}>
+      <form className="sheet" role="dialog" aria-modal="true" aria-labelledby="rename-title" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
+        <div className="sheet-head">
+          <h2 id="rename-title" className="card-title">
+            {S.lobby.changeNameTitle}
+          </h2>
+          <button type="button" className="icon-btn" aria-label={S.lobby.close} onClick={onClose}>
+            <Icon name="close" />
+          </button>
+        </div>
+        <label className="lbl" htmlFor="rename-input">
+          {S.join.nameLabel}
+        </label>
+        <input ref={inputRef} id="rename-input" className="input" value={text} maxLength={LIMITS.nameMax} autoComplete="nickname" enterKeyHint="done" onChange={(e) => setText(e.target.value)} />
+        <button type="submit" className="btn primary" disabled={next === ""}>
+          {S.lobby.saveName}
+        </button>
+      </form>
+    </div>
   );
 }

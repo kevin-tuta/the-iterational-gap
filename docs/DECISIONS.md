@@ -697,6 +697,8 @@ South America 1000, Africa and North America 1200, Asia and Oceania 1500), so a 
 map. For a country, anywhere inside is on the spot, and a miss is measured to the nearest point of the border.
 Speed adds up to 100 more, scaled by closeness, so accuracy outweighs speed and a fast wild guess earns
 nothing. (It began at 200; in the first test a bot 140 km outside Uruguay then beat a slow pin inside it.)
+The host can switch the bonus off (`mapSpeedBonus`, on by default): the clock still runs, and only distance
+scores.
 
 **A round.** The prompt shows alone for `mapPauseSeconds` (0 to 10, default 2), then the map opens and the
 clock starts; the pause is the room's `openAt`, so every device opens together. The map always opens zoomed
@@ -716,6 +718,33 @@ wrong. They want a read-through.
 
 **Not yet:** sounds, labels on the answer map (a city's name beside its star), wrapping the map round the
 date line, and a check of how the most detailed outlines perform on an old phone.
+
+## The room: names, the vote, and setup (2026-10-13)
+
+**One name per device.** The name form shows only when a device has never given a name. A new room takes
+the last name used (`dtg:lastName`), and the lobby has Change name (`rename`, open until a game starts; the
+room keeps names apart as it does on joining). Within a room nothing changed: Play again returns everyone
+to the lobby in their seats. A seat this device had in the room still gets the "Welcome back" prompt first.
+
+**Setup is its own phase.** `startGame` closes the vote and moves the room to `setup` with the game chosen;
+`beginGame` starts it and `backToVote` reopens the lobby with the votes as they stood. The lobby no longer
+shows any game's settings. In setup everyone sees the same options; they are locked for all but the host.
+Joining or leaving during setup works as in the lobby, so `beginGame` checks the player count again. Bots
+are added in the lobby, since the count decides which games can be chosen. `updateSettings` is accepted in
+both phases; the client only offers it in setup.
+
+**Next:** options declared as data with conflict rules, and players voting on a game's modes (the host
+still decides); then the Pinpoint categories, modes, teams and zoom listed in the checklist.
+
+**Agreed for those steps (2026-10-13).** Players vote only on modes; numbers such as timers and round
+counts are the host's. Conflicts: a preset deck locks categories, region and difficulty; country zoom
+switches off countries, capitals, flags, people and the continent picker; hints over time, closest wins and
+team vote each switch the speed bonus off; team modes need 4 players and switch elimination off;
+elimination needs 3 players and switches closest wins off. Animals score against the set of countries a
+species lives in. Team average is the average of points, not of pin positions. Eliminated players keep
+pinning, unscored. Hints are generated (continent, then country, then the name). Teams are dealt at random
+and the host can reshuffle. Zoom starts with the United States, Europe, China, Africa, Russia, Canada and
+Australia.
 
 ## In Sync
 

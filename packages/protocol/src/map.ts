@@ -12,7 +12,7 @@ export type MapContinent = z.infer<typeof MapContinentSchema>;
 
 /**
  * Pinpoint: the room names a place, and everyone drops a pin on a blank map of the world. The closer the
- * pin, and the sooner it is in, the more it scores.
+ * pin, and (unless the host switches it off) the sooner it is in, the more it scores.
  */
 export const MAP = {
   minPlayers: 1,

@@ -67,6 +67,7 @@ try {
   check(await eventually(async () => (await text(screen)).includes("Next up: In Sync")), "both vote for In Sync and the big screen says it is next");
   await screen.screenshot({ path: join(shots, "40-mind-lobby.png") });
   check(!(await screen.evaluate(() => document.documentElement.scrollHeight > window.innerHeight + 1)), "the big-screen lobby still fits with nine games in the menu");
+  await screen.getByRole("button", { name: "Next: game options" }).click();
   await screen.getByRole("button", { name: "Start game" }).click();
   check(await eventually(async () => state().phase === "mind"), "the game starts");
   check(await eventually(async () => (await text(screen)).includes("Play opens in")), "the big screen counts down to play opening");

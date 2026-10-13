@@ -155,7 +155,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 /* settings editor (host) */
 .settings-block{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
 .tag.bot{color:var(--c-accent);border-color:var(--c-accent)}
-.settings-sheet{gap:18px}
+.options{display:flex;flex-direction:column;gap:18px}
+.options-lock{border:0;margin:0;padding:0;min-width:0}
+.options-lock:disabled{opacity:.75}
+.setup-head{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.setup-head .linkish{padding-left:0}
+.screen-options{flex:1;min-height:0;overflow:auto;padding-right:8px}
+.screen-host-actions .bot-controls{flex:1}
 .settings-room{margin-top:6px;padding-top:14px;border-top:1px solid var(--c-line)}
 .field{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;min-width:0}
 .field>.lbl,.field>legend{margin-bottom:2px;padding:0}

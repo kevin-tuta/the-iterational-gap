@@ -115,9 +115,10 @@ async function play(phone: (typeof PHONES)[number], errors: string[]): Promise<v
   await p.getByRole("button", { name: "Join room" }).click();
   check(who, await eventually(async () => (await p.locator(".tag.bot").count()) === 3), "three bots join the lobby");
   check(who, await fitsWidth(p), "the lobby is no wider than the screen");
-  check(who, (await p.getByRole("button", { name: "Start game" }).boundingBox())!.height >= MIN_TAP, `Start is at least ${MIN_TAP}px to tap`);
+  check(who, (await p.getByRole("button", { name: "Next: game options" }).boundingBox())!.height >= MIN_TAP, `Closing the vote is at least ${MIN_TAP}px to tap`);
   // Four squares a sheet keeps this check short; the default is six.
   state().settings.patchGrid = "2x2";
+  await p.getByRole("button", { name: "Next: game options" }).click();
   await p.getByRole("button", { name: "Start game" }).click();
 
   /* ------------------------------------------------------------ the prompt */
@@ -211,8 +212,10 @@ async function play(phone: (typeof PHONES)[number], errors: string[]): Promise<v
   await p.getByRole("button", { name: "Try Pinpoint with bots" }).click();
   await p.waitForURL(/\/[A-Z]{4}\?game=map&bots=3$/);
   code = new URL(p.url()).pathname.slice(1);
-  await p.getByRole("button", { name: "Join room" }).click();
-  check(who, await eventually(async () => (await p.locator(".tag.bot").count()) === 3), "Pinpoint: three bots join the lobby");
+  // A second room on the same device: the name is known, so there is no name form.
+  check(who, await eventually(async () => (await p.locator(".tag.bot").count()) === 3), "Pinpoint: three bots join the lobby, without asking for the name again");
+  check(who, (await p.locator(".player-name").allInnerTexts()).includes("Kevin"), "Pinpoint: the player has the name this device used last");
+  await p.getByRole("button", { name: "Next: game options" }).click();
   await p.getByRole("button", { name: "Start game" }).click();
   check(who, await eventually(async () => (await p.locator(".map-prompt.big .map-title").count()) === 1, 4000), "Pinpoint: the place to find shows on its own first");
   await shot("8-map-prompt");

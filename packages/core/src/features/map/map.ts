@@ -9,7 +9,7 @@ import { canHost, playingPlayers, roomUpdate, setPhase } from "../../shared/view
  * Pinpoint. Each round the room names something to find (a country, a city, a building, where an event
  * happened, the country a famous person was born in) and everyone drops one pin on a map with no names
  * on it. The prompt shows alone for a moment before the map opens. A pin scores for how close it is and,
- * a little, for how soon it was dropped; a country counts as hit anywhere inside it. The round ends when
+ * a little, for how soon it was dropped (the host can switch that off); a country counts as hit anywhere inside it. The round ends when
  * everyone has pinned or time runs out, and the answer is shown with every pin.
  */
 export const map: Feature = {
@@ -45,6 +45,7 @@ export const map: Feature = {
         round: 0,
         seconds: st.mapSeconds,
         pauseMs: st.mapPauseSeconds * 1000,
+        speedBonus: st.mapSpeedBonus,
         scaleKm: mapScaleKm(st.mapContinents),
         view: MAP_VIEWS[mapRegion(st.mapContinents)],
         deck: dealQuestions(st.mapRounds, st.mapKinds, st.mapContinents, ctx.rng),
@@ -108,7 +109,9 @@ function score(g: MapState, pin: LatLon, now: number): MapGuess {
     to = { lat: q.lat, lon: q.lon };
     km = distanceKm(pin, to);
   }
-  const { distance, speed } = mapPoints(km, g.scaleKm, Math.max(0, now - g.openAt), g.seconds * 1000);
+  const earned = mapPoints(km, g.scaleKm, Math.max(0, now - g.openAt), g.seconds * 1000);
+  const distance = earned.distance;
+  const speed = g.speedBonus ? earned.speed : 0;
   return { lat: pin.lat, lon: pin.lon, km: km <= MAP.freeKm ? 0 : Math.round(km), to, points: distance + speed, speed };
 }
 

@@ -9,12 +9,12 @@ import { Harness } from "../testing/harness.js";
 const THREE = ["a", "b", "c"];
 
 /** A room that has voted for Pinpoint and started it: the first place is up. */
-function game(names: string[] = THREE, settings: { mapRounds?: number; mapKinds?: MapKind[]; mapContinents?: MapContinent[]; mapPauseSeconds?: number } = {}, seed = 3): Harness {
+function game(names: string[] = THREE, settings: { mapRounds?: number; mapKinds?: MapKind[]; mapContinents?: MapContinent[]; mapPauseSeconds?: number; mapSpeedBonus?: boolean } = {}, seed = 3): Harness {
   const h = new Harness(seed);
   for (const n of names) h.join(n);
   h.send(names[0]!, { type: "updateSettings", settings: { mapRounds: 3, ...settings } });
   for (const n of names) h.send(n, { type: "voteGame", game: "map" });
-  h.send(names[0]!, { type: "startGame" });
+  h.start(names[0]!);
   return h;
 }
 const g = (h: Harness) => h.state.map!;
@@ -194,6 +194,21 @@ describe("a round", () => {
     expect(reveal.last).toBe(false);
   });
 
+  it("scores distance alone with the speed bonus off, and keeps the clock", () => {
+    const h = game(THREE, { mapKinds: ["city"], mapSpeedBonus: false });
+    const answer = q(h);
+    expect(h.last("a", "mapRound")!.deadline).toBe(h.now + 2000 + 30_000);
+    h.tick(2000);
+    pin(h, "a", answer.lat, answer.lon);
+    h.tick(20_000);
+    pin(h, "b", answer.lat, answer.lon);
+    h.runToAlarm();
+    expect(h.state.phase).toBe("mapReveal");
+    const reveal = h.last("a", "mapReveal")!;
+    expect(reveal.guesses.map((x) => [x.points, x.speed])).toEqual([[MAP.points, 0], [MAP.points, 0]]);
+    expect(reveal.scores.find((x) => x.player === id(h, "c"))).toEqual({ player: id(h, "c"), points: 0 });
+  });
+
   it("counts anywhere inside a country, and measures a miss to its border", () => {
     const h = game(THREE, { mapKinds: ["country"], mapContinents: ["southAmerica"] });
     const answer = q(h);
@@ -265,7 +280,7 @@ describe("bots", () => {
     h.join("a");
     for (let i = 0; i < 3; i++) h.send("a", { type: "addBot" });
     h.send("a", { type: "voteGame", game: "map" });
-    h.send("a", { type: "startGame" });
+    h.start("a");
     const total = g(h).deck.length;
     expect(total).toBe(8);
     for (let i = 0; i < 400 && h.state.phase !== "results"; i++) {

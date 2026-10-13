@@ -11,7 +11,7 @@ function lobbyToWords(names: string[], settings: Partial<Settings> = {}, seed = 
   for (const n of names) h.join(n);
   if (Object.keys(settings).length > 0) h.send(names[0]!, { type: "updateSettings", settings });
   for (const n of names) h.send(n, { type: "voteGame", game: "imposter" });
-  h.send(names[0]!, { type: "startGame" });
+  h.start(names[0]!);
   return h;
 }
 
@@ -89,7 +89,7 @@ describe("writing the words", () => {
     const h = new Harness();
     for (const n of ["a", "b"]) h.join(n);
     for (const n of ["a", "b"]) h.send(n, { type: "voteGame", game: "imposter" });
-    h.send("a", { type: "startGame" });
+    h.start("a");
     expect(h.last("a", "error")).toMatchObject({ code: "tooFewPlayers" });
   });
 
@@ -651,7 +651,7 @@ describe("the word grid (Chameleon mode)", () => {
     for (let i = 0; i < 3; i++) h.send("me", { type: "addBot" });
     h.send("me", { type: "updateSettings", settings: { imposterRounds: 3, imposterSource: "grid" } });
     h.send("me", { type: "voteGame", game: "imposter" });
-    h.send("me", { type: "startGame" });
+    h.start("me");
     for (let n = 0; n < 3; n++) {
       for (let i = 0; i < 40 && h.state.phase === "imposterRound"; i++) h.runToAlarm();
       expect(h.state.phase).toBe("imposterResult");
@@ -672,7 +672,7 @@ describe("testing bots in Imposter", () => {
     for (let i = 0; i < 3; i++) h.send("me", { type: "addBot" });
     h.send("me", { type: "updateSettings", settings: { imposterRounds: 3 } });
     h.send("me", { type: "voteGame", game: "imposter" });
-    h.send("me", { type: "startGame" });
+    h.start("me");
     write(h, "me");
     for (let i = 0; i < 20 && h.state.phase === "imposterWords"; i++) h.runToAlarm();
     expect(h.state.phase).toBe("imposterRound");

@@ -74,7 +74,7 @@ export function planBots(state: RoomState, now: number, rng: Rng): void {
   const bots = botsOf(state);
   if (bots.length === 0 && !state.bots) return;
   const b = botsState(state);
-  if (state.phase === "lobby") {
+  if (state.phase === "lobby" || state.phase === "setup") {
     b.plan = {};
     b.done = {};
     return;

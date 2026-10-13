@@ -106,9 +106,9 @@ try {
   const phoneA = await joinAs(await newContext(phoneOpts), code, "Ann");
   check(await eventually(async () => (await tileNames(screen)).join() === "Ann"), "big screen shows Ann the moment she joins");
   check((await text(screen)).includes("2 more players needed"), "the big screen (host) says how many more players are needed");
-  check(await screen.getByRole("button", { name: "Start game" }).isDisabled(), "Start, on the big screen, is disabled below three players");
-  check((await text(phoneA)).includes("Waiting for the big screen to start the game"), "phones wait for the big screen");
-  check((await phoneA.getByRole("button", { name: "Start game" }).count()) === 0, "phones have no Start button when a big screen hosts");
+  check(await screen.getByRole("button", { name: "Next: game options" }).isDisabled(), "closing the vote, on the big screen, is disabled below three players");
+  check((await text(phoneA)).includes("The big screen closes the vote"), "phones wait for the big screen");
+  check((await phoneA.getByRole("button", { name: "Next: game options" }).count()) === 0, "phones have no Start button when a big screen hosts");
 
   const ctxB = await newContext(phoneOpts);
   const phoneB = await joinAs(ctxB, code, "Ben");
@@ -117,8 +117,8 @@ try {
   check(await eventually(async () => (await tileNames(screen)).join() === "Ann,Ben,Cy"), "big screen shows all three players live");
   check(await eventually(async () => (await rowNames(phoneA)).join() === "Ann,Ben,Cy"), "the first phone sees everyone live");
   check(await eventually(async () => (await rowNames(phoneC)).join() === "Ann,Ben,Cy"), "a later joiner sees the players already there");
-  check(await eventually(async () => !(await screen.getByRole("button", { name: "Start game" }).isDisabled())), "Start enables at three players");
-  check((await text(phoneB)).includes("Waiting for the big screen to start the game"), "every phone says the big screen starts the game");
+  check(await eventually(async () => !(await screen.getByRole("button", { name: "Next: game options" }).isDisabled())), "closing the vote enables at three players");
+  check((await text(phoneB)).includes("The big screen closes the vote"), "every phone says the big screen starts the game");
   check((await phoneA.locator(".tag.host").count()) === 0, "no phone is marked as host");
   check((await phoneA.locator(".kick").count()) === 0 && (await phoneB.locator(".kick").count()) === 0, "phones have no Remove buttons");
   check((await screen.locator(".tile-kick").count()) === 3, "the big screen can remove any player");
@@ -176,7 +176,7 @@ try {
   await phoneB.getByText("You were removed").waitFor({ timeout: 4000 });
   check(true, "a removed player sees a clear message");
   check(await eventually(async () => (await tileNames(screen)).join() === "Ann,Cy"), "the big screen drops a removed player");
-  check(await screen.getByRole("button", { name: "Start game" }).isDisabled(), "Start disables again when a player leaves");
+  check(await screen.getByRole("button", { name: "Next: game options" }).isDisabled(), "closing the vote disables again when a player leaves");
 
   // Refused request shows a notice
   // (Cy is not host: ask the room to start as Cy via the UI-less path would be refused; check the toast with the host below.)
@@ -200,6 +200,9 @@ try {
   check(!(await screen2.evaluate(() => document.documentElement.scrollHeight > window.innerHeight + 1)), "...without scrolling");
 
   // Start the game: every device leaves the lobby
+  await screen.getByRole("button", { name: "Next: game options" }).click();
+  await phoneA.getByText("The options are set on the big screen.").waitFor({ timeout: 4000 });
+  check(true, "closing the vote shows every phone the chosen game's options");
   await screen.getByRole("button", { name: "Start game" }).click();
   await phoneA.getByText("Write a prompt").first().waitFor({ timeout: 4000 });
   await screen.getByText("Writing prompts").waitFor({ timeout: 4000 });

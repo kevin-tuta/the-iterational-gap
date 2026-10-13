@@ -8,7 +8,10 @@ import { canHost, connsOf, findPlayer, findScreen, phaseMessage, playingPlayers,
 /** How long a disconnected host keeps the role before it passes on. */
 export const HOST_GRACE_MS = 12_000;
 
-/** Joining, reconnecting, settings, kicking, leaving and host hand-off. */
+/** Before a game starts: the vote in the lobby, or the chosen game's setup. */
+const beforeGame = (s: RoomState): boolean => s.phase === "lobby" || s.phase === "setup";
+
+/** Joining, reconnecting, the vote, setup and settings, kicking, leaving and host hand-off. */
 export const lobby: Feature = {
   name: "lobby",
   messages: {
@@ -36,7 +39,7 @@ export const lobby: Feature = {
       const present = s.players.filter((p) => p.status !== "left");
       if (present.length >= LIMITS.maxPlayers) return ctx.close(from.conn, "roomFull", "This room is full");
       const name = uniqueName(prepareText(msg.name, LIMITS.nameMax, s.settings.familyMode) || "Player", present.map((p) => p.name));
-      const midGame = s.phase !== "lobby";
+      const midGame = !beforeGame(s);
       const player: PlayerState = {
         id: ctx.nextId("p"),
         token: token(ctx.rng, 32),
@@ -62,7 +65,7 @@ export const lobby: Feature = {
     updateSettings(ctx, from, msg) {
       const s = ctx.state;
       if (!canHost(s, from)) return ctx.error(from.conn, "notHost", "Only the host can change settings");
-      if (s.phase !== "lobby") return ctx.error(from.conn, "wrongPhase", "Settings can only change in the lobby");
+      if (!beforeGame(s)) return ctx.error(from.conn, "wrongPhase", "Settings can only change before a game starts");
       // Rooms saved before a setting existed get its default.
       const merged = SettingsSchema.safeParse({ ...DEFAULT_SETTINGS, ...s.settings, ...stripUndefined(msg.settings) });
       if (!merged.success) return ctx.error(from.conn, "badMessage", "Invalid settings");
@@ -93,9 +96,39 @@ export const lobby: Feature = {
         if (playing.length < need) return ctx.error(from.conn, "tooFewPlayers", `At least ${need} players are needed`);
         return ctx.error(from.conn, "notAllowed", `No more than ${Math.max(...leaders.map((g) => GAME_MAX_PLAYERS[g]))} players can play that game`);
       }
-      const game = ready.length === 1 ? ready[0]! : ready[ctx.rng.int(ready.length)]!;
-      s.gameId = game;
+      s.gameId = ready.length === 1 ? ready[0]! : ready[ctx.rng.int(ready.length)]!;
+      // The game is chosen; the host sets its options, then begins.
+      setPhase(ctx, "setup", null);
+    },
+
+    beginGame(ctx, from) {
+      const s = ctx.state;
+      if (!canHost(s, from)) return ctx.error(from.conn, "notHost", "Only the host can start");
+      const game = s.gameId;
+      if (s.phase !== "setup" || !game) return ctx.error(from.conn, "wrongPhase", "There is no game to start");
+      // People may have come or gone since the vote closed.
+      const playing = playingPlayers(s).length;
+      if (playing < GAME_MIN_PLAYERS[game]) return ctx.error(from.conn, "tooFewPlayers", `At least ${GAME_MIN_PLAYERS[game]} players are needed`);
+      if (!gameFits(game, playing)) return ctx.error(from.conn, "notAllowed", `No more than ${GAME_MAX_PLAYERS[game]} players can play that game`);
       ctx.emit({ type: "gameStarting", game });
+    },
+
+    backToVote(ctx, from) {
+      const s = ctx.state;
+      if (!canHost(s, from)) return ctx.error(from.conn, "notHost", "Only the host can go back to the vote");
+      if (s.phase !== "setup") return ctx.error(from.conn, "wrongPhase", "The vote is already open");
+      s.gameId = null;
+      setPhase(ctx, "lobby", null);
+    },
+
+    rename(ctx, from, msg) {
+      const s = ctx.state;
+      const me = from.player;
+      if (!me) return ctx.error(from.conn, "notAllowed", "Only players have names");
+      if (!beforeGame(s)) return ctx.error(from.conn, "wrongPhase", "Names can only change before a game starts");
+      const others = s.players.filter((p) => p.status !== "left" && p.id !== me.id).map((p) => p.name);
+      me.name = uniqueName(prepareText(msg.name, LIMITS.nameMax, s.settings.familyMode) || "Player", others);
+      ctx.broadcast(roomUpdate(s));
     },
 
     kick(ctx, from, msg) {
@@ -121,7 +154,7 @@ export const lobby: Feature = {
     addBot(ctx, from) {
       const s = ctx.state;
       if (!canHost(s, from)) return ctx.error(from.conn, "notHost", "Only the host can add bots");
-      if (s.phase !== "lobby") return ctx.error(from.conn, "wrongPhase", "Bots can only join in the lobby");
+      if (!beforeGame(s)) return ctx.error(from.conn, "wrongPhase", "Bots can only join before a game starts");
       const present = s.players.filter((p) => p.status !== "left");
       if (present.length >= LIMITS.maxPlayers) return ctx.error(from.conn, "roomFull", "This room is full");
       const taken = present.map((p) => p.name);
@@ -146,7 +179,7 @@ export const lobby: Feature = {
     removeBots(ctx, from) {
       const s = ctx.state;
       if (!canHost(s, from)) return ctx.error(from.conn, "notHost", "Only the host can remove bots");
-      if (s.phase !== "lobby") return ctx.error(from.conn, "wrongPhase", "Bots can only leave in the lobby");
+      if (!beforeGame(s)) return ctx.error(from.conn, "wrongPhase", "Bots can only leave before a game starts");
       s.players = s.players.filter((p) => !p.bot);
       ctx.broadcast(roomUpdate(s));
     },
@@ -210,7 +243,7 @@ export const lobby: Feature = {
       const p = findPlayer(s, e.player);
       if (!p) return;
       p.connected = false;
-      if (s.phase === "lobby") s.players = s.players.filter((x) => x.id !== e.player);
+      if (beforeGame(s)) s.players = s.players.filter((x) => x.id !== e.player);
       else p.status = "left";
       if (s.votes) delete s.votes[e.player];
       if (s.hostId === e.player) passHost(ctx);

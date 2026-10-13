@@ -26,14 +26,14 @@ export const AvatarSchema = z.discriminatedUnion("kind", [
 export type Avatar = z.infer<typeof AvatarSchema>;
 
 /**
- * `lobby` and `results` are shared by every game; the rest belong to one game ("tiles" is the word tile
+ * `lobby`, `setup` (the game is chosen and the host sets its options) and `results` are shared by every game; the rest belong to one game ("tiles" is the word tile
  * game's playing phase; Imposter has writing the words, a round, and that round's result; Letter Probe has
  * choosing the words, then play; Fake Definitions has writing, picking, and the reveal;
  * Who Wrote That? has writing, guessing, and the reveal; Patchwork has writing prompts, drawing turns, then
  * each sheet's reveal, rating and score; Pinpoint has dropping pins, then the answer;
  * In Sync has playing a level, then the pause between levels).
  */
-export const PHASES = ["lobby", "prompts", "draw", "guess", "reveal", "unmask", "favourite", "tiles", "imposterWords", "imposterRound", "imposterResult", "probeWords", "probe", "bluffWrite", "bluffVote", "bluffReveal", "thingsWrite", "thingsGuess", "thingsReveal", "patchPrompts", "patchDraw", "patchReveal", "patchVote", "patchScore", "mapGuess", "mapReveal", "mind", "mindLevel", "results"] as const;
+export const PHASES = ["lobby", "setup", "prompts", "draw", "guess", "reveal", "unmask", "favourite", "tiles", "imposterWords", "imposterRound", "imposterResult", "probeWords", "probe", "bluffWrite", "bluffVote", "bluffReveal", "thingsWrite", "thingsGuess", "thingsReveal", "patchPrompts", "patchDraw", "patchReveal", "patchVote", "patchScore", "mapGuess", "mapReveal", "mind", "mindLevel", "results"] as const;
 export const PhaseSchema = z.enum(PHASES);
 export type Phase = z.infer<typeof PhaseSchema>;
 
@@ -94,7 +94,7 @@ export type ScoreLine = z.infer<typeof ScoreLineSchema>;
 
 export const RoomSnapshotSchema = z.object({
   phase: PhaseSchema,
-  /** The game being played; null in the lobby. */
+  /** The game being played (or set up); null in the lobby. */
   game: GameIdSchema.nullable(),
   players: z.array(PublicPlayerSchema),
   hostId: PlayerIdSchema.nullable(),

@@ -118,6 +118,8 @@ export interface MapState {
   /** Seconds to pin once the map has opened, and how long the prompt shows alone first. */
   seconds: number;
   pauseMs: number;
+  /** Whether a quick pin earns the bonus for speed. */
+  speedBonus: boolean;
   /** How fast points fall away with distance, and the map every round opens on, for the continents in play. */
   scaleKm: number;
   view: GeoBox;

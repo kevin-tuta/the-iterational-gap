@@ -12,7 +12,7 @@ function game(names: string[] = FOUR, rounds = 2, seed = 6): Harness {
   for (const n of names) h.join(n);
   h.send(names[0]!, { type: "updateSettings", settings: { bluffRounds: rounds } });
   for (const n of names) h.send(n, { type: "voteGame", game: "bluff" });
-  h.send(names[0]!, { type: "startGame" });
+  h.start(names[0]!);
   return h;
 }
 
@@ -44,13 +44,13 @@ describe("writing definitions", () => {
     const h = new Harness();
     for (const n of ["a", "b"]) h.join(n);
     for (const n of ["a", "b"]) h.send(n, { type: "voteGame", game: "bluff" });
-    h.send("a", { type: "startGame" });
+    h.start("a");
     expect(h.last("a", "error")).toMatchObject({ code: "tooFewPlayers" });
     const big = new Harness();
     const names = Array.from({ length: 13 }, (_, i) => `p${i}`);
     for (const n of names) big.join(n);
     for (const n of names) big.send(n, { type: "voteGame", game: "bluff" });
-    big.send("p0", { type: "startGame" });
+    big.start("p0");
     expect(big.last("p0", "error")).toMatchObject({ code: "notAllowed" });
   });
 
@@ -230,7 +230,7 @@ describe("testing bots in Fake Definitions", () => {
     for (let i = 0; i < 3; i++) h.send("me", { type: "addBot" });
     h.send("me", { type: "updateSettings", settings: { bluffRounds: 2 } });
     h.send("me", { type: "voteGame", game: "bluff" });
-    h.send("me", { type: "startGame" });
+    h.start("me");
     for (let n = 0; n < 2; n++) {
       write(h, "me", "My own invention");
       for (let i = 0; i < 20 && h.state.phase === "bluffWrite"; i++) h.runToAlarm();

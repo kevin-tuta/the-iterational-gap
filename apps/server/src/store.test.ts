@@ -43,6 +43,7 @@ describe("ChunkedStore", () => {
     for (const n of ["a", "b"]) send(n, { type: "join", role: "player", name: n, avatar: { kind: "none" } });
     for (const n of ["a", "b"]) send(n, { type: "voteGame", game: "patch" });
     send("a", { type: "startGame" });
+    send("a", { type: "beginGame" });
     for (const n of ["a", "b"]) send(n, { type: "patchPrompt", text: `${n}'s prompt` });
     const drawing = { fv: 1, bg: "#ffffff", dur: 10, ops: [{ k: "stroke", id: 0, tool: "pen", color: "#111214", size: 0.01, opacity: 1, pts: [[0.1, 0.1, 0.5, 0]] }] };
     send("a", { type: "patchDrawing", turn: 0, drawing });

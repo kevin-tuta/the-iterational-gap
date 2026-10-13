@@ -169,6 +169,7 @@ export function simulate(opts: SimOptions): SimResult {
     },
   });
   send(h0, { type: "startGame" });
+  send(h0, { type: "beginGame" });
 
   let lateLeft = opts.lateJoiners ?? 0;
   let leaversLeft = opts.leavers ?? 0;

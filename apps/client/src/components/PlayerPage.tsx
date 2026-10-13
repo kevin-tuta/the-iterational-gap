@@ -3,7 +3,7 @@ import { GAMES, LIMITS, type GameId } from "@dtg/protocol";
 import { botCount, isHost, myVote, owesWork } from "../room-state.js";
 import { lookupRoom, type LookupResult } from "../api.js";
 import { navigate } from "../route.js";
-import { forgetSeat, loadLastName, recallSeat, saveLastName, sessionSeat } from "../seat.js";
+import { forgetSeat, loadLastName, recallSeat, rememberSeat, saveLastName, sessionSeat } from "../seat.js";
 import { S } from "../strings.js";
 import { useJoinBase } from "../use-join-base.js";
 import { useRoom, type UseRoom } from "../use-room.js";
@@ -12,6 +12,7 @@ import { ImposterResultScreen, ImposterResultsScreen, ImposterRoundScreen, Impos
 import { Lobby } from "./Lobby.js";
 import { ProbeResultsScreen, ProbeScreen, ProbeWordsScreen } from "./ProbeScreens.js";
 import { FavouriteScreen, ResultsScreen, StoryFlow } from "./RevealScreens.js";
+import { SetupScreen } from "./SetupScreen.js";
 import { DrawScreen, GuessScreen, PromptScreen, WaitScreen } from "./TaskScreens.js";
 import { TilesResultsScreen, TilesScreen } from "./TilesScreens.js";
 import { BluffResultsScreen, BluffRevealScreen, BluffVoteScreen, BluffWriteScreen } from "./BluffScreens.js";
@@ -24,16 +25,23 @@ import { usePhoneSounds } from "./SoundControl.js";
 import { FatalScreen, Message, Page, Splash, goHome } from "./Screens.js";
 
 /**
- * A player's page for one room. It first checks the room exists, then asks for a name (unless this
- * tab already joined: a refresh goes straight back to the seat), then runs the live connection.
+ * A player's page for one room. It first checks the room exists, then asks for a name, then runs the live
+ * connection. The name is only asked for once on a device: a tab that already joined goes straight back to
+ * its seat, and a new room takes the name this device used last (it can be changed in the lobby).
  */
 export function PlayerPage({ code }: { code: string }) {
   const seat = useMemo(() => sessionSeat(code), [code]);
   const [check, setCheck] = useState<LookupResult | "checking">("checking");
   const [attempt, setAttempt] = useState(0);
-  const [name, setName] = useState<string | null>(() => seat.loadName());
   // A seat this device had in the room before (tab closed, or Leave pressed by mistake).
   const [returning, setReturning] = useState(() => (seat.loadName() === null ? recallSeat(code) : null));
+  const [name, setName] = useState<string | null>(() => {
+    const here = seat.loadName();
+    if (here !== null || returning) return here;
+    const known = loadLastName().trim() || null;
+    if (known) seat.saveName(known);
+    return known;
+  });
 
   useEffect(() => {
     let alive = true;
@@ -176,7 +184,7 @@ function PlayerSeat({ code, name }: { code: string; name: string }) {
   const room = useRoom({ code, role: "player", name });
   const joinBase = useJoinBase();
   const { view } = room;
-  useWakeLock(view.welcomed && view.phase !== "lobby");
+  useWakeLock(view.welcomed && view.phase !== "lobby" && view.phase !== "setup");
   useSoloSetup(room);
   usePhoneSounds(view, room.serverNow);
 
@@ -188,6 +196,16 @@ function PlayerSeat({ code, name }: { code: string; name: string }) {
   const leave = (): void => {
     room.leave();
     navigate("/");
+  };
+
+  // The new name is this device's from now on: for a refresh, for coming back, and for the next room.
+  const rename = (to: string): void => {
+    room.rename(to);
+    const seat = sessionSeat(code);
+    seat.saveName(to);
+    saveLastName(to);
+    const token = seat.loadToken();
+    if (token) rememberSeat(code, { token, name: to });
   };
 
   return (
@@ -202,7 +220,7 @@ function PlayerSeat({ code, name }: { code: string; name: string }) {
           onVote={room.voteGame}
           onKick={room.kick}
           onLeave={leave}
-          onSettings={room.updateSettings}
+          onRename={rename}
           onAddBot={room.addBot}
           onRemoveBots={room.removeBots}
         />
@@ -221,6 +239,8 @@ function GameScreen({ room, onLeave }: { room: UseRoom; onLeave: () => void }) {
   switch (view.phase) {
     case "lobby":
       return null;
+    case "setup":
+      return <SetupScreen room={room} onLeave={onLeave} />;
     case "prompts":
     case "draw":
     case "guess":

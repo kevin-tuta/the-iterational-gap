@@ -59,7 +59,7 @@ describe("testing bots", () => {
     expect(update.players).toHaveLength(3);
     expect(update.players[2]).toMatchObject({ bot: true, connected: true, status: "playing" });
     expect(update.players[0]!.bot).toBeUndefined();
-    h.send("a", { type: "startGame" });
+    h.start("a");
     h.send("a", { type: "addBot" });
     expect(h.last("a", "error")!.code).toBe("wrongPhase");
   });
@@ -79,7 +79,7 @@ describe("testing bots", () => {
 
   it("one person and three bots play a whole game to the results", () => {
     const h = soloWithBots(3, 3, { voting: "both" });
-    h.send("me", { type: "startGame" });
+    h.start("me");
     expect(h.state.phase).toBe("prompts");
     expect(playSolo(h)).toBe(true);
     const results = h.last("me", "results")!;
@@ -99,7 +99,7 @@ describe("testing bots", () => {
 
   it("bots act before the deadline, so a round ends as soon as the person submits", () => {
     const h = soloWithBots(3);
-    h.send("me", { type: "startGame" });
+    h.start("me");
     const deadline = h.state.deadline!;
     h.send("me", { type: "submitPrompt", round: 0, text: "A cat on a bike" });
     while (h.state.game!.round === 0) h.runToAlarm();
@@ -108,11 +108,11 @@ describe("testing bots", () => {
 
   it("plays again: bots take part in the second game too", () => {
     const h = soloWithBots(2, 9, { voting: "none", promptSource: "packs" });
-    h.send("me", { type: "startGame" });
+    h.start("me");
     expect(playSolo(h)).toBe(true);
     h.send("me", { type: "playAgain" });
     expect(h.state.phase).toBe("lobby");
-    h.send("me", { type: "startGame" });
+    h.start("me");
     expect(playSolo(h)).toBe(true);
   });
 

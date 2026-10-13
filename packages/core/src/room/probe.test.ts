@@ -10,7 +10,7 @@ function lobbyToWords(names: string[], seed = 4): Harness {
   const h = new Harness(seed);
   for (const n of names) h.join(n);
   for (const n of names) h.send(n, { type: "voteGame", game: "probe" });
-  h.send(names[0]!, { type: "startGame" });
+  h.start(names[0]!);
   return h;
 }
 
@@ -70,18 +70,18 @@ describe("starting, and choosing words", () => {
     const one = new Harness();
     one.join("a");
     one.send("a", { type: "voteGame", game: "probe" });
-    one.send("a", { type: "startGame" });
+    one.start("a");
     expect(one.last("a", "error")).toMatchObject({ code: "tooFewPlayers" });
 
     const nine = new Harness();
     const names = "abcdefghi".split("");
     for (const n of names) nine.join(n);
     for (const n of names) nine.send(n, { type: "voteGame", game: "probe" });
-    nine.send("a", { type: "startGame" });
+    nine.start("a");
     expect(nine.last("a", "error")).toMatchObject({ code: "notAllowed" });
     expect(nine.state.phase).toBe("lobby");
     nine.send("i", { type: "leave" });
-    nine.send("a", { type: "startGame" });
+    nine.start("a");
     expect(nine.state.phase).toBe("probeWords");
   });
 
@@ -232,7 +232,7 @@ describe("letters already asked", () => {
     for (const n of ["a", "b"]) h.join(n);
     h.send("a", { type: "updateSettings", settings: { probeHideAsked: true } });
     for (const n of ["a", "b"]) h.send(n, { type: "voteGame", game: "probe" });
-    h.send("a", { type: "startGame" });
+    h.start("a");
     h.send("a", { type: "probeWord", word: "lantern", before: 0, after: 0 });
     h.send("b", { type: "probeWord", word: "puzzle", before: 0, after: 0 });
     expect(state(h, "a").ruledOut).toEqual([{ player: h.ids.get("a"), letters: [] }, { player: h.ids.get("b"), letters: [] }]);
@@ -375,7 +375,7 @@ describe("testing bots in Letter Probe", () => {
     h.join("me");
     for (let i = 0; i < 2; i++) h.send("me", { type: "addBot" });
     h.send("me", { type: "voteGame", game: "probe" });
-    h.send("me", { type: "startGame" });
+    h.start("me");
     h.send("me", { type: "probeWord", word: "lantern", before: 1, after: 1 });
     // The person never asks: their turns run out, and the bots turn every word over between them.
     for (let i = 0; i < 3000 && h.state.phase !== "results"; i++) h.runToAlarm();

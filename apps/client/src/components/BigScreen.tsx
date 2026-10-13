@@ -1,4 +1,4 @@
-import { useCallback, useState, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import { joinUrl, readableBase } from "../join-url.js";
 import { hostOf, isScreenHost, playersNeeded, playersOver, presentPlayers } from "../room-state.js";
 import { S } from "../strings.js";
@@ -24,8 +24,8 @@ import { BigBluffResults, BigBluffReveal, BigBluffVote, BigBluffWrite } from "./
 import { BigTiles, BigTilesResults } from "./TilesScreens.js";
 import { SoundControl, useRoomSounds } from "./SoundControl.js";
 import { BigThingsGuess, BigThingsResults, BigThingsReveal, BigThingsWrite } from "./ThingsScreens.js";
-import { SettingsSheet } from "./SettingsSheet.js";
-import { SettingsSummary } from "./SettingsSummary.js";
+import { BotControls } from "./GameOptions.js";
+import { BigSetup } from "./SetupScreen.js";
 
 /** Column and row counts for the roster grid, handed to the stylesheet as CSS variables. */
 const gridStyle = (count: number): CSSProperties => {
@@ -36,7 +36,8 @@ const gridStyle = (count: number): CSSProperties => {
 /**
  * The big-screen view of a room: never a player, but the host whenever it is connected (the first big
  * screen to join hosts). In the lobby it shows the room code, the QR code and everyone who has joined,
- * live, with the host's controls: settings and bots, removing players, and Start. It paces the reveal
+ * live, with the host's controls: bots, removing players, and closing the vote. Then it shows the chosen
+ * game's options, which it sets when it hosts, and starts the game. It paces the reveal
  * (Next, or Space / → on its keyboard) and starts the next game. If it drops for good, hosting passes to
  * another screen or a player and the game carries on.
  */
@@ -56,6 +57,11 @@ export function BigScreen({ code }: { code: string }) {
       <SoundControl />
       {view.phase === "lobby" ? (
         <ScreenLobby code={code} room={room} joinBase={joinBase} />
+      ) : view.phase === "setup" ? (
+        <main className="screen">
+          <JoinPanel code={code} joinBase={joinBase} />
+          <BigSetup room={room} />
+        </main>
       ) : (
         <>
           <ScreenInGame room={room} />
@@ -73,8 +79,6 @@ function ScreenLobby({ code, room, joinBase }: { code: string; room: UseRoom; jo
   const host = hostOf(view);
   const need = playersNeeded(view);
   const hosting = isScreenHost(view);
-  const [editing, setEditing] = useState(false);
-  const closeSettings = useCallback(() => setEditing(false), []);
 
   const status = hosting
     ? need > 0
@@ -88,22 +92,7 @@ function ScreenLobby({ code, room, joinBase }: { code: string; room: UseRoom; jo
 
   return (
     <main className="screen">
-      <section className="screen-join" aria-label={S.screen.scan}>
-        <div className="screen-join-text">
-          <div className="lbl big">{S.screen.joinAt}</div>
-          <div className="join-url big">{readableBase(joinBase.base)}</div>
-          <div className="lbl big">{S.screen.roomCode}</div>
-          <div className="big-code" role="img" aria-label={`${S.screen.roomCode} ${code.split("").join(" ")}`}>
-            {code.split("").map((ch, i) => (
-              <span key={i} className="big-letter" aria-hidden="true">
-                {ch}
-              </span>
-            ))}
-          </div>
-        </div>
-        <QrCode text={joinUrl(joinBase.base, code)} label={`QR code to join room ${code}`} className="qr screen-qr" />
-        <AddressFix joinBase={joinBase} />
-      </section>
+      <JoinPanel code={code} joinBase={joinBase} />
 
       <section className="screen-roster" aria-labelledby="screen-players">
         <header className="screen-roster-head">
@@ -155,24 +144,39 @@ function ScreenLobby({ code, room, joinBase }: { code: string; room: UseRoom; jo
           </p>
           <GameVote view={view} onVote={null} big />
           <p className="muted screen-next">{startNote(view)}</p>
-          <SettingsSummary view={view} className="settings screen-settings" />
           {hosting ? (
             <div className="screen-host-actions">
-              <button type="button" className="btn ghost" onClick={() => setEditing(true)}>
-                <Icon name="sliders" size={20} />
-                {S.screen.settings}
-              </button>
+              <BotControls view={view} onAddBot={room.addBot} onRemoveBots={room.removeBots} />
               <button type="button" className="btn primary screen-start" disabled={need > 0 || playersOver(view) > 0} onClick={room.startGame}>
                 {S.screen.start}
               </button>
             </div>
           ) : null}
         </footer>
-        {editing && hosting ? (
-          <SettingsSheet view={view} onChange={room.updateSettings} onAddBot={room.addBot} onRemoveBots={room.removeBots} onClose={closeSettings} />
-        ) : null}
       </section>
     </main>
+  );
+}
+
+/** How to join: the address, the room code and the QR code. */
+function JoinPanel({ code, joinBase }: { code: string; joinBase: JoinBase }) {
+  return (
+    <section className="screen-join" aria-label={S.screen.scan}>
+      <div className="screen-join-text">
+        <div className="lbl big">{S.screen.joinAt}</div>
+        <div className="join-url big">{readableBase(joinBase.base)}</div>
+        <div className="lbl big">{S.screen.roomCode}</div>
+        <div className="big-code" role="img" aria-label={`${S.screen.roomCode} ${code.split("").join(" ")}`}>
+          {code.split("").map((ch, i) => (
+            <span key={i} className="big-letter" aria-hidden="true">
+              {ch}
+            </span>
+          ))}
+        </div>
+      </div>
+      <QrCode text={joinUrl(joinBase.base, code)} label={`QR code to join room ${code}`} className="qr screen-qr" />
+      <AddressFix joinBase={joinBase} />
+    </section>
   );
 }
 

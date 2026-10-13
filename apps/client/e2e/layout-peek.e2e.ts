@@ -18,6 +18,7 @@ try {
   await p.getByLabel("Your name").fill("Kev");
   await p.getByRole("button", { name: "Join room" }).click();
   await p.locator(".tag.bot").nth(2).waitFor();
+  await p.getByRole("button", { name: "Next: game options" }).click();
   await p.getByRole("button", { name: "Start game" }).click();
   await p.getByLabel("Write a prompt").fill("A cat surfing a pizza");
   await p.getByRole("button", { name: "Send" }).click();

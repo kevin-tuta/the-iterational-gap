@@ -26,7 +26,7 @@ function tilesGame(names: string[], seed = 5): Harness {
   const h = new Harness(seed);
   for (const n of names) h.join(n);
   for (const n of names) h.send(n, { type: "voteGame", game: "tiles" });
-  h.send(names[0]!, { type: "startGame" });
+  h.start(names[0]!);
   return h;
 }
 
@@ -67,7 +67,7 @@ describe("voting for a game", () => {
   it("with no votes the room plays Drawing Telephone", () => {
     const h = new Harness();
     for (const n of ["a", "b", "c"]) h.join(n);
-    h.send("a", { type: "startGame" });
+    h.start("a");
     expect(h.state.gameId).toBe("telephone");
     expect(h.last("a", "phase")).toMatchObject({ game: "telephone" });
   });
@@ -79,7 +79,7 @@ describe("voting for a game", () => {
     h.send("b", { type: "voteGame", game: "tiles" });
     h.send("c", { type: "voteGame", game: "tiles" });
     expect(h.last("a", "roomUpdate")!.players.map((p) => p.vote)).toEqual(["telephone", "tiles", "tiles"]);
-    h.send("a", { type: "startGame" });
+    h.start("a");
     expect(h.state.gameId).toBe("tiles");
     expect(h.state.phase).toBe("tiles");
     expect(h.state.game).toBeNull();
@@ -93,7 +93,7 @@ describe("voting for a game", () => {
     h.send("d", { type: "voteGame", game: "tiles" });
     h.send("d", { type: "leave" });
     expect(h.last("a", "roomUpdate")!.players.some((p) => p.vote)).toBe(false);
-    h.send("a", { type: "startGame" });
+    h.start("a");
     expect(h.state.gameId).toBe("telephone");
   });
 
@@ -104,7 +104,7 @@ describe("voting for a game", () => {
       for (const n of ["a", "b", "c", "d"]) h.join(n);
       h.send("a", { type: "voteGame", game: "telephone" });
       h.send("b", { type: "voteGame", game: "tiles" });
-      h.send("a", { type: "startGame" });
+      h.start("a");
       seen.add(h.state.gameId!);
     }
     expect([...seen].sort()).toEqual(["telephone", "tiles"]);
@@ -113,10 +113,10 @@ describe("voting for a game", () => {
   it("a game needs its own number of players: word tiles starts alone, Drawing Telephone doesn't", () => {
     const h = new Harness();
     h.join("a");
-    h.send("a", { type: "startGame" });
+    h.start("a");
     expect(h.last("a", "error")).toMatchObject({ code: "tooFewPlayers" });
     h.send("a", { type: "voteGame", game: "tiles" });
-    h.send("a", { type: "startGame" });
+    h.start("a");
     expect(h.state.phase).toBe("tiles");
   });
 
@@ -127,7 +127,7 @@ describe("voting for a game", () => {
     h.send("tv", { type: "voteGame", game: "tiles" });
     expect(h.last("tv", "error")).toMatchObject({ code: "notAllowed" });
     h.send("a", { type: "voteGame", game: "tiles" });
-    h.send("tv", { type: "startGame" });
+    h.start("tv");
     h.send("a", { type: "voteGame", game: "telephone" });
     expect(h.last("a", "error")).toMatchObject({ code: "wrongPhase" });
   });
@@ -266,7 +266,7 @@ describe("the word tile game", () => {
       h.send("me", { type: "addBot" });
       h.send("me", { type: "addBot" });
       h.send("me", { type: "voteGame", game: "tiles" });
-      h.send("me", { type: "startGame" });
+      h.start("me");
       for (let i = 0; i < 5000 && h.state.phase === "tiles"; i++) h.runToAlarm();
       expect(h.state.phase).toBe("results");
       const results = h.last("me", "tilesResults")!;
@@ -284,7 +284,7 @@ describe("the word tile game", () => {
     for (const n of ["a", "b"]) h.join(n);
     h.send("tv", { type: "updateSettings", settings: { tilesShowBoards: true } });
     h.send("a", { type: "voteGame", game: "tiles" });
-    h.send("tv", { type: "startGame" });
+    h.start("tv");
     expect(h.last("tv", "tilesBoards")!.boards).toHaveLength(2);
     const laid = lay([{ text: "CAT", x: 5, y: 5 }]);
     setHand(h, "a", laid.tiles);
@@ -305,7 +305,7 @@ describe("Scrabble mode", () => {
     for (const n of ["a", "b"]) h.join(n);
     h.send("a", { type: "updateSettings", settings: { tilesScrabble: true } });
     h.send("a", { type: "voteGame", game: "tiles" });
-    h.send("a", { type: "startGame" });
+    h.start("a");
     return h;
   }
 

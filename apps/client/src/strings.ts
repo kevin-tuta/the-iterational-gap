@@ -28,7 +28,7 @@ export const S = {
     players: (min: number, max: number | null = null) => (max !== null ? `${min} to ${max} players` : min <= 1 ? "Any number of players" : `${min} or more players`),
     tooMany: (name: string, max: number) => `${name} takes no more than ${max} players`,
     voteTitle: "Vote for a game",
-    voteHint: "The game with the most votes starts. A tie is settled at random.",
+    voteHint: "The game with the most votes is chosen, then the host sets its options. A tie is settled at random.",
     vote: "Vote",
     voted: "Your vote",
     voteFor: (name: string) => `Vote for ${name}`,
@@ -100,11 +100,17 @@ export const S = {
     copied: "Link copied",
     share: "Share",
     close: "Close",
-    start: "Start game",
+    start: "Next: game options",
+    testing: "Testing",
+    changeName: "Change name",
+    changeNameTitle: "Change your name",
+    saveName: "Save name",
     needMore: (n: number) => `Need ${plural(n, "more player", "more players")} to start`,
     waitingForHost: (name: string) => `Waiting for ${name} to start the game`,
     waitingForHostUnknown: "Waiting for a host…",
     waitingForScreen: "Waiting for the big screen to start the game",
+    waitingForVote: (name: string) => `Vote for a game. ${name} closes the vote`,
+    waitingForVoteScreen: "Vote for a game. The big screen closes the vote",
     offlineNote: (n: number) => `${plural(n, "player is", "players are")} offline right now`,
     leave: "Leave room",
     leaveConfirm: "Tap again to leave",
@@ -116,14 +122,20 @@ export const S = {
     bot: "Bot",
   },
 
+  setup: {
+    label: "Next game",
+    optionsLabel: (game: string) => `Options for ${game}`,
+    hostBody: "Set the options, then start. Changes show up for everyone straight away.",
+    playerBody: (host: string | null) => (host ? `Only ${host} can change the options.` : "Only the host can change the options."),
+    playerBodyScreen: "The options are set on the big screen.",
+    begin: "Start game",
+    back: "Back to the vote",
+    screenHost: "This screen is the host. Set the options, then start.",
+    screenWaiting: "Waiting for the host to start the game",
+  },
+
   settings: {
     title: "Game settings",
-    edit: "Settings",
-    editTitle: "Game settings",
-    editBody: "Changes show up for everyone straight away.",
-    forGame: (name: string) => `These are the settings for ${name}, the game that's next up.`,
-    forTie: "The vote is tied. Pick which of the tied games to set up.",
-    gameLabel: "Settings for",
     roomLabel: "Room",
     roundsLabel: "Generations",
     generations: (g: number) => plural(g, "generation", "generations"),
@@ -207,6 +219,9 @@ export const S = {
     mapSeconds: (s: number) => `${s}s a pin`,
     mapPauseLabel: "Prompt shows alone for",
     mapPauseHint: "The place to find shows on its own first, then the map opens and the clock starts.",
+    mapSpeedLabel: "Quick pins score more",
+    mapSpeedHint: (on: boolean) => (on ? `Up to ${MAP.speedBonus} more points for a quick pin.` : "Only how close the pin is counts. The clock still runs."),
+    mapNoSpeed: "No speed bonus",
     mapKindsLabel: "What to find",
     mapKinds: { country: "Countries", person: "Famous people", city: "Cities", event: "Events", building: "Buildings" } satisfies Record<MapKind, string>,
     mapKindsHint: "A game takes these in turn. For a famous person, the pin goes on the country they were born in.",
@@ -224,11 +239,9 @@ export const S = {
         : `Two cards tapped within ${(ms / 1000).toFixed(2).replace(/0$/, "")} of a second of each other count as played in the right order.`,
     mindGrace: (ms: number) => (ms === 0 ? "Close calls: strict" : ms >= 300 ? "Close calls: very forgiving" : "Close calls: forgiving"),
     mindLevels: (levels: number, lives: number) => `${plural(levels, "level", "levels")}, ${plural(lives, "life", "lives")}`,
-    testingLabel: "Testing",
     testingHint: "Bots join as players and play whichever game starts, so you can play a whole game on your own.",
     addBot: "Add a bot",
     removeBots: (n: number) => `Remove ${plural(n, "bot", "bots")}`,
-    done: "Done",
     rounds: (g: number) => plural(g, "generation", "generations"),
     draw: (s: number) => `Draw ${s}s`,
     guess: (s: number) => `Guess ${s}s`,
@@ -256,15 +269,15 @@ export const S = {
     fixAddressReset: "Use the current address",
     connecting: "Connecting to the room…",
     rejoin: "Join or rejoin",
-    youHost: "This screen is the host. Start when everyone's in.",
-    youHostNeedMore: (n: number) => `This screen is the host. ${plural(n, "more player", "more players")} needed (or add bots in Settings).`,
-    start: "Start game",
-    settings: "Settings",
+    youHost: "This screen is the host. Close the vote when everyone's in.",
+    youHostNeedMore: (n: number) => `This screen is the host. ${plural(n, "more player", "more players")} needed (or add a bot).`,
+    start: "Next: game options",
   },
 
   inGame: {
     phase: {
       lobby: "Lobby",
+      setup: "Game options",
       prompts: "Writing prompts",
       draw: "Drawing",
       guess: "Guessing",
@@ -802,7 +815,8 @@ export const S = {
     waitNext: (name: string) => `Waiting for ${name} to move on`,
     waitNextScreen: "Waiting for the big screen to move on",
     winner: (names: string[]) => (names.length === 1 ? `${names[0]} wins` : `${names.join(" & ")} tie`),
-    scoringNote: `A pin on the spot scores ${MAP.points}, and less the further off it is. A country counts anywhere inside it. Up to ${MAP.speedBonus} more for a quick pin, scaled by how close it was.`,
+    scoringNote: (speed: boolean) =>
+      `A pin on the spot scores ${MAP.points}, and less the further off it is. A country counts anywhere inside it.${speed ? ` Up to ${MAP.speedBonus} more for a quick pin, scaled by how close it was.` : " Speed didn't count."}`,
   },
 
   rules: {
@@ -884,6 +898,7 @@ export function settingsLabels(settings: Settings, game: GameId): string[] {
     labels.push(S.settings.mindGrace(settings.mindGraceMs));
   } else if (game === "map") {
     labels.push(S.settings.mapRounds(settings.mapRounds), S.settings.mapSeconds(settings.mapSeconds));
+    if (!settings.mapSpeedBonus) labels.push(S.settings.mapNoSpeed);
     if (settings.mapContinents.length === 1) labels.push(S.settings.mapContinents[settings.mapContinents[0]!]);
     else if (settings.mapContinents.length < MAP_CONTINENTS.length) labels.push(S.settings.mapSomeContinents(settings.mapContinents.length));
     if (settings.mapKinds.length === 1) labels.push(S.settings.mapKinds[settings.mapKinds[0]!]);

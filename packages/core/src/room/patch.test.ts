@@ -14,7 +14,7 @@ function game(names: string[] = THREE, settings: { patchGrid?: PatchGrid; patchG
   for (const n of names) h.join(n);
   h.send(names[0]!, { type: "updateSettings", settings: { patchGrid: "2x2", ...settings } });
   for (const n of names) h.send(n, { type: "voteGame", game: "patch" });
-  h.send(names[0]!, { type: "startGame" });
+  h.start(names[0]!);
   return h;
 }
 
@@ -84,7 +84,7 @@ describe("writing prompts", () => {
     const h = new Harness();
     h.join("a");
     h.send("a", { type: "voteGame", game: "patch" });
-    h.send("a", { type: "startGame" });
+    h.start("a");
     expect(h.last("a", "error")).toMatchObject({ code: "tooFewPlayers" });
   });
 
@@ -315,7 +315,7 @@ describe("bots", () => {
     for (let i = 0; i < 3; i++) h.send("a", { type: "addBot" });
     h.send("a", { type: "updateSettings", settings: { patchGrid: "2x2" } });
     h.send("a", { type: "voteGame", game: "patch" });
-    h.send("a", { type: "startGame" });
+    h.start("a");
     for (let i = 0; i < 400 && h.state.phase !== "results"; i++) {
       if (h.state.phase === "patchScore") h.send("a", { type: "patchNext" });
       else h.runToAlarm();

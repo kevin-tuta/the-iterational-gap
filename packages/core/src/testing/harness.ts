@@ -51,6 +51,12 @@ export class Harness {
     return this.ids.get(conn)!;
   }
 
+  /** Closes the vote as `conn` and, if a game was chosen, starts it with the settings as they stand. */
+  start(conn: string): void {
+    this.send(conn, { type: "startGame" });
+    if (this.state.phase === "setup") this.send(conn, { type: "beginGame" });
+  }
+
   /** Advances the clock and fires the alarm if due. */
   tick(ms: number): void {
     this.now += ms;

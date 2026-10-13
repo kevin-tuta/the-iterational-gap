@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { BLUFF, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, mindLevels, mindLives, PATCH, PATCH_GRIDS, THINGS, IMPOSTER, IMPOSTER_CATEGORIES, IMPOSTER_CATEGORY_MODES, IMPOSTER_SOURCES, LIMITS, PROMPT_PACKS, imposterWordsEach, type GameId, type PromptSource, type Settings, type VotingMode } from "@dtg/protocol";
-import { botCount, leadingGamesOf, playingPlayers, presentPlayers, type RoomView } from "../room-state.js";
+import { botCount, playingPlayers, presentPlayers, type RoomView } from "../room-state.js";
 import { S } from "../strings.js";
 import { Icon } from "./Icon.js";
 
@@ -184,30 +184,13 @@ function ImposterSettings({ s, playing, onChange }: { s: Settings; playing: numb
 }
 
 /**
- * The host's settings, as a bottom sheet: those of the game that's next up (the one in the lead of the
- * vote; on a tie the host picks which tied game to set up), then the room's own. Every change goes to
- * the room at once and the sheet shows the room's settings (not a local copy), so what you see is what
- * everyone else sees.
+ * One game's options, then the room's own, as the setup screen shows them. Every change goes to the room
+ * at once and this shows the room's settings (not a local copy), so what you see is what everyone else sees.
  */
-export function SettingsSheet(props: { view: RoomView; onChange: (s: Partial<Settings>) => void; onAddBot: () => void; onRemoveBots: () => void; onClose: () => void }) {
-  const { view, onChange, onClose } = props;
+export function GameOptions(props: { view: RoomView; game: GameId; onChange: (s: Partial<Settings>) => void }) {
+  const { view, game, onChange } = props;
   const s = view.settings;
-  const closeRef = useRef<HTMLButtonElement>(null);
   const playing = playingPlayers(view).length;
-  const bots = botCount(view);
-  const full = presentPlayers(view).length >= LIMITS.maxPlayers;
-  const leaders = leadingGamesOf(view);
-  const [picked, setPicked] = useState<GameId | null>(null);
-  const game = picked !== null && leaders.includes(picked) ? picked : leaders[0]!;
-
-  useEffect(() => {
-    closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
 
   const timer = (key: "promptSeconds" | "drawSeconds" | "guessSeconds", list: readonly number[], label: string) => {
     const v = s[key];
@@ -230,21 +213,7 @@ export function SettingsSheet(props: { view: RoomView; onChange: (s: Partial<Set
   };
 
   return (
-    <div className="scrim" onClick={onClose}>
-      <div className="sheet settings-sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-head">
-          <h2 id="settings-title" className="card-title">
-            {S.settings.editTitle}
-          </h2>
-          <button ref={closeRef} type="button" className="icon-btn" aria-label={S.lobby.close} onClick={onClose}>
-            <Icon name="close" />
-          </button>
-        </div>
-        <p className="muted small">
-          {leaders.length > 1 ? S.settings.forTie : S.settings.forGame(S.games.names[game])} {S.settings.editBody}
-        </p>
-        {leaders.length > 1 ? <Segmented label={S.settings.gameLabel} options={leaders} names={S.games.names} value={game} onPick={setPicked} /> : null}
-
+      <div className="options">
         {game === "telephone" ? (
           <>
         <Section title={S.settings.roundsLabel}>
@@ -337,6 +306,13 @@ export function SettingsSheet(props: { view: RoomView; onChange: (s: Partial<Set
               />
               <p className="muted small">{S.settings.mapPauseHint}</p>
             </Section>
+            <label className="toggle-row">
+              <span className="grow">
+                <span className="toggle-title">{S.settings.mapSpeedLabel}</span>
+                <span className="muted small block">{S.settings.mapSpeedHint(s.mapSpeedBonus)}</span>
+              </span>
+              <input type="checkbox" role="switch" className="switch" checked={s.mapSpeedBonus} onChange={(e) => onChange({ mapSpeedBonus: e.target.checked })} />
+            </label>
           </>
         ) : game === "patch" ? (
           <>
@@ -398,26 +374,25 @@ export function SettingsSheet(props: { view: RoomView; onChange: (s: Partial<Set
           </span>
           <input type="checkbox" role="switch" className="switch" checked={s.familyMode} onChange={(e) => onChange({ familyMode: e.target.checked })} />
         </label>
-
-        <Section title={S.settings.testingLabel}>
-          <p className="muted small">{S.settings.testingHint}</p>
-          <div className="row">
-            <button type="button" className="btn ghost compact grow" disabled={full} onClick={props.onAddBot}>
-              <Icon name="plus" size={18} />
-              {S.settings.addBot}
-            </button>
-            {bots > 0 ? (
-              <button type="button" className="btn ghost compact grow" onClick={props.onRemoveBots}>
-                {S.settings.removeBots(bots)}
-              </button>
-            ) : null}
-          </div>
-        </Section>
-
-        <button type="button" className="btn primary" onClick={onClose}>
-          {S.settings.done}
-        </button>
       </div>
+  );
+}
+
+/** The host's testing bots: add one, or clear them all. */
+export function BotControls({ view, onAddBot, onRemoveBots }: { view: RoomView; onAddBot: () => void; onRemoveBots: () => void }) {
+  const bots = botCount(view);
+  const full = presentPlayers(view).length >= LIMITS.maxPlayers;
+  return (
+    <div className="row bot-controls">
+      <button type="button" className="btn ghost compact grow" disabled={full} onClick={onAddBot}>
+        <Icon name="plus" size={18} />
+        {S.settings.addBot}
+      </button>
+      {bots > 0 ? (
+        <button type="button" className="btn ghost compact grow" onClick={onRemoveBots}>
+          {S.settings.removeBots(bots)}
+        </button>
+      ) : null}
     </div>
   );
 }

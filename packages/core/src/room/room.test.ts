@@ -46,10 +46,10 @@ describe("lobby", () => {
     expect(h.last("b", "error")!.code).toBe("notHost");
     h.send("a", { type: "updateSettings", settings: { drawSeconds: 30 } });
     expect(h.state.settings.drawSeconds).toBe(30);
-    h.send("a", { type: "startGame" });
+    h.start("a");
     expect(h.last("a", "error")!.code).toBe("tooFewPlayers");
     h.join("c");
-    h.send("a", { type: "startGame" });
+    h.start("a");
     expect(h.state.phase).toBe("prompts");
   });
 
@@ -59,7 +59,7 @@ describe("lobby", () => {
     expect(h.last("x", "error")!.code).toBe("badMessage");
     h.raw("x", JSON.stringify({ v: 0, type: "join", role: "player", name: "A" }));
     expect(h.last("x", "error")!.code).toBe("version");
-    h.send("x", { type: "startGame" });
+    h.start("x");
     expect(h.last("x", "error")!.code).toBe("notAllowed");
   });
 
@@ -126,7 +126,7 @@ describe("lobby", () => {
 describe("rounds", () => {
   it("sends each player only their own task", () => {
     const { h, conns } = lobbyWith(4);
-    h.send("c0", { type: "startGame" });
+    h.start("c0");
     playRound(h, conns);
     expect(h.state.phase).toBe("draw");
     const texts = conns.map((c) => (h.last(c, "phase")!.task as { kind: "draw"; text: string }).text);
@@ -136,7 +136,7 @@ describe("rounds", () => {
 
   it("ends a round early when everyone has submitted", () => {
     const { h, conns } = lobbyWith(3);
-    h.send("c0", { type: "startGame" });
+    h.start("c0");
     const deadline = h.state.deadline!;
     playRound(h, conns);
     expect(h.now).toBeLessThan(deadline);
@@ -145,7 +145,7 @@ describe("rounds", () => {
 
   it("auto-submits at the deadline (after the grace period), blank included", () => {
     const { h, conns } = lobbyWith(3);
-    h.send("c0", { type: "startGame" });
+    h.start("c0");
     playRound(h, conns);
     // Nobody draws.
     const deadline = h.state.deadline!;
@@ -161,14 +161,14 @@ describe("rounds", () => {
   it("curated-pack games skip straight to drawing", () => {
     const { h } = lobbyWith(3);
     h.send("c0", { type: "updateSettings", settings: { promptSource: "packs" } });
-    h.send("c0", { type: "startGame" });
+    h.start("c0");
     expect(h.state.phase).toBe("draw");
     expect(h.state.game!.chains.every((c) => c.steps[0]!.curated)).toBe(true);
   });
 
   it("mix mode lets a player ask for a surprise prompt", () => {
     const { h } = lobbyWith(3);
-    h.send("c0", { type: "startGame" });
+    h.start("c0");
     h.send("c1", { type: "submitPrompt", round: 0, text: "", surprise: true });
     const st = h.state.game!.chains.flatMap((c) => c.steps).find((s) => s.author === h.ids.get("c1"))!;
     expect(st.curated).toBe(true);
@@ -177,7 +177,7 @@ describe("rounds", () => {
 
   it("refuses work for the wrong round or someone else's task", () => {
     const { h } = lobbyWith(3);
-    h.send("c0", { type: "startGame" });
+    h.start("c0");
     h.send("c1", { type: "submitDrawing", round: 0, drawing: doodle });
     expect(h.last("c1", "error")!.code).toBe("wrongPhase");
     h.send("c1", { type: "submitGuess", round: 5, text: "x" });
@@ -187,7 +187,7 @@ describe("rounds", () => {
   it("a player who leaves mid-round is skipped and the schedule regenerates", () => {
     const { h, conns } = lobbyWith(6, 3);
     h.send("c0", { type: "updateSettings", settings: { generations: 2 } });
-    h.send("c0", { type: "startGame" });
+    h.start("c0");
     playRound(h, conns);
     h.send("c5", { type: "leave" });
     const game = h.state.game!;
@@ -201,7 +201,7 @@ describe("rounds", () => {
   it("late joiners write a prompt at the next guessing round and start a new chain", () => {
     const { h, conns } = lobbyWith(5, 4);
     h.send("c0", { type: "updateSettings", settings: { generations: 2 } });
-    h.send("c0", { type: "startGame" });
+    h.start("c0");
     playRound(h, conns); // prompts
     h.join("late", "Latecomer");
     expect(h.last("late", "phase")!.task).toEqual({ kind: "wait", reason: "lateJoin" });
@@ -219,7 +219,7 @@ describe("rounds", () => {
 
   it("restores from persisted state mid-game", () => {
     const { h, conns } = lobbyWith(4);
-    h.send("c0", { type: "startGame" });
+    h.start("c0");
     playRound(h, conns);
     const restored = Room.restore(JSON.parse(JSON.stringify(h.room.state)));
     expect(restored.state.phase).toBe("draw");
@@ -232,7 +232,7 @@ describe("reveal and voting", () => {
   function playToReveal(n = 4, voting: "both" | "none" | "reactions" | "favourite" = "both", text = (r: number) => `thing ${r}`) {
     const { h, conns } = lobbyWith(n, 11);
     h.send("c0", { type: "updateSettings", settings: { generations: 1, voting } });
-    h.send("c0", { type: "startGame" });
+    h.start("c0");
     for (let r = 0; r < 3; r++) playRound(h, conns, () => text(r));
     return { h, conns };
   }
@@ -397,7 +397,7 @@ describe("coming back", () => {
   it("a player who left by mistake returns with their token: same seat, score kept, back in at the next guessing round", () => {
     const { h, conns } = lobbyWith(4, 21);
     h.send("c0", { type: "updateSettings", settings: { generations: 3 } });
-    h.send("c0", { type: "startGame" });
+    h.start("c0");
     playRound(h, conns); // prompts
     const id = h.ids.get("c3")!;
     const tok = h.tokens.get("c3")!;
@@ -420,7 +420,7 @@ describe("coming back", () => {
 
   it("on another device, the same name takes back an offline seat", () => {
     const { h } = lobbyWith(3, 22);
-    h.send("c0", { type: "startGame" });
+    h.start("c0");
     const id = h.ids.get("c2")!;
     h.close("c2");
     h.send("phone2", { type: "join", role: "player", name: "  player2 " });
@@ -433,7 +433,7 @@ describe("coming back", () => {
     h.send("x", { type: "join", role: "player", name: "Player1" });
     expect(h.state.players.map((p) => p.name)).toContain("Player1 2");
     h.send("c0", { type: "kick", player: h.ids.get("c2")! });
-    h.send("c0", { type: "startGame" });
+    h.start("c0");
     h.send("y", { type: "join", role: "player", name: "Player2" });
     expect(h.last("y", "welcome")!.you).not.toBe(h.ids.get("c2"));
   });
@@ -441,7 +441,7 @@ describe("coming back", () => {
   it("returning during the reveal: straight back in, and their votes count", () => {
     const { h, conns } = lobbyWith(3, 24);
     h.send("c0", { type: "updateSettings", settings: { generations: 1 } });
-    h.send("c0", { type: "startGame" });
+    h.start("c0");
     for (let r = 0; r < 3; r++) playRound(h, conns);
     expect(h.state.phase).toBe("reveal");
     const tok = h.tokens.get("c1")!;
@@ -469,7 +469,7 @@ describe("the big screen hosts", () => {
     expect(h.state.hostScreen).toBe(welcome.screen);
     expect(h.state.hostId).toBeNull();
     expect(h.last("c0", "roomUpdate")!.hostScreen).toBe(welcome.screen);
-    h.send("c0", { type: "startGame" });
+    h.start("c0");
     expect(h.last("c0", "error")!.code).toBe("notHost");
   });
 
@@ -481,7 +481,7 @@ describe("the big screen hosts", () => {
     expect(h.state.players.filter((p) => p.bot)).toHaveLength(1);
     h.send("tv", { type: "kick", player: h.ids.get("c2")! });
     expect(h.closed.has("c2")).toBe(true);
-    h.send("tv", { type: "startGame" });
+    h.start("tv");
     expect(h.state.phase).toBe("prompts");
   });
 
@@ -496,7 +496,7 @@ describe("the big screen hosts", () => {
   it("paces the reveal: its story messages say it may advance", () => {
     const { h, conns } = withScreen();
     h.send("tv", { type: "updateSettings", settings: { generations: 1 } });
-    h.send("tv", { type: "startGame" });
+    h.start("tv");
     for (let r = 0; r < 3; r++) playRound(h, conns);
     expect(h.last("tv", "story")!.canAdvance).toBe(true);
     for (let i = 0; i < 3; i++) h.advance("tv");
@@ -529,7 +529,7 @@ describe("the big screen hosts", () => {
     const { h, conns } = withScreen();
     const tok = h.last("tv", "welcome")!.token!;
     h.send("tv", { type: "updateSettings", settings: { generations: 1 } });
-    h.send("tv", { type: "startGame" });
+    h.start("tv");
     for (let r = 0; r < 3; r++) playRound(h, conns);
     h.advance("tv");
     h.close("tv");
@@ -545,7 +545,7 @@ describe("reveal pacing", () => {
     const conns = ["a", "b", "c"];
     conns.forEach((c) => h.join(c));
     h.send("a", { type: "updateSettings", settings: { generations: 1, voting: "none" } });
-    h.send("a", { type: "startGame" });
+    h.start("a");
     for (let r = 0; r < 3; r++) playRound(h, conns);
     expect(h.state.phase).toBe("reveal");
     h.send("a", { type: "advanceReveal" });
@@ -570,3 +570,77 @@ describe("reveal pacing", () => {
   });
 });
 
+
+describe("setup, between the vote and the game", () => {
+  it("closing the vote chooses the game and waits for the host to start it", () => {
+    const { h } = lobbyWith(3);
+    h.send("c1", { type: "voteGame", game: "map" });
+    h.send("c0", { type: "startGame" });
+    expect(h.state.phase).toBe("setup");
+    expect(h.last("c2", "phase")).toMatchObject({ phase: "setup", game: "map", deadline: null });
+    expect(h.state.map ?? null).toBeNull();
+    // Options are the host's to set, here as in the lobby.
+    h.send("c1", { type: "updateSettings", settings: { mapRounds: 4 } });
+    expect(h.last("c1", "error")).toMatchObject({ code: "notHost" });
+    h.send("c0", { type: "updateSettings", settings: { mapRounds: 4, mapSpeedBonus: false } });
+    expect(h.last("c2", "roomUpdate")!.settings).toMatchObject({ mapRounds: 4, mapSpeedBonus: false });
+    h.send("c1", { type: "beginGame" });
+    expect(h.last("c1", "error")).toMatchObject({ code: "notHost" });
+    expect(h.state.phase).toBe("setup");
+    h.send("c0", { type: "beginGame" });
+    expect(h.state.phase).toBe("mapGuess");
+    expect(h.state.map).toMatchObject({ speedBonus: false });
+    expect(h.state.map!.deck).toHaveLength(4);
+  });
+
+  it("the host can send the room back to the vote, and the votes stand", () => {
+    const { h } = lobbyWith(3);
+    h.send("c1", { type: "voteGame", game: "bluff" });
+    h.send("c0", { type: "startGame" });
+    h.send("c1", { type: "backToVote" });
+    expect(h.state.phase).toBe("setup");
+    h.send("c0", { type: "backToVote" });
+    expect(h.state.phase).toBe("lobby");
+    expect(h.last("c1", "phase")).toMatchObject({ phase: "lobby", game: null });
+    expect(h.last("c1", "roomUpdate")!.players.find((p) => p.id === h.ids.get("c1"))!.vote).toBe("bluff");
+    h.send("c0", { type: "beginGame" });
+    expect(h.last("c0", "error")).toMatchObject({ code: "wrongPhase" });
+  });
+
+  it("someone who joins or leaves during setup is in or out of the game, and too few can't start", () => {
+    const { h } = lobbyWith(3);
+    h.send("c0", { type: "voteGame", game: "bluff" });
+    h.send("c0", { type: "startGame" });
+    h.join("late", "Late");
+    expect(h.state.players.find((p) => p.name === "Late")!.status).toBe("playing");
+    h.send("late", { type: "leave" });
+    h.send("c2", { type: "leave" });
+    expect(h.state.players.map((p) => p.name)).toEqual(["Player0", "Player1"]);
+    h.send("c0", { type: "beginGame" });
+    expect(h.last("c0", "error")).toMatchObject({ code: "tooFewPlayers" });
+    expect(h.state.phase).toBe("setup");
+  });
+});
+
+describe("changing a name", () => {
+  it("renames a player before a game, keeping names apart", () => {
+    const { h } = lobbyWith(3);
+    h.send("c1", { type: "rename", name: "  Kev  " });
+    expect(h.last("c0", "roomUpdate")!.players.map((p) => p.name)).toEqual(["Player0", "Kev", "Player2"]);
+    h.send("c2", { type: "rename", name: "kev" });
+    expect(h.state.players.map((p) => p.name)).toEqual(["Player0", "Kev", "kev 2"]);
+    // Keeping your own name is not a clash with yourself.
+    h.send("c1", { type: "rename", name: "Kev" });
+    expect(h.state.players[1]!.name).toBe("Kev");
+    // The seat is the same one: score, host role and token are untouched.
+    expect(h.state.hostId).toBe(h.ids.get("c0"));
+  });
+
+  it("is closed once a game is running", () => {
+    const { h } = lobbyWith(3);
+    h.start("c0");
+    h.send("c1", { type: "rename", name: "Kev" });
+    expect(h.last("c1", "error")).toMatchObject({ code: "wrongPhase" });
+    expect(h.state.players[1]!.name).toBe("Player1");
+  });
+});

@@ -233,6 +233,7 @@ Client pass:
 - [x] The answer: the map moves to it and shows every pin with a line, the distance and the points; the big screen shows the same
 - [x] About 190 countries, 190 cities, 100 buildings, 85 events and 150 people, with a test that every spot is in the country it names
 - [x] Testing bots, rule book entries with a numbers test, room tests, a round on four phones in `pnpm client:e2e`
+- [x] A host switch for the speed bonus (on by default): off, the time to pin still applies and only distance scores
 - [ ] You review the lists of places (`packages/core/src/lib/geo/places.ts`)
 - [ ] A final name (Pinpoint is a placeholder)
 - [ ] **Gate:** you play it with a few people
@@ -249,6 +250,18 @@ Client pass:
 - [ ] A final name (In Sync is a placeholder for The Mind)
 - [ ] Sounds for a card landing and for a mistake
 - [ ] **Gate:** you play it with a few people, some of them on mobile data
+
+## The room: names, the vote, and setup (requested 2026-10-13)
+
+- [x] A device is asked for a name once: a new room takes the name it used last, and a name can be changed in the lobby
+- [x] The lobby is the roster and the game vote; the host closes the vote (bots are added here)
+- [x] Setup, after the vote: everyone sees the chosen game's options, only the host changes them, starts the game, or goes back to the vote
+- [ ] Options declared as data, with rules for the ones that conflict; players vote on a game's modes
+- [ ] Pinpoint: difficulty, preset decks, answers that are a set of countries, prompts with an image
+- [ ] Pinpoint categories: capitals, natural features, food and drink, animals, flags
+- [ ] Pinpoint modes: closest wins, elimination, borders off, hints over time
+- [ ] Pinpoint teams: nearest pin, average, vote on a pin
+- [ ] Pinpoint zoom: United States, Europe, China, Africa, Russia, Canada, Australia
 
 ## Milestone 6 — Extras
 

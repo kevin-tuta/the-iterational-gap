@@ -6,7 +6,12 @@ import { initialView, roomReducer, type RoomView } from "./room-state.js";
 import { forgetSeat, rememberSeat, sessionSeat } from "./seat.js";
 
 export interface RoomActions {
+  /** The host closes the vote; then, in setup, starts the chosen game or reopens the vote. */
   startGame(): void;
+  beginGame(): void;
+  backToVote(): void;
+  /** Changes this player's name (before a game starts). */
+  rename(name: string): void;
   /** This player's pick for the next game (null takes it back). */
   voteGame(game: GameId | null): void;
   /** Word tiles: save the layout, call "Peel!" with it, or dump a tile. */
@@ -96,7 +101,9 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
       role === "player"
         ? (t: string | null) => {
             seat.saveToken(t);
-            if (t && name) rememberSeat(code, { token: t, name });
+            // The name as it is now: it may have been changed since this connection was made.
+            const current = seat.loadName() ?? name;
+            if (t && current) rememberSeat(code, { token: t, name: current });
           }
         : screenSeat.saveToken;
 
@@ -165,6 +172,9 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
 
   const send = useCallback((body: Parameters<RoomConnection["send"]>[0]): boolean => connRef.current?.send(body) ?? false, []);
   const startGame = useCallback(() => void send({ type: "startGame" }), [send]);
+  const beginGame = useCallback(() => void send({ type: "beginGame" }), [send]);
+  const backToVote = useCallback(() => void send({ type: "backToVote" }), [send]);
+  const rename = useCallback((to: string) => void send({ type: "rename", name: to }), [send]);
   const voteGame = useCallback((game: GameId | null) => void send({ type: "voteGame", game }), [send]);
   const tilesGrid = useCallback((grid: TileCell[]) => void send({ type: "tilesGrid", grid }), [send]);
   const tilesPeel = useCallback((grid: TileCell[]) => void send({ type: "tilesPeel", grid }), [send]);
@@ -231,6 +241,9 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
   return {
     view,
     startGame,
+    beginGame,
+    backToVote,
+    rename,
     voteGame,
     tilesGrid,
     tilesPeel,

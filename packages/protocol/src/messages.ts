@@ -27,7 +27,7 @@ import { THINGS, ThingsEventSchema } from "./things.js";
 import { TileSchema, TilesGridSchema, TilesRefusalSchema } from "./tiles.js";
 
 /** Bump on any incompatible change. A client on an older version is asked to refresh. */
-export const PROTOCOL_VERSION = 13;
+export const PROTOCOL_VERSION = 14;
 
 const v = z.literal(PROTOCOL_VERSION);
 const msg = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
@@ -48,8 +48,13 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   msg("updateSettings", { settings: SettingsSchema.partial() }),
   /** In the lobby: this player's pick for the next game (null takes the vote back). */
   msg("voteGame", { game: GameIdSchema.nullable() }),
-  /** The host starts the game with the most votes (a tie is settled at random). */
+  /** The host closes the vote: the game with the most votes (a tie is settled at random) goes to its setup. */
   msg("startGame", {}),
+  /** In setup: the host starts the chosen game, or sends the room back to the vote. */
+  msg("beginGame", {}),
+  msg("backToVote", {}),
+  /** Before a game starts: this player changes their name. */
+  msg("rename", { name: z.string().trim().min(1).max(LIMITS.nameMax) }),
   msg("submitPrompt", {
     round: z.number().int().min(0),
     text: z.string().max(LIMITS.promptMax),
