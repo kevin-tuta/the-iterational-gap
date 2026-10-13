@@ -5,6 +5,7 @@ import { GameIdSchema } from "./games.js";
 import { IMPOSTER } from "./imposter.js";
 import { PROBE, ProbeAskSchema, ProbeEventSchema } from "./probe.js";
 import { LIMITS } from "./limits.js";
+import { GeoBoxSchema, LatLonSchema, MapPromptSchema } from "./map.js";
 import { PATCH, PatchSideSchema } from "./patch.js";
 import { SettingsSchema } from "./settings.js";
 import {
@@ -25,7 +26,7 @@ import { THINGS, ThingsEventSchema } from "./things.js";
 import { TileSchema, TilesGridSchema, TilesRefusalSchema } from "./tiles.js";
 
 /** Bump on any incompatible change. A client on an older version is asked to refresh. */
-export const PROTOCOL_VERSION = 11;
+export const PROTOCOL_VERSION = 12;
 
 const v = z.literal(PROTOCOL_VERSION);
 const msg = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
@@ -115,6 +116,10 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   msg("patchVote", { sheet: z.number().int().min(0), stars: z.number().int().min(0).max(PATCH.maxStars) }),
   /** Patchwork: the host moves on from a sheet's score to the next sheet, the next game, or the final results. */
   msg("patchNext", {}),
+  /** Pinpoint: this player's pin for the round. It is final. */
+  msg("mapGuess", { round: z.number().int().min(0), lat: LatLonSchema.shape.lat, lon: LatLonSchema.shape.lon }),
+  /** Pinpoint: the host moves on from an answer to the next place, or to the final results. */
+  msg("mapNext", {}),
   /** Testing: the host adds a computer player to the lobby (it prompts, draws, guesses and votes by itself). */
   msg("addBot", {}),
   /** Testing: the host removes every computer player from the lobby. */
@@ -489,6 +494,53 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
   }),
   /** Patchwork: every game has been played. */
   msg("patchResults", { scores: z.array(ScoreLineSchema) }),
+  /** Pinpoint, while pins are dropped: the place to find, when the map opens, who has pinned, and this recipient's own pin. */
+  msg("mapRound", {
+    round: z.number().int().min(0),
+    totalRounds: z.number().int().min(1),
+    prompt: MapPromptSchema,
+    /** The part of the map every device opens on. */
+    view: GeoBoxSchema,
+    /** Server time the map opens (the prompt shows alone until then), and when pins close. */
+    openAt: z.number(),
+    deadline: z.number(),
+    players: z.array(PlayerIdSchema),
+    done: z.array(PlayerIdSchema),
+    mine: LatLonSchema.nullable(),
+  }),
+  /** Pinpoint: the answer, and every pin with how far off it was and what it scored. */
+  msg("mapReveal", {
+    round: z.number().int().min(0),
+    totalRounds: z.number().int().min(1),
+    prompt: MapPromptSchema,
+    view: GeoBoxSchema,
+    answer: z.object({
+      /** The place in full, e.g. "Nairobi, Kenya". */
+      name: z.string(),
+      lat: z.number(),
+      lon: z.number(),
+      /** For a country (or a person's country): its name in the outline data, to light it up. */
+      country: z.string().nullable(),
+    }),
+    guesses: z.array(
+      z.object({
+        player: PlayerIdSchema,
+        lat: z.number(),
+        lon: z.number(),
+        /** How far off, in whole kilometres (0 inside the country, or within the free distance). */
+        km: z.number().int().min(0),
+        /** The spot the distance is measured to: the place itself, or the nearest point of the country's border. */
+        to: LatLonSchema,
+        points: z.number().int().min(0),
+        /** How much of `points` was for speed. */
+        speed: z.number().int().min(0),
+      }),
+    ),
+    scores: z.array(ScoreLineSchema),
+    last: z.boolean(),
+  }),
+  /** Pinpoint: the game is over. */
+  msg("mapResults", { scores: z.array(ScoreLineSchema) }),
   msg("commentPosted", { from: PlayerIdSchema, name: z.string(), text: z.string(), at: z.number() }),
   msg("reactionsPosted", { counts: z.record(EmojiSchema, z.number().int()) }),
   msg("error", { code: ErrorCodeSchema, message: z.string() }),

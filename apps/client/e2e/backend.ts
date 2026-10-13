@@ -70,7 +70,7 @@ export async function startBackend(opts: { codes: string[]; seed?: number }) {
     // Static files, with the single-page fallback the Worker's asset config provides.
     let file = join(dist, url.pathname);
     if (!existsSync(file) || extname(file) === "") file = join(dist, "index.html");
-    const type = { ".js": "text/javascript", ".html": "text/html", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json" }[extname(file)] ?? "application/octet-stream";
+    const type = { ".js": "text/javascript", ".json": "application/json", ".html": "text/html", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json" }[extname(file)] ?? "application/octet-stream";
     res.writeHead(200, { "content-type": type });
     res.end(readFileSync(file));
   });

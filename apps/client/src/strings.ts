@@ -2,7 +2,7 @@
  * Every piece of UI text lives here, so translation can be added later (English only for now).
  * Functions are used where a string has a number or a name in it.
  */
-import { PATCH, PROBE, patchGridSize, type GameId, type PatchGrid, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
+import { MAP, MAP_CONTINENTS, MAP_KINDS, PATCH, PROBE, patchGridSize, type GameId, type MapContinent, type MapKind, type PatchGrid, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
 import type { FatalCode } from "./room-state.js";
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
@@ -13,7 +13,7 @@ export const S = {
 
   games: {
     title: "Games",
-    names: { telephone: "Drawing Telephone", tiles: "Word Tiles", imposter: "Imposter", probe: "Letter Probe", bluff: "Fake Definitions", things: "Who Wrote That?", patch: "Patchwork" } satisfies Record<GameId, string>,
+    names: { telephone: "Drawing Telephone", tiles: "Word Tiles", imposter: "Imposter", probe: "Letter Probe", bluff: "Fake Definitions", things: "Who Wrote That?", patch: "Patchwork", map: "Pinpoint" } satisfies Record<GameId, string>,
     blurbs: {
       telephone: "Draw what you're told. Guess what you see. Watch the story fall apart.",
       tiles: "Race to fit all your letter tiles into your own crossword grid. Peel, dump, and be first to go out.",
@@ -22,6 +22,7 @@ export const S = {
       bluff: "An odd word, and nobody knows what it means. Make up a definition, then spot the real one among everyone's fakes.",
       things: "Everyone answers the same prompt without signing it. Then work out who wrote what before someone works out yours.",
       patch: "One picture, drawn a square at a time by different people who can only see the edges next door. Then rate how it turned out.",
+      map: "A country, a city, a famous building, a moment in history. Drop a pin on a map with no names on it: closest and quickest wins.",
     } satisfies Record<GameId, string>,
     players: (min: number, max: number | null = null) => (max !== null ? `${min} to ${max} players` : min <= 1 ? "Any number of players" : `${min} or more players`),
     tooMany: (name: string, max: number) => `${name} takes no more than ${max} players`,
@@ -199,6 +200,21 @@ export const S = {
     patchGamesLabel: "Games",
     patchGames: (n: number) => plural(n, "game", "games"),
     patchGamesHint: "Each game starts with new prompts. Scores add up across the games.",
+    mapRoundsLabel: "Places",
+    mapRounds: (n: number) => plural(n, "place", "places"),
+    mapSecondsLabel: "Time to drop a pin",
+    mapSeconds: (s: number) => `${s}s a pin`,
+    mapPauseLabel: "Prompt shows alone for",
+    mapPauseHint: "The place to find shows on its own first, then the map opens and the clock starts.",
+    mapKindsLabel: "What to find",
+    mapKinds: { country: "Countries", person: "Famous people", city: "Cities", event: "Events", building: "Buildings" } satisfies Record<MapKind, string>,
+    mapKindsHint: "A game takes these in turn. For a famous person, the pin goes on the country they were born in.",
+    mapContinentsLabel: "Continents",
+    mapContinents: { africa: "Africa", asia: "Asia", europe: "Europe", northAmerica: "North America", southAmerica: "South America", oceania: "Oceania" } satisfies Record<MapContinent, string>,
+    mapContinentsHint: "With one continent the map opens on it, and a miss costs more.",
+    mapSomeKinds: (n: number) => `${n} of ${MAP_KINDS.length} kinds`,
+    mapSomeContinents: (n: number) => plural(n, "continent", "continents"),
+    mapKeepOne: "At least one stays on.",
     testingLabel: "Testing",
     testingHint: "Bots join as players and play whichever game starts, so you can play a whole game on your own.",
     addBot: "Add a bot",
@@ -263,6 +279,8 @@ export const S = {
       patchReveal: "The finished sheets",
       patchVote: "Rating the sheet",
       patchScore: "The sheet's score",
+      mapGuess: "Dropping pins",
+      mapReveal: "The answer",
       results: "Results",
     } satisfies Record<Phase, string>,
   },
@@ -693,6 +711,42 @@ export const S = {
     scoringNote: `Everyone who drew on a sheet scores ${PATCH.points.perStar} points for each star of its average rating. Its prompt's writer scores ${PATCH.points.authorPerStar} more per star.`,
   },
 
+  map: {
+    roundOf: (r: number, total: number) => `Pinpoint · Place ${r} of ${total}`,
+    ask: {
+      country: "Where is this country?",
+      person: "Which country were they born in?",
+      city: "Where is this city?",
+      event: "Where did this happen?",
+      building: "Where is this?",
+    } satisfies Record<MapKind, string>,
+    opensIn: (s: number) => `The map opens in ${s}`,
+    tapHint: "Tap the map to drop your pin. Drag to move it around, pinch to zoom.",
+    moveHint: "Tap somewhere else to move your pin.",
+    submit: "Drop my pin here",
+    pinned: "Your pin is in",
+    waitingOthers: "Waiting for everyone else.",
+    watching: "You're watching this place. You'll play from the next one.",
+    loading: "Loading the map…",
+    pinnedCount: (done: number, total: number) => `${done} of ${total} pinned`,
+    bigHint: "Find it on your phone",
+    // the answer
+    onIt: "On it",
+    km: (n: number) => `${n.toLocaleString("en")} km off`,
+    yourPin: (text: string, points: number) => `Your pin: ${text} · +${points}`,
+    noPin: "You didn't drop a pin: no points.",
+    noPins: "Nobody dropped a pin.",
+    speed: (n: number) => `+${n} for speed`,
+    roundTitle: "This place",
+    scoresTitle: "Scores",
+    next: "Next place",
+    toResults: "See the results",
+    waitNext: (name: string) => `Waiting for ${name} to move on`,
+    waitNextScreen: "Waiting for the big screen to move on",
+    winner: (names: string[]) => (names.length === 1 ? `${names[0]} wins` : `${names.join(" & ")} tie`),
+    scoringNote: `A pin on the spot scores ${MAP.points}, and less the further off it is. A country counts anywhere inside it. Up to ${MAP.speedBonus} more for a quick pin, scaled by how close it was.`,
+  },
+
   rules: {
     open: "Rule book",
     title: "Rule book",
@@ -768,6 +822,12 @@ export function settingsLabels(settings: Settings, game: GameId): string[] {
     if (settings.tilesShowBoards) labels.push(S.settings.tilesShowBoards);
   } else if (game === "things") {
     labels.push(S.settings.thingsRounds(settings.thingsRounds));
+  } else if (game === "map") {
+    labels.push(S.settings.mapRounds(settings.mapRounds), S.settings.mapSeconds(settings.mapSeconds));
+    if (settings.mapContinents.length === 1) labels.push(S.settings.mapContinents[settings.mapContinents[0]!]);
+    else if (settings.mapContinents.length < MAP_CONTINENTS.length) labels.push(S.settings.mapSomeContinents(settings.mapContinents.length));
+    if (settings.mapKinds.length === 1) labels.push(S.settings.mapKinds[settings.mapKinds[0]!]);
+    else if (settings.mapKinds.length < MAP_KINDS.length) labels.push(S.settings.mapSomeKinds(settings.mapKinds.length));
   } else if (game === "patch") {
     labels.push(S.settings.patchSquares(settings.patchGrid), S.settings.patchDraw(settings.patchDrawSeconds));
     if (settings.patchGames > 1) labels.push(S.settings.patchGames(settings.patchGames));

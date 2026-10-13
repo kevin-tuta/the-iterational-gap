@@ -4,6 +4,8 @@ export * from "./probe.js";
 export * from "./bluff.js";
 export * from "./things.js";
 export * from "./patch.js";
+export * from "./geo.js";
+export * from "./map.js";
 export * from "./games.js";
 export * from "./tiles.js";
 export * from "./imposter.js";

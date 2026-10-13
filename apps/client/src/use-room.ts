@@ -40,6 +40,9 @@ export interface RoomActions {
   patchDrawing(turn: number, drawing: Drawing): boolean;
   patchVote(sheet: number, stars: number): void;
   patchNext(): void;
+  /** Pinpoint: drop this player's pin for the round, move on from an answer. */
+  mapGuess(round: number, lat: number, lon: number): void;
+  mapNext(): void;
   updateSettings(settings: Partial<Settings>): void;
   addBot(): void;
   removeBots(): void;
@@ -181,6 +184,8 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
   const patchDrawing = useCallback((turn: number, drawing: Drawing) => send({ type: "patchDrawing", turn, drawing }), [send]);
   const patchVote = useCallback((sheet: number, stars: number) => void send({ type: "patchVote", sheet, stars }), [send]);
   const patchNext = useCallback(() => void send({ type: "patchNext" }), [send]);
+  const mapGuess = useCallback((round: number, lat: number, lon: number) => void send({ type: "mapGuess", round, lat, lon }), [send]);
+  const mapNext = useCallback(() => void send({ type: "mapNext" }), [send]);
   const updateSettings = useCallback((settings: Partial<Settings>) => void send({ type: "updateSettings", settings }), [send]);
   const addBot = useCallback(() => void send({ type: "addBot" }), [send]);
   const removeBots = useCallback(() => void send({ type: "removeBots" }), [send]);
@@ -241,6 +246,8 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
     patchDrawing,
     patchVote,
     patchNext,
+    mapGuess,
+    mapNext,
     updateSettings,
     addBot,
     removeBots,

@@ -79,6 +79,8 @@ const clientSamples: ClientMessage[] = [
   clientMsg({ type: "patchDrawing", turn: 2, drawing }),
   clientMsg({ type: "patchVote", sheet: 0, stars: 4 }),
   clientMsg({ type: "patchNext" }),
+  clientMsg({ type: "mapGuess", round: 0, lat: -1.29, lon: 36.82 }),
+  clientMsg({ type: "mapNext" }),
   clientMsg({ type: "addBot" }),
   clientMsg({ type: "removeBots" }),
 ];
@@ -144,6 +146,9 @@ const serverSamples: ServerMessage[] = [
   serverMsg({ type: "patchVoting", index: 0, voters: ["p2", "p3"], voted: ["p3"], mine: null, deadline: 99 }),
   serverMsg({ type: "patchScore", game: 0, totalGames: 2, index: 0, total: 2, author: "p1", artists: ["p1", "p2", null, "p3", "p1", "p2"], average: 3.5, stars: [0, 0, 0, 1, 1, 0], points: [{ player: "p1", points: 42 }], scores: [{ player: "p1", points: 42 }], next: "sheet" }),
   serverMsg({ type: "patchResults", scores: [{ player: "p1", points: 42 }] }),
+  serverMsg({ type: "mapRound", round: 0, totalRounds: 8, prompt: { kind: "city", title: "Nairobi", detail: null }, view: { west: -170, south: -56, east: 180, north: 78 }, openAt: 50, deadline: 99, players: ["p1", "p2"], done: ["p2"], mine: null }),
+  serverMsg({ type: "mapReveal", round: 0, totalRounds: 8, prompt: { kind: "person", title: "Frida Kahlo", detail: "Painter" }, view: { west: -170, south: -56, east: 180, north: 78 }, answer: { name: "Mexico", lat: 23, lon: -102, country: "Mexico" }, guesses: [{ player: "p1", lat: 19, lon: -99, km: 0, to: { lat: 19, lon: -99 }, points: 1100, speed: 100 }], scores: [{ player: "p1", points: 1100 }], last: false }),
+  serverMsg({ type: "mapResults", scores: [{ player: "p1", points: 1100 }] }),
   serverMsg({ type: "commentPosted", from: "p1", name: "K", text: "hi", at: 3 }),
   serverMsg({ type: "reactionsPosted", counts: { laugh: 4 } }),
   serverMsg({ type: "error", code: "notHost", message: "Only the host can do that" }),

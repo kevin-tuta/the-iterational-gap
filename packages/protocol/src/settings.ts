@@ -2,6 +2,7 @@ import { z } from "zod";
 import { BLUFF } from "./bluff.js";
 import { IMPOSTER, IMPOSTER_CATEGORY_MODES, IMPOSTER_SOURCES } from "./imposter.js";
 import { LIMITS } from "./limits.js";
+import { MAP, MAP_CONTINENTS, MAP_KINDS, MapContinentSchema, MapKindSchema } from "./map.js";
 import { PATCH, PATCH_GRIDS } from "./patch.js";
 import { THINGS } from "./things.js";
 
@@ -47,6 +48,15 @@ export const SettingsSchema = z.object({
   patchDrawSeconds: z.number().int().min(PATCH.minDrawSeconds).max(PATCH.maxDrawSeconds),
   /** Patchwork: games played back to back, with the scores added up. */
   patchGames: z.number().int().min(PATCH.minGames).max(PATCH.maxGames),
+  /** Pinpoint: places in a game. */
+  mapRounds: z.number().int().min(MAP.minRounds).max(MAP.maxRounds),
+  /** Pinpoint: time to drop a pin, once the map has opened. */
+  mapSeconds: z.number().int().min(MAP.minSeconds).max(MAP.maxSeconds),
+  /** Pinpoint: how long the prompt shows on its own before the map opens. */
+  mapPauseSeconds: z.number().int().min(0).max(MAP.maxPauseSeconds),
+  /** Pinpoint: the kinds of place asked for, and the continents they come from. */
+  mapKinds: z.array(MapKindSchema).min(1).max(MAP_KINDS.length),
+  mapContinents: z.array(MapContinentSchema).min(1).max(MAP_CONTINENTS.length),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export type PromptSource = Settings["promptSource"];
@@ -76,6 +86,11 @@ export const DEFAULT_SETTINGS: Settings = {
   patchGrid: "2x3",
   patchDrawSeconds: 60,
   patchGames: 1,
+  mapRounds: 8,
+  mapSeconds: 30,
+  mapPauseSeconds: 2,
+  mapKinds: [...MAP_KINDS],
+  mapContinents: [...MAP_CONTINENTS],
 };
 
 /** Steps in each story (the opening prompt, then a drawing and a guess per generation). */

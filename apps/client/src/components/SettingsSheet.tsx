@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { BLUFF, PATCH, PATCH_GRIDS, THINGS, IMPOSTER, IMPOSTER_CATEGORIES, IMPOSTER_CATEGORY_MODES, IMPOSTER_SOURCES, LIMITS, PROMPT_PACKS, imposterWordsEach, type GameId, type PromptSource, type Settings, type VotingMode } from "@dtg/protocol";
+import { BLUFF, MAP, MAP_CONTINENTS, MAP_KINDS, PATCH, PATCH_GRIDS, THINGS, IMPOSTER, IMPOSTER_CATEGORIES, IMPOSTER_CATEGORY_MODES, IMPOSTER_SOURCES, LIMITS, PROMPT_PACKS, imposterWordsEach, type GameId, type PromptSource, type Settings, type VotingMode } from "@dtg/protocol";
 import { botCount, leadingGamesOf, playingPlayers, presentPlayers, type RoomView } from "../room-state.js";
 import { S } from "../strings.js";
 import { Icon } from "./Icon.js";
@@ -9,6 +9,7 @@ const PROMPT_TIMES = [15, 30, 45, 60, 90, 120, 180];
 const DRAW_TIMES = [30, 45, 60, 90, 120, 180, 240, 300, 420, 600];
 const GUESS_TIMES = [15, 20, 30, 40, 60, 90, 120, 180];
 const PATCH_TIMES = [30, 45, 60, 75, 90, 120];
+const MAP_TIMES = [10, 15, 20, 25, 30, 40, 50, 60];
 /** From "everyone writes" to "nobody writes". */
 const SOURCES: readonly PromptSource[] = ["players", "mix", "packs"];
 const VOTINGS: readonly VotingMode[] = ["reactions", "both", "favourite", "none"];
@@ -49,6 +50,35 @@ function Segmented<T extends string>(props: { label: string; options: readonly T
             {props.names[o]}
           </button>
         ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Several of a list can be on at once; the last one on can't be turned off. */
+function Toggles<T extends string>(props: { label: string; options: readonly T[]; names: Record<T, string>; value: readonly T[]; onChange: (v: T[]) => void }) {
+  return (
+    <fieldset className="field">
+      <legend className="lbl">{props.label}</legend>
+      <div className="segmented" role="group" aria-label={props.label}>
+        {props.options.map((o) => {
+          const on = props.value.includes(o);
+          return (
+            <button
+              key={o}
+              type="button"
+              role="checkbox"
+              aria-checked={on}
+              className="seg-opt"
+              disabled={on && props.value.length === 1}
+              title={on && props.value.length === 1 ? S.settings.mapKeepOne : undefined}
+              // Kept in the list's own order, whatever order they were tapped in.
+              onClick={() => props.onChange(props.options.filter((x) => (x === o ? !on : props.value.includes(x))))}
+            >
+              {props.names[o]}
+            </button>
+          );
+        })}
       </div>
     </fieldset>
   );
@@ -263,6 +293,39 @@ export function SettingsSheet(props: { view: RoomView; onChange: (s: Partial<Set
             />
             <p className="muted small">{S.settings.thingsRoundsHint}</p>
           </Section>
+        ) : game === "map" ? (
+          <>
+            <Section title={S.settings.mapRoundsLabel}>
+              <Stepper
+                label={S.settings.mapRounds(s.mapRounds)}
+                what={S.settings.mapRoundsLabel.toLowerCase()}
+                value={String(s.mapRounds)}
+                onLess={s.mapRounds > MAP.minRounds ? () => onChange({ mapRounds: s.mapRounds - 1 }) : null}
+                onMore={s.mapRounds < MAP.maxRounds ? () => onChange({ mapRounds: s.mapRounds + 1 }) : null}
+              />
+            </Section>
+            <Toggles label={S.settings.mapKindsLabel} options={MAP_KINDS} names={S.settings.mapKinds} value={s.mapKinds} onChange={(mapKinds) => onChange({ mapKinds })} />
+            <p className="muted small">{S.settings.mapKindsHint}</p>
+            <Toggles label={S.settings.mapContinentsLabel} options={MAP_CONTINENTS} names={S.settings.mapContinents} value={s.mapContinents} onChange={(mapContinents) => onChange({ mapContinents })} />
+            <p className="muted small">{S.settings.mapContinentsHint}</p>
+            <Section title={S.settings.timersLabel}>
+              <Stepper
+                label={S.settings.mapSecondsLabel}
+                what={S.settings.mapSecondsLabel.toLowerCase()}
+                value={S.settings.seconds(s.mapSeconds)}
+                onLess={s.mapSeconds > MAP.minSeconds ? () => onChange({ mapSeconds: stepIn(MAP_TIMES, s.mapSeconds, -1) }) : null}
+                onMore={s.mapSeconds < MAP.maxSeconds ? () => onChange({ mapSeconds: stepIn(MAP_TIMES, s.mapSeconds, 1) }) : null}
+              />
+              <Stepper
+                label={S.settings.mapPauseLabel}
+                what={S.settings.mapPauseLabel.toLowerCase()}
+                value={S.settings.seconds(s.mapPauseSeconds)}
+                onLess={s.mapPauseSeconds > 0 ? () => onChange({ mapPauseSeconds: s.mapPauseSeconds - 1 }) : null}
+                onMore={s.mapPauseSeconds < MAP.maxPauseSeconds ? () => onChange({ mapPauseSeconds: s.mapPauseSeconds + 1 }) : null}
+              />
+              <p className="muted small">{S.settings.mapPauseHint}</p>
+            </Section>
+          </>
         ) : game === "patch" ? (
           <>
             <Segmented label={S.settings.patchGridLabel} options={PATCH_GRIDS} names={S.settings.patchGrids} value={s.patchGrid} onPick={(patchGrid) => onChange({ patchGrid })} />

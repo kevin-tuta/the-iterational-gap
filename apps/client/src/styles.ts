@@ -373,10 +373,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .vote-faces{display:inline-flex;gap:3px}
 .vote-btn{flex-shrink:0;min-width:104px}
 .vote.big .section-lbl{font-size:clamp(11px,.9vw,18px);margin-bottom:6px}
-.vote.big .vote-list{flex-direction:row;margin:0}
-.vote.big .vote-card{flex:1;min-width:0;background:var(--c-raised);padding:clamp(8px,.8vw,16px) clamp(10px,1vw,20px)}
-.vote.big .vote-name{font-size:clamp(15px,1.5vw,30px)}
-.vote.big .vote-count{font-size:clamp(13px,1.2vw,24px)}
+/* Four to a row, name and votes on one line: eight games in a single row left no room for their names. */
+.vote.big .vote-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(6px,.5vw,12px);margin:0}
+.vote.big .vote-card{min-width:0;background:var(--c-raised);padding:clamp(6px,.5vw,12px) clamp(10px,.9vw,18px)}
+.vote.big .vote-main{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 10px}
+.vote.big .vote-name{font-size:clamp(14px,1.15vw,24px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vote.big .vote-meta{min-height:0}
+.vote.big .vote-count{font-size:clamp(12px,1vw,20px);color:var(--c-text-muted)}
 .screen-next{font-size:clamp(13px,1.2vw,24px)}
 
 /* word tiles: the player's board */
@@ -647,6 +650,55 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .th-seat{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:var(--c-panel);border:1px solid var(--c-line);font-size:clamp(15px,1.4vw,28px);font-weight:600}
 .th-seat.turn{border-color:var(--c-accent)}
 .th-seat.out{opacity:.5}
+
+/* ---------- Pinpoint: the map, the place to find, and the answer ---------- */
+.map-page{height:100dvh;min-height:0;overflow:hidden}
+.map-box{position:relative;flex:1 1 auto;min-height:220px;border-radius:var(--r-lg);overflow:hidden;background:#12202e;box-shadow:0 0 0 1px var(--c-line)}
+.map-box.short{flex:0 0 auto;height:min(52dvh,440px)}
+.map-box .wm,.map-box .wm-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.map-loading{position:absolute;inset:0;display:grid;place-items:center;margin:0;pointer-events:none}
+.wm-zooms{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:6px}
+.wm-zoom{width:46px;height:46px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(17,18,20,.82);color:#fff;font-size:24px;font-weight:600;line-height:1;cursor:pointer}
+.map-prompt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.map-title{font-size:clamp(22px,6vw,30px);font-weight:800;line-height:1.15;overflow-wrap:anywhere}
+.map-detail{font-size:15px}
+.map-prompt.big{flex:1;align-items:center;justify-content:center;text-align:center;gap:10px}
+.map-prompt.big .map-title{font-size:clamp(30px,9vw,54px)}
+.map-prompt.big .map-detail{font-size:18px}
+.map-opens{text-align:center;margin:0 0 12px;font-weight:600}
+.map-foot{display:flex;flex-direction:column;gap:8px;padding-bottom:env(safe-area-inset-bottom)}
+.map-status{display:flex;align-items:center;justify-content:center;gap:8px;margin:0;font-weight:700}
+.map-mine{margin:0;font-weight:700}
+.map-guesses{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.map-guess{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:var(--r-md);background:var(--c-panel);border:1px solid var(--c-line)}
+.map-guess.me{border-color:var(--c-accent)}
+.map-guesses.big .map-guess{font-size:clamp(15px,1.3vw,26px);padding:clamp(6px,.7vh,12px) clamp(10px,1vw,18px)}
+/* A phone on its side: the map takes the full height on the right, the place to find and the button sit beside it. */
+@media (orientation:landscape) and (max-height:520px){
+  .map-page:not(.open){height:auto;min-height:100dvh;overflow:visible}
+  .map-page.open{display:grid;grid-template-columns:minmax(190px,34%) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto;column-gap:12px;row-gap:8px;padding-top:max(8px,env(safe-area-inset-top));padding-bottom:max(8px,env(safe-area-inset-bottom))}
+  .map-page.open>*{grid-column:1;min-width:0}
+  .map-page.open>.map-box{grid-column:2;grid-row:1 / -1;min-height:0}
+  .map-page.open>.map-foot,.map-page.open>p{grid-row:4}
+  .map-page.open>.imp-foot{grid-row:5}
+  .map-page.open .map-title{font-size:20px}
+  .map-page.open .btn.big{min-height:48px}
+  .map-box.short{height:min(70dvh,440px)}
+}
+.map-big{height:100dvh;min-height:0}
+.map-big .map-prompt.big{flex:0 0 auto;align-items:flex-start;text-align:left;gap:4px}
+.map-big .map-prompt.big .lbl{font-size:clamp(14px,1.3vw,26px)}
+.map-big .map-prompt.big .map-title{font-size:clamp(34px,4.6vw,96px)}
+.map-big .map-prompt.big .map-detail{font-size:clamp(18px,1.8vw,36px)}
+/* The join QR sits in the bottom left corner of the big screen. */
+.map-big-foot{display:flex;align-items:center;gap:clamp(12px,2vw,32px);padding-left:clamp(170px,15vw,300px);min-height:clamp(48px,5vw,96px)}
+.map-big-foot .progress{flex:1}
+.map-big-split{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:clamp(16px,2.2vw,44px)}
+.map-big-split .map-box{min-height:0}
+.map-side{display:flex;flex-direction:column;gap:clamp(8px,1.2vh,18px);min-height:0;overflow:hidden}
+.map-side .score-row{font-size:clamp(15px,1.3vw,26px);padding:clamp(6px,.7vh,12px) clamp(10px,1vw,18px)}
+.map-side .lbl{font-size:clamp(12px,1vw,20px)}
+@media (max-aspect-ratio:1/1),(max-width:800px){.map-big-split{grid-template-columns:1fr;grid-template-rows:minmax(0,1.4fr) minmax(0,1fr)}}
 
 /* ---------- Patchwork: a sheet of squares, the rating, and its score ---------- */
 .pw-sheet{display:grid;grid-template-columns:repeat(var(--pc),1fr);width:min(100%,max(260px,calc((100dvh - 320px) * var(--pc) / var(--pr))));align-self:center;flex-shrink:0;background:#fff;border-radius:var(--r-lg);overflow:hidden;box-shadow:0 0 0 1px var(--c-line)}

@@ -4,7 +4,7 @@
 // The Worker in apps/server serves dist/ as static assets (see its wrangler.jsonc), so the page and the
 // room WebSocket share one origin, which the server's origin check requires.
 import { build, context } from "esbuild";
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -78,6 +78,8 @@ const manifest = {
 function emit(result) {
   writeFileSync(join(out, "manifest.webmanifest"), JSON.stringify(manifest, null, 2));
   writeFileSync(join(out, "icon.svg"), iconSvg);
+  // Files served as they are: the country outlines for the map game (see scripts/build-map-data.mjs for where they come from).
+  if (existsSync(join(here, "public"))) cpSync(join(here, "public"), out, { recursive: true });
   const file = Object.keys(result.metafile.outputs).map((f) => basename(f)).find((f) => f.endsWith(".js"));
   if (!file) throw new Error("esbuild produced no script");
   writeFileSync(join(out, "index.html"), page(file));

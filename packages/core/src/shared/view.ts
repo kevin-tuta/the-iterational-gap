@@ -72,6 +72,7 @@ function roundOf(state: RoomState): { round: number; totalRounds: number } {
   if (state.bluff) return { round: state.bluff.round, totalRounds: state.bluff.rounds };
   if (state.things) return { round: state.things.round, totalRounds: state.things.rounds };
   if (state.patch) return { round: state.patch.game, totalRounds: state.patch.games };
+  if (state.map) return { round: state.map.round, totalRounds: state.map.deck.length };
   return { round: 0, totalRounds: 0 };
 }
 

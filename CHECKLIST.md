@@ -223,6 +223,20 @@ Client pass:
 - [ ] A final name (Patchwork is a placeholder)
 - [ ] **Gate:** you play it with a few people
 
+## Pinpoint (requested 2026-10-12)
+
+- [x] In the game menu, for 1 to 25 players, with host settings for the number of places (3 to 20, default 8), the time to pin (10 to 60 seconds, default 30), the pause before the map opens (0 to 10 seconds, default 2), the kinds of place, and the continents
+- [x] Five kinds: countries, cities, buildings and landmarks, historic events, and the country a famous person was born in
+- [x] A bundled map: country borders only, no names, three levels of detail so it stays sharp zoomed in (Natural Earth, public domain)
+- [x] Phones: the prompt alone, then the map (always zoomed out), drag and pinch to move, tap to pin, a button to hand it in
+- [x] Scoring by distance (anywhere inside a country counts) with a smaller bonus for speed; a miss costs more with one continent in play
+- [x] The answer: the map moves to it and shows every pin with a line, the distance and the points; the big screen shows the same
+- [x] About 190 countries, 190 cities, 100 buildings, 85 events and 150 people, with a test that every spot is in the country it names
+- [x] Testing bots, rule book entries with a numbers test, room tests, a round on four phones in `pnpm client:e2e`
+- [ ] You review the lists of places (`packages/core/src/lib/geo/places.ts`)
+- [ ] A final name (Pinpoint is a placeholder)
+- [ ] **Gate:** you play it with a few people
+
 ## Milestone 6 — Extras
 
 - [ ] Late-joiner and host hand-off screens

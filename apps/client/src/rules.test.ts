@@ -1,4 +1,4 @@
-import { BLUFF, DEFAULT_SETTINGS, GAMES, GAME_MAX_PLAYERS, GAME_MIN_PLAYERS, IMPOSTER, PATCH, PATCH_GRIDS, PROBE, THINGS, TILES, TILE_VALUES, tilesHandSize, type GameId } from "@dtg/protocol";
+import { BLUFF, DEFAULT_SETTINGS, GAMES, GAME_MAX_PLAYERS, GAME_MIN_PLAYERS, IMPOSTER, MAP, mapPoints, PATCH, PATCH_GRIDS, PROBE, THINGS, TILES, TILE_VALUES, tilesHandSize, type GameId } from "@dtg/protocol";
 import { describe, expect, it } from "vitest";
 import { RULES, findRules, searchTerms } from "./rules.js";
 
@@ -99,6 +99,25 @@ describe("the rule book", () => {
     expect(text("things-turn")).toContain(`score ${THINGS.points.match} point`);
     expect(text("things-turn")).toContain(`${THINGS.turnSeconds} seconds`);
     expect(text("things-end")).toContain(`scores ${THINGS.points.last} points`);
+  });
+
+  it("states the numbers Pinpoint actually uses", () => {
+    const text = (id: string) => RULES.find((r) => r.id === id)!.text.join(" ");
+    expect(text("map-players")).toContain(`${GAME_MIN_PLAYERS.map} to ${GAME_MAX_PLAYERS.map} players`);
+    expect(text("map-players")).toContain(`${MAP.minRounds} to ${MAP.maxRounds} places`);
+    expect(text("map-players")).toContain(`${DEFAULT_SETTINGS.mapRounds} places unless`);
+    expect(text("map-round")).toContain(`for ${DEFAULT_SETTINGS.mapPauseSeconds} seconds unless`);
+    expect(text("map-round")).toContain(`(0 to ${MAP.maxPauseSeconds} seconds)`);
+    expect(text("map-round")).toContain(`from ${MAP.minSeconds} to ${MAP.maxSeconds} seconds`);
+    expect(text("map-round")).toContain(`it is ${DEFAULT_SETTINGS.mapSeconds} seconds unless`);
+    expect(text("map-scoring")).toContain(`scores ${MAP.points} points`);
+    expect(text("map-scoring")).toContain(`within ${MAP.freeKm} kilometres`);
+    // "About 370" is what a pin one scale-distance (plus the free distance) off scores.
+    const atScale = mapPoints(MAP.worldScaleKm + MAP.freeKm, MAP.worldScaleKm, 1, 1).distance;
+    expect(Math.round(atScale / 10) * 10).toBe(370);
+    expect(text("map-scoring")).toContain(`a pin ${MAP.worldScaleKm} kilometres off scores about 370`);
+    expect(text("map-scoring")).toContain(`in Europe, ${MAP.scaleKm.europe} kilometres off scores about 370`);
+    expect(text("map-scoring")).toContain(`up to ${MAP.speedBonus} more points`);
   });
 
   it("states the numbers Patchwork actually uses", () => {

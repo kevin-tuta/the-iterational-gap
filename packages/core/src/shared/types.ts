@@ -1,4 +1,4 @@
-import type { Avatar, Drawing, Emoji, GameId, Phase, PlayerId, ProbeEvent, Reaction, Settings, StepId, ThingsEvent, Tile, TileCell } from "@dtg/protocol";
+import type { Avatar, Drawing, Emoji, GameId, GeoBox, LatLon, MapContinent, MapKind, Phase, PlayerId, ProbeEvent, Reaction, Settings, StepId, ThingsEvent, Tile, TileCell } from "@dtg/protocol";
 
 /**
  * The whole room state. Plain JSON (no Maps, Sets or classes) so an adapter can persist it
@@ -47,8 +47,56 @@ export interface RoomState {
   things?: ThingsState | null;
   /** Patchwork's state while a game of it is being played or its results are showing. */
   patch?: PatchState | null;
+  /** Pinpoint's state while a game of it is being played or its results are showing. */
+  map?: MapState | null;
   /** Testing bots: what each bot will do next and when (absent in rooms saved before bots existed). */
   bots?: BotsState;
+}
+
+/** One thing to find. `country` is set when the answer is a whole country rather than a spot. */
+export interface MapQuestion {
+  kind: MapKind;
+  title: string;
+  detail: string | null;
+  /** The answer as shown afterwards, e.g. "Nairobi, Kenya". */
+  answer: string;
+  country: string | null;
+  lat: number;
+  lon: number;
+  continents: readonly MapContinent[];
+  /** How likely it is to come up, next to the others of its kind. */
+  weight: number;
+}
+
+/** A pin in Pinpoint, as scored when it came in. */
+export interface MapGuess {
+  lat: number;
+  lon: number;
+  /** Whole kilometres off (0 when it counts as on the answer). */
+  km: number;
+  /** The spot the distance was measured to. */
+  to: LatLon;
+  points: number;
+  /** How much of `points` was for speed. */
+  speed: number;
+}
+
+/** Pinpoint: a deck of places dealt at the start, one a round. */
+export interface MapState {
+  round: number;
+  /** Seconds to pin once the map has opened, and how long the prompt shows alone first. */
+  seconds: number;
+  pauseMs: number;
+  /** How fast points fall away with distance, and the map every round opens on, for the continents in play. */
+  scaleKm: number;
+  view: GeoBox;
+  deck: MapQuestion[];
+  /** Players in the current round (those who leave are taken out). */
+  players: PlayerId[];
+  /** Server time the current round's map opens. */
+  openAt: number;
+  guesses: Record<PlayerId, MapGuess>;
+  scores: Record<PlayerId, number>;
 }
 
 /** One drawn square of a Patchwork sheet. `by` is null when it was left blank. */

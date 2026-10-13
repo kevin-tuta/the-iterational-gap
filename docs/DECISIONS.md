@@ -663,3 +663,56 @@ Drawing Telephone: a sheet of sixteen drawings would not fit SQLite's 2 MB value
 **Capped at 16 players**, since every player adds a sheet to the reveal (about a minute each).
 
 **Not yet:** a setting for the prompt and rating clocks, sounds, per-square credit, and a browser check.
+
+## Pinpoint
+
+**A map game of its own** (`map` in the code; "Pinpoint" on screen is a placeholder). The room names something
+to find and everyone drops one pin on a map with no names on it. The protocol went to version 12.
+
+**The map is bundled, not fetched from a map service.** Country outlines come from Natural Earth (public
+domain) by way of the world-atlas package's TopoJSON files, kept in `apps/client/public/map/` at three levels
+of detail (1:110m, 1:50m, 1:10m; 0.1, 0.8 and 3.6 MB). The client draws them on a canvas, picks the level by
+zoom, loads the heavier ones only when someone zooms in, and draws only what is on screen. So there is no API
+key, no cost, it works on a LAN, and there are no place names to give answers away. Country borders only: the
+data has no provinces. The projection is Web Mercator from 60° south to 84° north (no Antarctica).
+
+**The room scores, so it has the outlines too.** `scripts/build-map-data.mjs` turns the 1:50m file into
+`core/lib/geo/atlas.ts` (730 KB of text, parsed the first time a game needs it). The shared geometry
+(reading the outlines, inside-a-country, nearest border point, distances) is in `protocol/geo.ts`. Outlines
+that cross the date line (Russia, Fiji) are carried on past 180° when read, so no edge spans the world.
+
+**Five kinds of place**, taken in turn in a shuffled order so a game is a mix: countries, cities, buildings
+and landmarks, events, and people. For a person the pin goes on the country they were born in, by today's
+borders. The host can switch kinds off and choose continents. Nothing is asked twice in a game.
+
+**Which countries.** The United Nations' member states, bar Tuvalu (too small for the 1:50m outlines). Very
+small states and island nations are drawn a quarter as often. A few territories (Hong Kong, Taiwan, Vatican
+City) are known to the game so that places can be in them, but are never asked for as a country. Places whose
+country is disputed, and people whose birthplace has changed hands or is argued over, are left out, so the
+game doesn't rule on it. Borders are as Natural Earth draws them.
+
+**Scoring** (`mapPoints`). 1000 points on the spot, and `1000 × e^(−km / scale)` beyond a free 25 km. The
+scale is 2000 km with more than one continent in play, and each continent's own with just one (Europe 600,
+South America 1000, Africa and North America 1200, Asia and Oceania 1500), so a miss costs more on a smaller
+map. For a country, anywhere inside is on the spot, and a miss is measured to the nearest point of the border.
+Speed adds up to 100 more, scaled by closeness, so accuracy outweighs speed and a fast wild guess earns
+nothing. (It began at 200; in the first test a bot 140 km outside Uruguay then beat a slow pin inside it.)
+
+**A round.** The prompt shows alone for `mapPauseSeconds` (0 to 10, default 2), then the map opens and the
+clock starts; the pause is the room's `openAt`, so every device opens together. The map always opens zoomed
+out: on the world, or on the continent when only one is in play (asked and left standing: say if the world
+is wanted regardless). A pin is final once handed in; a pin placed but not handed in at the deadline counts.
+The round ends when everyone has pinned or time runs out, and the host moves on from each answer.
+
+**The answer.** Every device's map moves to the answer and the nearer half of the pins (a pin on the far side
+of the world would shrink everything to dots), with a dashed line from each pin to the spot it was measured to.
+
+**Solo play** works: the minimum is one player.
+
+**The lists are a first draft** (`core/lib/geo/places.ts`): about 190 cities, 100 buildings, 85 events and
+150 people, written for this game from memory. A test checks every city, building and event lies in (or within
+25 km of) the country it names, which catches a wrong sign or a swapped pair, but not a fact that is simply
+wrong. They want a read-through.
+
+**Not yet:** sounds, labels on the answer map (a city's name beside its star), wrapping the map round the
+date line, and a check of how the most detailed outlines perform on an old phone.

@@ -12,6 +12,7 @@ import { bluff } from "../features/bluff/bluff.js";
 import { comments } from "../features/comments/comments.js";
 import { imposter } from "../features/imposter/imposter.js";
 import { lateJoin } from "../features/late-join/late-join.js";
+import { map } from "../features/map/map.js";
 import { patch } from "../features/patch/patch.js";
 import { probe } from "../features/probe/probe.js";
 import { initialRoomState, lobby } from "../features/lobby/lobby.js";
@@ -31,7 +32,7 @@ import { BOT_CONN, botMessage, nextBotAt, planBots, takeDueBot } from "./bots.js
  * Feature order matters only for events several features handle: late-join must add joiners
  * before rounds opens the round.
  */
-export const FEATURES: readonly Feature[] = [lobby, lateJoin, rounds, reveal, voting, scoring, comments, tiles, imposter, probe, bluff, things, patch];
+export const FEATURES: readonly Feature[] = [lobby, lateJoin, rounds, reveal, voting, scoring, comments, tiles, imposter, probe, bluff, things, patch, map];
 
 /** What an adapter feeds the room. Connection ids are opaque strings chosen by the adapter. */
 export type RoomInput =

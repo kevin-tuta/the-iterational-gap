@@ -1,7 +1,7 @@
 /**
  * Browser check on phones: a game of Patchwork against three bots on each phone below, from the home page
- * to the first sheet's score, looking at what goes wrong on small screens (things off the edge, buttons too
- * small to tap, a drawing screen that doesn't draw).
+ * to the first sheet's score, then a round of Pinpoint, looking at what goes wrong on small screens (things
+ * off the edge, buttons too small to tap, a drawing screen that doesn't draw, a map that doesn't open).
  *
  *   pnpm client:build && pnpm --filter @dtg/client e2e:phones
  *
@@ -46,7 +46,7 @@ const eventually = async (fn: () => Promise<boolean>, ms = 8000): Promise<boolea
   return false;
 };
 
-const backend = await startBackend({ codes: ["PHAA", "PHAB", "PHAC", "PHAD"] });
+const backend = await startBackend({ codes: ["PHAA", "PHAB", "PHAC", "PHAD", "PHAE", "PHAF", "PHAG", "PHAH"] });
 const { origin, rooms, wire } = backend;
 const browsers: Record<string, Browser> = { webkit: await webkit.launch(), chromium: await chromium.launch() };
 
@@ -205,6 +205,44 @@ async function play(phone: (typeof PHONES)[number], errors: string[]): Promise<v
   check(who, await eventually(async () => (await p.getByRole("button", { name: "Next sheet" }).count()) === 1), "the host gets Next sheet");
   check(who, await fitsWidth(p), "the score is no wider than the screen");
   await shot("7-score");
+
+  /* ------------------------------------------------------------ Pinpoint: one place, from the prompt to the answer */
+  await p.goto(origin);
+  await p.getByRole("button", { name: "Try Pinpoint with bots" }).click();
+  await p.waitForURL(/\/[A-Z]{4}\?game=map&bots=3$/);
+  code = new URL(p.url()).pathname.slice(1);
+  await p.getByRole("button", { name: "Join room" }).click();
+  check(who, await eventually(async () => (await p.locator(".tag.bot").count()) === 3), "Pinpoint: three bots join the lobby");
+  await p.getByRole("button", { name: "Start game" }).click();
+  check(who, await eventually(async () => (await p.locator(".map-prompt.big .map-title").count()) === 1, 4000), "Pinpoint: the place to find shows on its own first");
+  await shot("8-map-prompt");
+  check(who, await eventually(async () => (await p.locator(".map-box canvas").count()) === 1 && (await p.locator(".map-loading").count()) === 0, 10_000), "Pinpoint: the map opens with the outlines drawn");
+  check(who, await fitsWidth(p), "Pinpoint: the map screen is no wider than the screen");
+  check(who, await onScreen(p, ".map-box"), "Pinpoint: the whole map is on screen");
+  check(who, await onScreen(p, ".map-foot .btn"), "Pinpoint: the button to hand the pin in is on screen");
+  check(who, (await smallestSide(p, ".wm-zoom")) >= MIN_TAP, `Pinpoint: the zoom buttons are at least ${MIN_TAP}px to tap`);
+  check(who, await p.locator(".map-foot .btn").isDisabled(), "Pinpoint: there is nothing to hand in before a pin is dropped");
+  // Land is drawn: the middle of the opening map is not all sea.
+  const land = await p.locator(".map-box canvas").evaluate((c) => {
+    const canvas = c as HTMLCanvasElement;
+    const data = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data;
+    let light = 0;
+    for (let i = 0; i < data.length; i += 4 * 97) if (data[i]! > 200) light++;
+    return light;
+  });
+  check(who, land > 50, "Pinpoint: there is land on the map");
+  await p.getByRole("button", { name: "Zoom in" }).click();
+  const box = (await p.locator(".map-box canvas").boundingBox())!;
+  await p.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.45);
+  check(who, await eventually(async () => !(await p.locator(".map-foot .btn").isDisabled())), "Pinpoint: a tap on the map drops a pin");
+  await shot("9-map-pin");
+  const player = state().players.find((x) => !x.bot)!.id;
+  await p.getByRole("button", { name: "Drop my pin here" }).click();
+  check(who, await eventually(async () => player in (state().map?.guesses ?? {})), "Pinpoint: the room has the pin");
+  check(who, await eventually(async () => state().phase === "mapReveal" && (await p.locator(".map-guess").count()) === 4, 30_000), "Pinpoint: the answer shows all four pins");
+  check(who, await fitsWidth(p), "Pinpoint: the answer is no wider than the screen");
+  await sleep(2200); // let the map finish moving to the answer
+  await shot("10-map-answer");
   await ctx.close();
 }
 

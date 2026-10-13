@@ -882,6 +882,90 @@ export const RULES: readonly Rule[] = [
     words: "swearing filter kids profanity",
   },
 
+  /* ------------------------------------------------------------------ Pinpoint */
+  {
+    game: "map",
+    id: "map-goal",
+    title: "The aim",
+    text: [
+      "Each round the room names something to find, and everyone drops one pin on a map of the world that has no names on it, only coastlines and country borders.",
+      "The closer your pin, the more it scores, with a little more for being quick. The most points after the last place wins.",
+    ],
+    words: "objective how to play geography guess where geoguessr",
+  },
+  {
+    game: "map",
+    id: "map-players",
+    title: "Players and places",
+    text: [
+      "1 to 25 players: it can be played alone. The host sets 3 to 20 places; a game is 8 places unless they change it.",
+      "There are five kinds of thing to find: a country, a city, a famous building or landmark, where a historic event happened, and the country a famous person was born in. A game takes the kinds in turn, and never asks for the same thing twice.",
+      "The host can switch kinds off, and choose which continents the places come from.",
+    ],
+    option: "The host sets the number of places, the kinds and the continents",
+    words: "minimum maximum how many solo modes categories rounds",
+  },
+  {
+    game: "map",
+    id: "map-round",
+    title: "A round",
+    text: [
+      "The place to find shows on its own first, for 2 seconds unless the host changes it (0 to 10 seconds). Then the map opens and the clock starts.",
+      "The map always opens zoomed out: on the whole world, or on the continent when the host has chosen just one. Drag to move it, pinch or use the buttons to zoom, and tap to drop your pin. Tap again to move it.",
+      "Press the button to hand your pin in. It can't be changed after that. The host sets the time to pin, from 10 to 60 seconds; it is 30 seconds unless they change it.",
+      "If time runs out with a pin on the map that you haven't handed in, it counts. With no pin, you score nothing for the round.",
+      "The round ends when everyone has pinned or time runs out.",
+    ],
+    option: "The host sets the pause before the map opens and the time to pin",
+    words: "timer pause zoom pin submit change deadline reset",
+  },
+  {
+    game: "map",
+    id: "map-scoring",
+    title: "Scoring",
+    text: [
+      "A pin on the spot scores 1000 points. A pin within 25 kilometres counts as on the spot. Beyond that, points fall away with distance.",
+      "How fast they fall depends on the continents in play. With the whole world, a pin 2000 kilometres off scores about 370. With one continent a miss costs more: in Europe, 600 kilometres off scores about 370.",
+      "For a country, or the country a famous person was born in, anywhere inside its borders is on the spot. Outside, the distance is measured to the nearest point of its border.",
+      "A quick pin earns up to 100 more points: all of it for a pin on the spot the moment the map opens, none at the deadline, and less the further off the pin is, so a fast wild guess earns almost nothing.",
+      "Players level on points share the place.",
+    ],
+    words: "points distance kilometres border inside speed bonus fast tie win winner",
+  },
+  {
+    game: "map",
+    id: "map-answer",
+    title: "The answer",
+    text: [
+      "After each round the map moves to the answer and shows every pin, with a line to the place it was measured to, how far off it was, and what it scored.",
+      "The host moves on to the next place.",
+    ],
+    words: "reveal zoom lines pins next",
+  },
+  {
+    game: "map",
+    id: "map-places",
+    title: "The map and the places",
+    text: [
+      "The map shows countries only: no provinces or states, and no names.",
+      "The countries asked for are the member states of the United Nations (all but Tuvalu, which is too small for the map). Very small countries and island nations come up less often than the rest.",
+      "A famous person's country is the present-day country they were born in, which is not always where they lived or what the place was called then.",
+      "Places whose country is disputed are left out.",
+    ],
+    house: "Country borders follow Natural Earth, a public-domain map. Some borders are disputed; the map shows them as that dataset draws them.",
+    words: "borders disputed which countries list born birthplace natural earth",
+  },
+  {
+    game: "map",
+    id: "map-joining",
+    title: "Joining late, leaving, and dropped connections",
+    text: [
+      "Someone who joins during a round watches it and plays from the next place.",
+      "A player who leaves keeps the points they had. A player who only loses their connection stays in, and scores nothing for rounds they miss.",
+    ],
+    words: "late disconnect reconnect quit refresh leave",
+  },
+
   /* ------------------------------------------------------------------ both */
   {
     game: "telephone",
@@ -942,6 +1026,16 @@ export const RULES: readonly Rule[] = [
       "In the lobby each player has one vote for the next game. Start plays the game with the most votes. A tie is settled at random between the tied games that suit the number of players, and with no votes at all the room plays Drawing Telephone.",
     ],
     words: "vote game choose pick kick remove big screen tie random lobby next prompt",
+  },
+  {
+    game: "map",
+    id: "room-host-map",
+    title: "The host, and choosing the game",
+    text: [
+      "The big screen is the host whenever one is connected; otherwise the first player to join is. The host changes settings, starts games, moves on after each place and can remove players.",
+      "In the lobby each player has one vote for the next game. Start plays the game with the most votes. A tie is settled at random between the tied games that suit the number of players, and with no votes at all the room plays Drawing Telephone.",
+    ],
+    words: "vote game choose pick kick remove big screen tie random lobby next place",
   },
   {
     game: "patch",

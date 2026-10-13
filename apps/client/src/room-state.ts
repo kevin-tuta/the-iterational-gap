@@ -155,6 +155,15 @@ export interface PatchView {
   results: Body<"patchResults"> | null;
 }
 
+/** Pinpoint as this device sees it: the place being found, then its answer. */
+export interface MapView {
+  round: Body<"mapRound"> | null;
+  reveal: Body<"mapReveal"> | null;
+  results: Body<"mapResults"> | null;
+}
+
+const emptyMap = (): MapView => ({ round: null, reveal: null, results: null });
+
 const emptyPatch = (): PatchView => ({ prompts: null, turn: null, edges: {}, sheet: null, squares: {}, voting: null, score: null, results: null });
 
 const emptyImposter = (): ImposterView => ({ writing: null, card: null, round: null, result: null, results: null });
@@ -206,6 +215,8 @@ export interface RoomView {
   things: ThingsView | null;
   /** Patchwork, while one is being played or its results are showing. */
   patch: PatchView | null;
+  /** Pinpoint, while one is being played or its results are showing. */
+  map: MapView | null;
   /** Every story step seen this game (for the favourite vote and results) and every author unmasked. */
   seenSteps: Record<StepId, StoryStep>;
   authors: Record<StepId, PlayerId | null>;
@@ -242,6 +253,7 @@ export function initialView(): RoomView {
     bluff: null,
     things: null,
     patch: null,
+    map: null,
     seenSteps: {},
     authors: {},
     emoji: null,
@@ -312,6 +324,7 @@ function applyMessage(state: RoomView, m: ServerMessage): RoomView {
       if (m.phase === "lobby" || m.game !== "bluff") next.bluff = null;
       if (m.phase === "lobby" || m.game !== "things") next.things = null;
       if (m.phase === "lobby" || m.game !== "patch") next.patch = null;
+      if (m.phase === "lobby" || m.game !== "map") next.map = null;
       return next;
     }
     case "imposterWriting": {
@@ -342,6 +355,12 @@ function applyMessage(state: RoomView, m: ServerMessage): RoomView {
       return { ...state, things: { ...emptyThings(), reveal: m } };
     case "thingsResults":
       return { ...state, things: { ...(state.things ?? emptyThings()), results: m } };
+    case "mapRound":
+      return { ...state, map: { ...emptyMap(), round: m } };
+    case "mapReveal":
+      return { ...state, map: { ...emptyMap(), reveal: m } };
+    case "mapResults":
+      return { ...state, map: { ...(state.map ?? emptyMap()), results: m } };
     case "patchPrompts":
       return { ...state, patch: { ...emptyPatch(), prompts: m } };
     case "patchTurn": {
