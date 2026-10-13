@@ -618,3 +618,48 @@ or runs out. Naming the word scores the imposter 2 (less than the 3 for not bein
 sixteen words; with players' own words it would be free text, and stays a thing said out loud.
 
 **One clue each** is the table's convention, as every clue is in Imposter: the app does not run turns.
+
+## Patchwork
+
+**A drawing game of its own** (`patch` in the code; "Patchwork" on screen is a placeholder). Everyone writes a
+prompt, each prompt gets a sheet cut into squares, and there is a turn per square with everyone drawing at
+once. The protocol went to version 11.
+
+**Who draws where is decided turn by turn, not planned ahead** (`core/lib/patch/assign.ts`). Each turn is a
+minimum-cost matching of players to sheets that still have a square free: your own sheet on the first turn,
+then never the sheet you just drew on, then the sheet you have drawn on least, with the emptiest sheets first
+when there are more sheets than players. So a game is a turn per square when nobody leaves, more squares than
+players means coming back to a sheet (in another square), and a player leaving costs a turn or two rather
+than a replan. The game goes on until every sheet is full.
+
+**The room picks the square**: an empty one touching the most drawn squares, at random among equals (any
+square on a blank sheet). Nobody chooses, so there is no extra step and no two players after one square.
+
+**What a drawer sees:** the prompt, a small plan of the sheet with their square marked, and the nearest 14% of
+each drawn square beside theirs (not the corners' diagonal neighbours). The whole neighbouring drawing is
+sent, one message per side, and the phone crops it: cutting strokes on the server would lose fills and
+erasures. A blank neighbour sends nothing.
+
+**Squares are still pictures.** The Animate frames are hidden on this drawing screen, and the room drops any
+frames it is sent. A square not handed in is left blank and credited to nobody.
+
+**The reveal is timed by the room, not paced by the host.** A sheet's squares go out once, one message each,
+with a start time; square *k* in drawing order plays a 2.4-second time-lapse at start + 3 s × *k* on every
+device. The rating opens 1.5 seconds after the last one. The host only moves on from each sheet's score.
+
+**Rating and scoring.** Everyone still in the game rates the sheet 0 to 5, bar the prompt's writer; ratings
+are not shown by name, only the average and the count per star. Everyone who drew a square scores 10 points a
+star of the average (once, however many squares), and the prompt's writer 2 a star more. With as many squares
+as players or more, everyone draws on every sheet, so the totals differ only by the writers' bonuses: the
+leaderboard then mostly says whose prompt drew the best picture. A way to credit single squares (a favourite
+square per sheet, say) would spread the scores, and is not built.
+
+**Several games** (`patchGames`) run back to back with new prompts and the scores added up. Finished sheets
+are dropped from the room's state when the next game starts, and at the end.
+
+**Saving.** Each drawn square is its own row in the room's storage (`patch:<sheet>:<square>`), like chains in
+Drawing Telephone: a sheet of sixteen drawings would not fit SQLite's 2 MB value.
+
+**Capped at 16 players**, since every player adds a sheet to the reveal (about a minute each).
+
+**Not yet:** a setting for the prompt and rating clocks, sounds, per-square credit, and a browser check.

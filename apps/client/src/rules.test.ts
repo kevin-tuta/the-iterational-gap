@@ -1,4 +1,4 @@
-import { BLUFF, DEFAULT_SETTINGS, GAMES, GAME_MAX_PLAYERS, GAME_MIN_PLAYERS, IMPOSTER, PROBE, THINGS, TILES, TILE_VALUES, tilesHandSize, type GameId } from "@dtg/protocol";
+import { BLUFF, DEFAULT_SETTINGS, GAMES, GAME_MAX_PLAYERS, GAME_MIN_PLAYERS, IMPOSTER, PATCH, PATCH_GRIDS, PROBE, THINGS, TILES, TILE_VALUES, tilesHandSize, type GameId } from "@dtg/protocol";
 import { describe, expect, it } from "vitest";
 import { RULES, findRules, searchTerms } from "./rules.js";
 
@@ -99,6 +99,24 @@ describe("the rule book", () => {
     expect(text("things-turn")).toContain(`score ${THINGS.points.match} point`);
     expect(text("things-turn")).toContain(`${THINGS.turnSeconds} seconds`);
     expect(text("things-end")).toContain(`scores ${THINGS.points.last} points`);
+  });
+
+  it("states the numbers Patchwork actually uses", () => {
+    const text = (id: string) => RULES.find((r) => r.id === id)!.text.join(" ");
+    expect(text("patch-players")).toContain(`${GAME_MIN_PLAYERS.patch} to ${GAME_MAX_PLAYERS.patch} players`);
+    expect(text("patch-players")).toContain(PATCH_GRIDS.map((g) => g.replace("x", " × ")).slice(0, -1).join(", "));
+    expect(text("patch-players")).toContain(`it is ${DEFAULT_SETTINGS.patchGrid.replace("x", " × ")} unless`);
+    expect(text("patch-players")).toContain(`${PATCH.minGames} to ${PATCH.maxGames} games`);
+    expect(text("patch-players")).toContain(`it is ${DEFAULT_SETTINGS.patchGames} game unless`);
+    expect(text("patch-prompt")).toContain(`${PATCH.promptSeconds} seconds`);
+    expect(text("patch-prompt")).toContain(`up to ${PATCH.promptMax} letters`);
+    expect(text("patch-turns")).toContain(`from ${PATCH.minDrawSeconds} to ${PATCH.maxDrawSeconds} seconds`);
+    expect(text("patch-turns")).toContain(`it is ${DEFAULT_SETTINGS.patchDrawSeconds} seconds unless`);
+    expect(text("patch-reveal")).toContain(`from 0 to ${PATCH.maxStars} stars`);
+    expect(text("patch-reveal")).toContain(`${PATCH.voteSeconds} seconds`);
+    expect(text("patch-scoring")).toContain(`scores ${PATCH.points.perStar} points for each star`);
+    expect(text("patch-scoring")).toContain(`scores ${PATCH.points.authorPerStar} more points per star`);
+    expect(text("patch-joining")).toContain(`after ${PATCH.missesBeforeGone} turns missed`);
   });
 
   it("states the numbers Letter Probe actually uses", () => {

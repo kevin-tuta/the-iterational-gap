@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { BLUFF, THINGS, IMPOSTER, IMPOSTER_CATEGORIES, IMPOSTER_CATEGORY_MODES, IMPOSTER_SOURCES, LIMITS, PROMPT_PACKS, imposterWordsEach, type GameId, type PromptSource, type Settings, type VotingMode } from "@dtg/protocol";
+import { BLUFF, PATCH, PATCH_GRIDS, THINGS, IMPOSTER, IMPOSTER_CATEGORIES, IMPOSTER_CATEGORY_MODES, IMPOSTER_SOURCES, LIMITS, PROMPT_PACKS, imposterWordsEach, type GameId, type PromptSource, type Settings, type VotingMode } from "@dtg/protocol";
 import { botCount, leadingGamesOf, playingPlayers, presentPlayers, type RoomView } from "../room-state.js";
 import { S } from "../strings.js";
 import { Icon } from "./Icon.js";
@@ -8,6 +8,7 @@ import { Icon } from "./Icon.js";
 const PROMPT_TIMES = [15, 30, 45, 60, 90, 120, 180];
 const DRAW_TIMES = [30, 45, 60, 90, 120, 180, 240, 300, 420, 600];
 const GUESS_TIMES = [15, 20, 30, 40, 60, 90, 120, 180];
+const PATCH_TIMES = [30, 45, 60, 75, 90, 120];
 /** From "everyone writes" to "nobody writes". */
 const SOURCES: readonly PromptSource[] = ["players", "mix", "packs"];
 const VOTINGS: readonly VotingMode[] = ["reactions", "both", "favourite", "none"];
@@ -262,6 +263,31 @@ export function SettingsSheet(props: { view: RoomView; onChange: (s: Partial<Set
             />
             <p className="muted small">{S.settings.thingsRoundsHint}</p>
           </Section>
+        ) : game === "patch" ? (
+          <>
+            <Segmented label={S.settings.patchGridLabel} options={PATCH_GRIDS} names={S.settings.patchGrids} value={s.patchGrid} onPick={(patchGrid) => onChange({ patchGrid })} />
+            <p className="muted small">{S.settings.patchGridHint(s.patchGrid, s.patchDrawSeconds)}</p>
+            <Section title={S.settings.patchDrawLabel}>
+              <Stepper
+                label={S.settings.drawTime}
+                what={S.settings.patchDrawLabel.toLowerCase()}
+                value={S.settings.seconds(s.patchDrawSeconds)}
+                onLess={s.patchDrawSeconds > PATCH.minDrawSeconds ? () => onChange({ patchDrawSeconds: stepIn(PATCH_TIMES, s.patchDrawSeconds, -1) }) : null}
+                onMore={s.patchDrawSeconds < PATCH.maxDrawSeconds ? () => onChange({ patchDrawSeconds: stepIn(PATCH_TIMES, s.patchDrawSeconds, 1) }) : null}
+              />
+            </Section>
+            <Section title={S.settings.patchGamesLabel}>
+              <Stepper
+                label={S.settings.patchGames(s.patchGames)}
+                what={S.settings.patchGamesLabel.toLowerCase()}
+                value={String(s.patchGames)}
+                onLess={s.patchGames > PATCH.minGames ? () => onChange({ patchGames: s.patchGames - 1 }) : null}
+                onMore={s.patchGames < PATCH.maxGames ? () => onChange({ patchGames: s.patchGames + 1 }) : null}
+              />
+              <p className="muted small">{S.settings.patchGamesHint}</p>
+            </Section>
+            <Segmented label={S.settings.packLabel} options={PROMPT_PACKS} names={S.settings.packs} value={s.pack} onPick={(pack) => onChange({ pack })} />
+          </>
         ) : game === "probe" ? (
           <label className="toggle-row">
             <span className="grow">

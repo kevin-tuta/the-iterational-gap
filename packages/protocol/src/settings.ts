@@ -2,6 +2,7 @@ import { z } from "zod";
 import { BLUFF } from "./bluff.js";
 import { IMPOSTER, IMPOSTER_CATEGORY_MODES, IMPOSTER_SOURCES } from "./imposter.js";
 import { LIMITS } from "./limits.js";
+import { PATCH, PATCH_GRIDS } from "./patch.js";
 import { THINGS } from "./things.js";
 
 export const PROMPT_SOURCES = ["players", "packs", "mix"] as const;
@@ -40,6 +41,12 @@ export const SettingsSchema = z.object({
   bluffRounds: z.number().int().min(BLUFF.minRounds).max(BLUFF.maxRounds),
   /** Who Wrote That?: prompts in a game. */
   thingsRounds: z.number().int().min(THINGS.minRounds).max(THINGS.maxRounds),
+  /** Patchwork: how each sheet is cut into squares (rows × columns). Every square takes one turn to draw. */
+  patchGrid: z.enum(PATCH_GRIDS),
+  /** Patchwork: time to draw a square. */
+  patchDrawSeconds: z.number().int().min(PATCH.minDrawSeconds).max(PATCH.maxDrawSeconds),
+  /** Patchwork: games played back to back, with the scores added up. */
+  patchGames: z.number().int().min(PATCH.minGames).max(PATCH.maxGames),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export type PromptSource = Settings["promptSource"];
@@ -66,6 +73,9 @@ export const DEFAULT_SETTINGS: Settings = {
   probeHideAsked: false,
   bluffRounds: 5,
   thingsRounds: 5,
+  patchGrid: "2x3",
+  patchDrawSeconds: 60,
+  patchGames: 1,
 };
 
 /** Steps in each story (the opening prompt, then a drawing and a guess per generation). */

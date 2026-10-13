@@ -2,7 +2,7 @@
  * Every piece of UI text lives here, so translation can be added later (English only for now).
  * Functions are used where a string has a number or a name in it.
  */
-import { PROBE, type GameId, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
+import { PATCH, PROBE, patchGridSize, type GameId, type PatchGrid, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
 import type { FatalCode } from "./room-state.js";
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
@@ -13,7 +13,7 @@ export const S = {
 
   games: {
     title: "Games",
-    names: { telephone: "Drawing Telephone", tiles: "Word Tiles", imposter: "Imposter", probe: "Letter Probe", bluff: "Fake Definitions", things: "Who Wrote That?" } satisfies Record<GameId, string>,
+    names: { telephone: "Drawing Telephone", tiles: "Word Tiles", imposter: "Imposter", probe: "Letter Probe", bluff: "Fake Definitions", things: "Who Wrote That?", patch: "Patchwork" } satisfies Record<GameId, string>,
     blurbs: {
       telephone: "Draw what you're told. Guess what you see. Watch the story fall apart.",
       tiles: "Race to fit all your letter tiles into your own crossword grid. Peel, dump, and be first to go out.",
@@ -21,6 +21,7 @@ export const S = {
       probe: "Hide a word face down. Take turns asking each other for letters, and turn over everyone's word before they turn over yours.",
       bluff: "An odd word, and nobody knows what it means. Make up a definition, then spot the real one among everyone's fakes.",
       things: "Everyone answers the same prompt without signing it. Then work out who wrote what before someone works out yours.",
+      patch: "One picture, drawn a square at a time by different people who can only see the edges next door. Then rate how it turned out.",
     } satisfies Record<GameId, string>,
     players: (min: number, max: number | null = null) => (max !== null ? `${min} to ${max} players` : min <= 1 ? "Any number of players" : `${min} or more players`),
     tooMany: (name: string, max: number) => `${name} takes no more than ${max} players`,
@@ -186,6 +187,18 @@ export const S = {
     thingsRoundsLabel: "Prompts",
     thingsRounds: (n: number) => plural(n, "prompt", "prompts"),
     thingsRoundsHint: "Each round is one prompt: everyone answers it, then everyone guesses who wrote what.",
+    patchGridLabel: "Squares on a sheet",
+    patchGrids: { "2x2": "2 × 2", "2x3": "2 × 3", "3x3": "3 × 3", "3x4": "3 × 4", "4x4": "4 × 4" } satisfies Record<PatchGrid, string>,
+    patchGridHint: (grid: PatchGrid, seconds: number) => {
+      const { cols, rows } = patchGridSize(grid);
+      return `${cols * rows} squares, so ${cols * rows} drawing turns: about ${Math.round((cols * rows * seconds) / 60)} minutes of drawing a game.`;
+    },
+    patchSquares: (grid: PatchGrid) => `${grid.replace("x", " × ")} squares`,
+    patchDrawLabel: "Time to draw a square",
+    patchDraw: (s: number) => `${s}s a square`,
+    patchGamesLabel: "Games",
+    patchGames: (n: number) => plural(n, "game", "games"),
+    patchGamesHint: "Each game starts with new prompts. Scores add up across the games.",
     testingLabel: "Testing",
     testingHint: "Bots join as players and play whichever game starts, so you can play a whole game on your own.",
     addBot: "Add a bot",
@@ -245,6 +258,11 @@ export const S = {
       thingsWrite: "Writing answers",
       thingsGuess: "Who wrote that?",
       thingsReveal: "Who wrote what",
+      patchPrompts: "Writing prompts",
+      patchDraw: "Drawing",
+      patchReveal: "The finished sheets",
+      patchVote: "Rating the sheet",
+      patchScore: "The sheet's score",
       results: "Results",
     } satisfies Record<Phase, string>,
   },
@@ -625,6 +643,56 @@ export const S = {
     scoringNote: "Matching an answer to its writer: 1. Being the last writer left unmatched: 6.",
   },
 
+  patch: {
+    gameOf: (g: number, total: number) => (total > 1 ? `Patchwork · Game ${g} of ${total}` : "Patchwork"),
+    // prompts
+    writeTitle: "Write a prompt",
+    writeHint: "Something to draw. It goes on a sheet that everyone draws a piece of, starting with you.",
+    writePlaceholder: "A giraffe on a skateboard",
+    send: "Send my prompt",
+    dealOne: "Give me one",
+    change: "Change it",
+    sent: "Your prompt is in",
+    sentHint: "You can change it until everyone has written one.",
+    watching: "You're watching this game. You'll play from the next one.",
+    bigWriteHint: "Everyone is writing something to draw",
+    // drawing
+    turnOf: (t: number, total: number) => `Square ${t} of ${total}`,
+    drawLabel: (t: number, total: number, own: boolean) => `Square ${t} of ${total} · ${own ? "Start it off" : "Carry it on"}`,
+    loadingEdges: "Getting your square ready…",
+    sentSquare: "Square handed in",
+    noSquare: "No square for you this turn",
+    waitingOthers: "Waiting for everyone else to finish theirs.",
+    bigDrawHint: "Everyone is drawing one square of someone's sheet",
+    // the sheets
+    sheetOf: (i: number, total: number) => `Sheet ${i} of ${total}`,
+    promptWas: (text: string) => `“${text}”`,
+    squareLabel: (n: number) => `Square ${n}`,
+    drawnBy: (name: string) => `Drawn by ${name}`,
+    leftBlank: "Left blank",
+    watchHint: "Here it comes, square by square.",
+    rateTitle: "How did it turn out?",
+    rateHint: "0 to 5. You can change it until everyone has rated.",
+    rate: (n: number) => (n === 0 ? "No stars" : plural(n, "star", "stars")),
+    yourRating: (n: number) => `Your rating: ${n === 0 ? "no stars" : plural(n, "star", "stars")}`,
+    yourPrompt: "This one was your prompt, so the others are rating it.",
+    notRating: "You're watching this game, so you don't rate it.",
+    rated: (done: number, total: number) => `${done} of ${total} have rated`,
+    bigRateHint: "Rate it on your phone",
+    average: (avg: string) => `${avg} out of ${PATCH.maxStars}`,
+    noRatings: "Nobody rated it",
+    promptBy: (name: string) => `Prompt by ${name}`,
+    earned: "This sheet",
+    scoresTitle: "Scores",
+    nextSheet: "Next sheet",
+    nextGame: "Next game",
+    toResults: "See the results",
+    waitNext: (name: string) => `Waiting for ${name} to move on`,
+    waitNextScreen: "Waiting for the big screen to move on",
+    winner: (names: string[]) => (names.length === 1 ? `${names[0]} wins` : `${names.join(" & ")} tie`),
+    scoringNote: `Everyone who drew on a sheet scores ${PATCH.points.perStar} points for each star of its average rating. Its prompt's writer scores ${PATCH.points.authorPerStar} more per star.`,
+  },
+
   rules: {
     open: "Rule book",
     title: "Rule book",
@@ -700,6 +768,9 @@ export function settingsLabels(settings: Settings, game: GameId): string[] {
     if (settings.tilesShowBoards) labels.push(S.settings.tilesShowBoards);
   } else if (game === "things") {
     labels.push(S.settings.thingsRounds(settings.thingsRounds));
+  } else if (game === "patch") {
+    labels.push(S.settings.patchSquares(settings.patchGrid), S.settings.patchDraw(settings.patchDrawSeconds));
+    if (settings.patchGames > 1) labels.push(S.settings.patchGames(settings.patchGames));
   } else if (game === "bluff") {
     labels.push(S.settings.bluffRounds(settings.bluffRounds));
   } else if (game === "probe") {

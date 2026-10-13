@@ -17,6 +17,7 @@ import { TilesResultsScreen, TilesScreen } from "./TilesScreens.js";
 import { BluffResultsScreen, BluffRevealScreen, BluffVoteScreen, BluffWriteScreen } from "./BluffScreens.js";
 import { ReconnectBanner, Toast } from "./Feedback.js";
 import { ThingsGuessScreen, ThingsResultsScreen, ThingsRevealScreen, ThingsWriteScreen } from "./ThingsScreens.js";
+import { PatchDrawScreen, PatchPromptScreen, PatchResultsScreen, PatchSheetScreen } from "./PatchScreens.js";
 import { usePhoneSounds } from "./SoundControl.js";
 import { FatalScreen, Message, Page, Splash, goHome } from "./Screens.js";
 
@@ -247,6 +248,14 @@ function GameScreen({ room, onLeave }: { room: UseRoom; onLeave: () => void }) {
       return <ThingsGuessScreen room={room} onLeave={onLeave} />;
     case "thingsReveal":
       return <ThingsRevealScreen room={room} onLeave={onLeave} />;
+    case "patchPrompts":
+      return <PatchPromptScreen key={`patch-${view.patch?.prompts?.game ?? 0}`} room={room} onLeave={onLeave} />;
+    case "patchDraw":
+      return <PatchDrawScreen room={room} onLeave={onLeave} />;
+    case "patchReveal":
+    case "patchVote":
+    case "patchScore":
+      return <PatchSheetScreen key={`sheet-${view.patch?.sheet?.game ?? 0}-${view.patch?.sheet?.index ?? 0}`} room={room} onLeave={onLeave} />;
     case "probeWords":
       return <ProbeWordsScreen room={room} onLeave={onLeave} />;
     case "probe":
@@ -262,6 +271,7 @@ function GameScreen({ room, onLeave }: { room: UseRoom; onLeave: () => void }) {
       if (view.game === "probe") return <ProbeResultsScreen room={room} onLeave={onLeave} />;
       if (view.game === "bluff") return <BluffResultsScreen room={room} onLeave={onLeave} />;
       if (view.game === "things") return <ThingsResultsScreen room={room} onLeave={onLeave} />;
+      if (view.game === "patch") return <PatchResultsScreen room={room} onLeave={onLeave} />;
       return <ResultsScreen room={room} onLeave={onLeave} />;
   }
 }

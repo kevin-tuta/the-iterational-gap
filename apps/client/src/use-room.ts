@@ -35,6 +35,11 @@ export interface RoomActions {
   thingsAnswer(text: string): void;
   thingsGuess(answer: number, player: PlayerId): void;
   thingsNext(): void;
+  /** Patchwork: send a prompt (empty asks the room for one), hand in a square (false if it could not be sent), rate the sheet on show, move on. */
+  patchPrompt(text: string): void;
+  patchDrawing(turn: number, drawing: Drawing): boolean;
+  patchVote(sheet: number, stars: number): void;
+  patchNext(): void;
   updateSettings(settings: Partial<Settings>): void;
   addBot(): void;
   removeBots(): void;
@@ -172,6 +177,10 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
   const thingsAnswer = useCallback((text: string) => void send({ type: "thingsAnswer", text }), [send]);
   const thingsGuess = useCallback((answer: number, player: PlayerId) => void send({ type: "thingsGuess", answer, player }), [send]);
   const thingsNext = useCallback(() => void send({ type: "thingsNext" }), [send]);
+  const patchPrompt = useCallback((text: string) => void send({ type: "patchPrompt", text }), [send]);
+  const patchDrawing = useCallback((turn: number, drawing: Drawing) => send({ type: "patchDrawing", turn, drawing }), [send]);
+  const patchVote = useCallback((sheet: number, stars: number) => void send({ type: "patchVote", sheet, stars }), [send]);
+  const patchNext = useCallback(() => void send({ type: "patchNext" }), [send]);
   const updateSettings = useCallback((settings: Partial<Settings>) => void send({ type: "updateSettings", settings }), [send]);
   const addBot = useCallback(() => void send({ type: "addBot" }), [send]);
   const removeBots = useCallback(() => void send({ type: "removeBots" }), [send]);
@@ -228,6 +237,10 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
     thingsAnswer,
     thingsGuess,
     thingsNext,
+    patchPrompt,
+    patchDrawing,
+    patchVote,
+    patchNext,
     updateSettings,
     addBot,
     removeBots,

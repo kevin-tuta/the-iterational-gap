@@ -792,6 +792,96 @@ export const RULES: readonly Rule[] = [
     words: "swearing filter kids profanity",
   },
 
+  /* ------------------------------------------------------------------ Patchwork */
+  {
+    game: "patch",
+    id: "patch-goal",
+    title: "The aim",
+    text: [
+      "Everyone writes something to draw. Each prompt gets its own sheet of paper, cut into squares, and the room draws every sheet together: a different person draws each square.",
+      "When every square is drawn, the sheets are shown whole and the room rates each one. The better a sheet you drew on turns out, the more you score.",
+    ],
+    words: "objective how to play exquisite corpse collaborative drawing mosaic",
+  },
+  {
+    game: "patch",
+    id: "patch-players",
+    title: "Players, sheets and games",
+    text: [
+      "2 to 16 players. The host cuts each sheet into 2 × 2, 2 × 3, 3 × 3, 3 × 4 or 4 × 4 squares; it is 2 × 3 unless they change it.",
+      "The host sets 1 to 5 games; it is 1 game unless they change it. Each game starts with new prompts, and the scores add up.",
+    ],
+    option: "The host sets the squares on a sheet and the number of games",
+    words: "minimum maximum how many grid size layout rounds",
+  },
+  {
+    game: "patch",
+    id: "patch-prompt",
+    title: "Writing a prompt",
+    text: [
+      "You have 60 seconds to write a prompt of up to 80 letters. You can change it until everyone has sent one or time runs out.",
+      "If you would rather not write one, or you run out of time, the room gives your sheet a prompt from its pack.",
+    ],
+    words: "timer time limit length change blank surprise pack",
+  },
+  {
+    game: "patch",
+    id: "patch-turns",
+    title: "Drawing turns",
+    text: [
+      "There is a turn for every square on a sheet, and everyone draws at once. On the first turn you draw a square of your own sheet. After that you are moved to other people's sheets, never the one you drew on the turn before.",
+      "The room chooses your square: an empty one next to squares that are already drawn, so there is something to join on to.",
+      "You see the sheet's prompt, where your square sits on the sheet, and the near edge of each drawn square beside yours. You don't see the rest of the sheet.",
+      "The host sets the time for a square, from 30 to 120 seconds; it is 60 seconds unless they change it. When time runs out, what you have drawn is handed in.",
+      "With more squares than players you come back to sheets you have drawn on, in a different square. With fewer squares than players you only draw on some of the sheets.",
+    ],
+    option: "The host sets the time to draw a square",
+    words: "square assigned neighbour edge strip hint timer order rotation own sheet",
+  },
+  {
+    game: "patch",
+    id: "patch-reveal",
+    title: "The reveal and the rating",
+    text: [
+      "The sheets are shown one at a time, in a random order. Each square plays as a short time-lapse, in the order the squares were drawn.",
+      "Everyone then rates the sheet from 0 to 5 stars, except the player who wrote its prompt. You have 20 seconds, and can change your rating until everyone has rated or time runs out.",
+      "After the rating the room shows who wrote the prompt and who drew each square.",
+    ],
+    words: "vote stars score timelapse replay anonymous who drew",
+  },
+  {
+    game: "patch",
+    id: "patch-scoring",
+    title: "Scoring",
+    text: [
+      "A sheet's rating is the average of the stars it was given. Everyone who drew on the sheet scores 10 points for each star of that average, however many of its squares they drew.",
+      "The player who wrote the sheet's prompt scores 2 more points per star on top.",
+      "A square left blank earns nothing for whoever was meant to draw it. A sheet nobody rates scores nothing.",
+      "The player with the most points after the last game wins; players level on points share the place.",
+    ],
+    words: "points average bonus author win winner tie leaderboard",
+  },
+  {
+    game: "patch",
+    id: "patch-joining",
+    title: "Joining late, leaving, and dropped connections",
+    text: [
+      "Someone who joins while a game is being played watches it and plays from the next game.",
+      "If a player leaves, their sheet stays in the game and the others finish it; that takes a turn or two more than usual. A square they had not handed in goes to someone else on a later turn.",
+      "A player who only loses their connection stays in. A square they don't hand in is left blank, and after 2 turns missed in a row they are taken out of the game.",
+      "If only one player is left, the game ends.",
+    ],
+    words: "late disconnect reconnect quit refresh leave blank",
+  },
+  {
+    game: "patch",
+    id: "patch-family",
+    title: "Family mode",
+    text: ["With family mode on, rude words are filtered out of the prompts."],
+    option: "When the host turns on Family mode",
+    words: "swearing filter kids profanity",
+  },
+
   /* ------------------------------------------------------------------ both */
   {
     game: "telephone",
@@ -852,6 +942,16 @@ export const RULES: readonly Rule[] = [
       "In the lobby each player has one vote for the next game. Start plays the game with the most votes. A tie is settled at random between the tied games that suit the number of players, and with no votes at all the room plays Drawing Telephone.",
     ],
     words: "vote game choose pick kick remove big screen tie random lobby next prompt",
+  },
+  {
+    game: "patch",
+    id: "room-host-patch",
+    title: "The host, and choosing the game",
+    text: [
+      "The big screen is the host whenever one is connected; otherwise the first player to join is. The host changes settings, starts games, moves on after each sheet and can remove players.",
+      "In the lobby each player has one vote for the next game. Start plays the game with the most votes. A tie is settled at random between the tied games that suit the number of players, and with no votes at all the room plays Drawing Telephone.",
+    ],
+    words: "vote game choose pick kick remove big screen tie random lobby next sheet",
   },
 ];
 

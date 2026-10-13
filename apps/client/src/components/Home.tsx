@@ -7,7 +7,7 @@ import { Icon } from "./Icon.js";
 import { RuleBookButton } from "./RuleBook.js";
 
 /** Bots that join a "try it on your own" room: enough for the game to start and feel like a game. */
-const SOLO_BOTS: Record<GameId, number> = { telephone: 3, tiles: 2, imposter: 3, probe: 2, bluff: 3, things: 3 };
+const SOLO_BOTS: Record<GameId, number> = { telephone: 3, tiles: 2, imposter: 3, probe: 2, bluff: 3, things: 3, patch: 3 };
 
 /** The front page: join a room, start one, or try any of the games alone. Which game a room plays is voted on in its lobby. */
 export function Home() {

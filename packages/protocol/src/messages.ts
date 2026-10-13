@@ -5,6 +5,7 @@ import { GameIdSchema } from "./games.js";
 import { IMPOSTER } from "./imposter.js";
 import { PROBE, ProbeAskSchema, ProbeEventSchema } from "./probe.js";
 import { LIMITS } from "./limits.js";
+import { PATCH, PatchSideSchema } from "./patch.js";
 import { SettingsSchema } from "./settings.js";
 import {
   AvatarSchema,
@@ -24,7 +25,7 @@ import { THINGS, ThingsEventSchema } from "./things.js";
 import { TileSchema, TilesGridSchema, TilesRefusalSchema } from "./tiles.js";
 
 /** Bump on any incompatible change. A client on an older version is asked to refresh. */
-export const PROTOCOL_VERSION = 10;
+export const PROTOCOL_VERSION = 11;
 
 const v = z.literal(PROTOCOL_VERSION);
 const msg = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
@@ -106,6 +107,14 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   msg("thingsGuess", { answer: z.number().int().min(0), player: PlayerIdSchema }),
   /** Who Wrote That?: the host moves on from a reveal to the next prompt, or to the final results. */
   msg("thingsNext", {}),
+  /** Patchwork: this player's prompt for their sheet. It can be sent again until time is up; empty asks the room for one. */
+  msg("patchPrompt", { text: z.string().max(PATCH.promptMax) }),
+  /** Patchwork: the square this player was given this turn. */
+  msg("patchDrawing", { turn: z.number().int().min(0), drawing: DrawingSchema }),
+  /** Patchwork: this player's rating of the sheet on show. It can change until the rating closes. */
+  msg("patchVote", { sheet: z.number().int().min(0), stars: z.number().int().min(0).max(PATCH.maxStars) }),
+  /** Patchwork: the host moves on from a sheet's score to the next sheet, the next game, or the final results. */
+  msg("patchNext", {}),
   /** Testing: the host adds a computer player to the lobby (it prompts, draws, guesses and votes by itself). */
   msg("addBot", {}),
   /** Testing: the host removes every computer player from the lobby. */
@@ -401,6 +410,85 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
   }),
   /** Who Wrote That?: the game is over. */
   msg("thingsResults", { scores: z.array(ScoreLineSchema) }),
+  /** Patchwork, while prompts are written: who has sent one, and (to its writer only) what this recipient sent. */
+  msg("patchPrompts", {
+    game: z.number().int().min(0),
+    totalGames: z.number().int().min(1),
+    players: z.array(PlayerIdSchema),
+    done: z.array(PlayerIdSchema),
+    mine: z.string().nullable(),
+  }),
+  /**
+   * Patchwork, to each connection as a drawing turn starts: the square this recipient draws, if any. The
+   * neighbouring squares named in `edges` follow, one `patchEdge` each.
+   */
+  msg("patchTurn", {
+    game: z.number().int().min(0),
+    totalGames: z.number().int().min(1),
+    turn: z.number().int().min(0),
+    totalTurns: z.number().int().min(1),
+    cols: z.number().int().min(1),
+    rows: z.number().int().min(1),
+    /** Null for a big screen, someone watching, or a player with no square this turn. */
+    job: z
+      .object({
+        prompt: z.string(),
+        square: z.number().int().min(0),
+        /** Squares of this sheet already drawn. */
+        filled: z.array(z.number().int().min(0)),
+        edges: z.array(PatchSideSchema),
+        /** This recipient has handed the square in. */
+        done: z.boolean(),
+      })
+      .nullable(),
+    deadline: z.number().nullable(),
+  }),
+  /** Patchwork: the square next to the recipient's on one side (only its edge is shown). */
+  msg("patchEdge", { game: z.number().int().min(0), turn: z.number().int().min(0), side: PatchSideSchema, drawing: DrawingSchema }),
+  /**
+   * Patchwork: a finished sheet goes on show. Its squares follow, one `patchSquare` each; square `order[k]`
+   * plays its time-lapse at `startAt + k × stepMs`, so every device shows the same thing.
+   */
+  msg("patchSheet", {
+    game: z.number().int().min(0),
+    totalGames: z.number().int().min(1),
+    index: z.number().int().min(0),
+    total: z.number().int().min(1),
+    prompt: z.string(),
+    cols: z.number().int().min(1),
+    rows: z.number().int().min(1),
+    order: z.array(z.number().int().min(0)),
+    startAt: z.number(),
+    stepMs: z.number().int().min(1),
+  }),
+  msg("patchSquare", { game: z.number().int().min(0), index: z.number().int().min(0), square: z.number().int().min(0), drawing: DrawingSchema }),
+  /** Patchwork, while the sheet on show is rated: who rates it, who has, and this recipient's own rating. */
+  msg("patchVoting", {
+    index: z.number().int().min(0),
+    voters: z.array(PlayerIdSchema),
+    voted: z.array(PlayerIdSchema),
+    mine: z.number().int().nullable(),
+    deadline: z.number().nullable(),
+  }),
+  /** Patchwork: the sheet's rating, who wrote its prompt, who drew each square, and what everyone earned. */
+  msg("patchScore", {
+    game: z.number().int().min(0),
+    totalGames: z.number().int().min(1),
+    index: z.number().int().min(0),
+    total: z.number().int().min(1),
+    author: PlayerIdSchema,
+    /** Who drew each square, in square order (null for one left blank). */
+    artists: z.array(PlayerIdSchema.nullable()),
+    /** Average rating (0 when nobody rated it), and how many gave each number of stars, from 0 up. */
+    average: z.number().min(0).max(PATCH.maxStars),
+    stars: z.array(z.number().int().min(0)),
+    points: z.array(ScoreLineSchema),
+    scores: z.array(ScoreLineSchema),
+    /** What the host's button does next. */
+    next: z.enum(["sheet", "game", "results"]),
+  }),
+  /** Patchwork: every game has been played. */
+  msg("patchResults", { scores: z.array(ScoreLineSchema) }),
   msg("commentPosted", { from: PlayerIdSchema, name: z.string(), text: z.string(), at: z.number() }),
   msg("reactionsPosted", { counts: z.record(EmojiSchema, z.number().int()) }),
   msg("error", { code: ErrorCodeSchema, message: z.string() }),

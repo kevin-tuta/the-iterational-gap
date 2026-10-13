@@ -45,8 +45,62 @@ export interface RoomState {
   bluff?: BluffState | null;
   /** Who Wrote That?'s state while a game of it is being played or its results are showing. */
   things?: ThingsState | null;
+  /** Patchwork's state while a game of it is being played or its results are showing. */
+  patch?: PatchState | null;
   /** Testing bots: what each bot will do next and when (absent in rooms saved before bots existed). */
   bots?: BotsState;
+}
+
+/** One drawn square of a Patchwork sheet. `by` is null when it was left blank. */
+export interface PatchSquare {
+  by: PlayerId | null;
+  /** The turn it was drawn in: the sheet is shown in this order. */
+  turn: number;
+  drawing: Drawing;
+}
+
+/** A Patchwork sheet: one player's prompt, and a square per cell (null until drawn). */
+export interface PatchSheet {
+  id: number;
+  author: PlayerId;
+  prompt: string;
+  squares: (PatchSquare | null)[];
+}
+
+/** The sheet on show in Patchwork: its time-lapse, then its rating, then its score. */
+export interface PatchReveal {
+  /** Sheet ids in the order they are shown, and which one is up. */
+  order: number[];
+  index: number;
+  startAt: number;
+  voters: PlayerId[];
+  /** voter → stars. */
+  votes: Record<PlayerId, number>;
+  /** Set when the rating closes. */
+  result: { average: number; stars: number[]; points: Record<PlayerId, number> } | null;
+}
+
+/** Patchwork: prompts, then a turn per square with everyone drawing at once, then the sheets one by one. */
+export interface PatchState {
+  games: number;
+  game: number;
+  cols: number;
+  rows: number;
+  drawSeconds: number;
+  /** Players in this game (those who leave are taken out). */
+  players: PlayerId[];
+  /** While prompts are written: what each player has sent so far. */
+  written: Record<PlayerId, string>;
+  sheets: PatchSheet[];
+  turn: number;
+  /** This turn: where each player draws, and whether they have handed it in. */
+  jobs: Record<PlayerId, { sheet: number; square: number; done: boolean }>;
+  /** The sheet each player drew on last turn (they get a different one next). */
+  last: Record<PlayerId, number>;
+  reveal: PatchReveal | null;
+  scores: Record<PlayerId, number>;
+  /** Prompts the room has dealt, so it doesn't deal one twice. */
+  dealt: string[];
 }
 
 /** One answer in Who Wrote That?: who wrote it, and who matched it to them (null while unmatched). */

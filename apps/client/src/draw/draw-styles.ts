@@ -237,6 +237,23 @@ ${scopeCss(raw, ".dw")}
 .dw .fbtn:disabled{opacity:.35;cursor:default}
 .dw .fbtn.wide{padding:0 14px}
 @media (min-width:${T}px){.dw .frames{justify-content:center;padding:4px 20px 10px}}
+.dw .pmap{display:grid;grid-template-columns:repeat(var(--pc),12px);gap:2px;flex-shrink:0}
+.dw .pmap i{display:block;aspect-ratio:1;border-radius:3px;border:1.5px solid var(--c-control)}
+.dw .pmap i.on{background:var(--c-control)}
+.dw .pmap i.me{background:var(--c-accent);border-color:var(--c-accent)}
+.dw .peek{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
+.dw .peek-strip{position:absolute;overflow:hidden;opacity:.85}
+.dw .peek-strip canvas{position:absolute;aspect-ratio:1;display:block}
+.dw .peek-strip.top,.dw .peek-strip.bottom{left:0;width:100%;height:14%}
+.dw .peek-strip.left,.dw .peek-strip.right{top:0;height:100%;width:14%}
+.dw .peek-strip.top{bottom:calc(100% + 3px);border-radius:10px 10px 0 0}
+.dw .peek-strip.bottom{top:calc(100% + 3px);border-radius:0 0 10px 10px}
+.dw .peek-strip.left{right:calc(100% + 3px);border-radius:10px 0 0 10px}
+.dw .peek-strip.right{left:calc(100% + 3px);border-radius:0 10px 10px 0}
+.dw .peek-strip.top canvas{left:0;bottom:0;width:100%}
+.dw .peek-strip.bottom canvas{left:0;top:0;width:100%}
+.dw .peek-strip.left canvas{right:0;top:0;height:100%}
+.dw .peek-strip.right canvas{left:0;top:0;height:100%}
 .dw .flabel{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--c-text-muted)}
 .dw .chipframes{flex-shrink:0;font-size:12px;font-weight:700;color:var(--c-accent)}
 .dw .chipframes:empty{display:none}

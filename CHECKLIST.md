@@ -209,6 +209,20 @@ Client pass:
 - [ ] A browser check in `pnpm client:e2e`
 - [ ] **Gate:** you play it with a few people
 
+## Patchwork (requested 2026-10-12)
+
+- [x] In the game menu, for 2 to 16 players, with host settings for the sheet (2 × 2 to 4 × 4, default 2 × 3), the time to draw a square (30 to 120 seconds, default 60) and the number of games (1 to 5, default 1)
+- [x] Everyone writes a prompt (60 seconds, changeable, or the room deals one); each prompt gets a sheet
+- [x] A turn per square, everyone drawing at once: your own sheet first, then other people's, never the same sheet twice running
+- [x] The room picks the square (next to drawn ones), and the drawing screen shows where it sits and the edge of each drawn neighbour
+- [x] The reveal: each sheet plays square by square as a time-lapse, in step on every device
+- [x] Rating from 0 to 5 by everyone but the prompt's writer; everyone who drew scores 10 a star, the writer 2 a star more
+- [x] Scores carry across the games; late joiners play from the next game; a leaver's sheet is finished by the rest
+- [x] Phone and big-screen views, testing bots, rule book entries with a numbers test, room tests
+- [ ] A final name (Patchwork is a placeholder)
+- [ ] A browser check in `pnpm client:e2e`
+- [ ] **Gate:** you play it with a few people
+
 ## Milestone 6 — Extras
 
 - [ ] Late-joiner and host hand-off screens

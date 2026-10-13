@@ -13,7 +13,7 @@ import {
   normalizeHex,
   traceStroke,
 } from "@dtg/drawing";
-import { FRAME_MS, LIMITS, type Drawing, type Point } from "@dtg/protocol";
+import { FRAME_MS, LIMITS, PATCH, PATCH_SIDES, type Drawing, type PatchSide, type Point } from "@dtg/protocol";
 import { type IconName, iconSvg, timerRingSvg } from "@dtg/ui";
 import { fullscreenSupported, isFullscreen, onFullscreenChange, toggleFullscreen } from "../fullscreen.js";
 
@@ -28,6 +28,10 @@ export interface DrawSurfaceOptions {
   label: string;
   prompt: string;
   onDone: () => void;
+  /** False for a still picture only: the Animate frames are left out. */
+  animate?: boolean;
+  /** Patchwork: the square being drawn is one of a sheet's, with the edges of the squares next to it shown around the paper. */
+  patch?: { cols: number; rows: number; square: number; filled: readonly number[]; edges: Partial<Record<PatchSide, Drawing>> };
 }
 
 export interface DrawSurface {
@@ -60,6 +64,15 @@ const icon = (name: IconName, size = 22, style = "") => {
   return span;
 };
 
+
+/** A small plan of the sheet: which squares are drawn, and which one this is. */
+function sheetMap(p: NonNullable<DrawSurfaceOptions["patch"]>): HTMLElement {
+  const col = (p.square % p.cols) + 1;
+  const row = Math.floor(p.square / p.cols) + 1;
+  const map = h("div", { class: "pmap", role: "img", "aria-label": `Your square: row ${row} of ${p.rows}, column ${col} of ${p.cols}`, style: `--pc:${p.cols}` });
+  for (let i = 0; i < p.cols * p.rows; i++) map.append(h("i", { class: i === p.square ? "me" : p.filled.includes(i) ? "on" : "" }));
+  return map;
+}
 
 export function mountDrawSurface(host: HTMLElement, opts: DrawSurfaceOptions): DrawSurface {
   let storage: Storage | null = null;
@@ -96,6 +109,7 @@ export function mountDrawSurface(host: HTMLElement, opts: DrawSurfaceOptions): D
   const header = h(
     "header",
     { class: "hdr" },
+    opts.patch ? sheetMap(opts.patch) : null,
     h("div", { class: "titles" }, labelEl, promptEl),
     fullscreenSupported() ? fsBtn : null,
     penPill,
@@ -114,7 +128,27 @@ export function mountDrawSurface(host: HTMLElement, opts: DrawSurfaceOptions): D
   center.append(stageWrap);
   app.append(header, mid);
 
-  const engine = new DrawingEngine(stageWrap, { storage, margin: 0 });
+  const edges = opts.patch ? PATCH_SIDES.flatMap((side) => (opts.patch!.edges[side] ? [{ side, drawing: opts.patch!.edges[side]! }] : [])) : [];
+  const engine = new DrawingEngine(stageWrap, { storage, margin: 0, inset: edges.length > 0 ? PATCH.edge : 0 });
+  if (edges.length > 0) {
+    // A frame the size of the paper that follows it as it pans and zooms; each strip shows the near edge of the square on that side.
+    const peek = h("div", { class: "peek", "aria-hidden": "true" });
+    for (const e of edges) {
+      const c = h("canvas");
+      new ReplayRenderer(e.drawing, c, 512).renderAtDrawingTime(Number.POSITIVE_INFINITY);
+      peek.append(h("div", { class: `peek-strip ${e.side}` }, c));
+    }
+    engine.paper.before(peek);
+    const follow = (): void => {
+      peek.style.width = engine.paper.style.width;
+      peek.style.height = engine.paper.style.height;
+      peek.style.transform = engine.paper.style.transform;
+    };
+    const watcher = new MutationObserver(follow);
+    watcher.observe(engine.paper, { attributes: true, attributeFilter: ["style"] });
+    follow();
+    cleanup.push(() => watcher.disconnect());
+  }
   // Phones, upright or sideways, get the full-screen layout: the canvas as big as the screen allows, the
   // prompt and timer in a slim bar, and the tools tucked away until the tools button opens them.
   const phoneQuery = window.matchMedia("(max-width: 699px), (max-height: 520px)");
@@ -671,6 +705,7 @@ export function mountDrawSurface(host: HTMLElement, opts: DrawSurfaceOptions): D
     if (frames.length > 1) updateThumb();
   });
   renderFrames();
+  if (opts.animate === false) framesBar.style.display = "none";
   applyLayout();
 
   return {

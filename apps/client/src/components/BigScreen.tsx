@@ -16,6 +16,7 @@ import { BigFavourite, BigResults, BigRound, BigStory } from "./RevealScreens.js
 import { FatalScreen, Splash } from "./Screens.js";
 import { GameVote, startNote } from "./GameVote.js";
 import { BigImposterResult, BigImposterResults, BigImposterRound, BigImposterWords } from "./ImposterScreens.js";
+import { BigPatchDraw, BigPatchPrompts, BigPatchResults, BigPatchSheet } from "./PatchScreens.js";
 import { BigProbe, BigProbeResults, BigProbeWords } from "./ProbeScreens.js";
 import { BigBluffResults, BigBluffReveal, BigBluffVote, BigBluffWrite } from "./BluffScreens.js";
 import { BigTiles, BigTilesResults } from "./TilesScreens.js";
@@ -206,12 +207,21 @@ function ScreenInGame({ room }: { room: UseRoom }) {
       return <BigThingsGuess view={view} serverNow={serverNow} />;
     case "thingsReveal":
       return <BigThingsReveal view={view} onNext={isScreenHost(view) ? room.thingsNext : null} />;
+    case "patchPrompts":
+      return <BigPatchPrompts view={view} serverNow={serverNow} />;
+    case "patchDraw":
+      return <BigPatchDraw view={view} serverNow={serverNow} />;
+    case "patchReveal":
+    case "patchVote":
+    case "patchScore":
+      return <BigPatchSheet key={`sheet-${view.patch?.sheet?.game ?? 0}-${view.patch?.sheet?.index ?? 0}`} view={view} serverNow={serverNow} onNext={isScreenHost(view) ? room.patchNext : null} />;
     case "probeWords":
       return <BigProbeWords view={view} serverNow={serverNow} />;
     case "probe":
       return <BigProbe view={view} serverNow={serverNow} />;
     case "results":
       if (view.game === "bluff") return <BigBluffResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;
+      if (view.game === "patch") return <BigPatchResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;
       if (view.game === "things") return <BigThingsResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;
       if (view.game === "probe") return <BigProbeResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;
       if (view.game === "imposter") return <BigImposterResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;

@@ -1,4 +1,5 @@
 import { Room } from "@dtg/core";
+import { PROTOCOL_VERSION } from "@dtg/protocol";
 import { describe, expect, it } from "vitest";
 import { memoryRows } from "./memory-rows.js";
 import { ChunkedStore } from "./store.js";
@@ -34,6 +35,29 @@ describe("ChunkedStore", () => {
     new ChunkedStore(rows).save(Room.create({ seed: 5 }).state, null);
     rows.data["core"] = "{not json";
     expect(new ChunkedStore(rows).load()).toBeNull();
+  });
+
+  it("keeps each drawn Patchwork square in its own row", () => {
+    const room = Room.create({ seed: 5 });
+    const send = (conn: string, body: object): void => void room.handle({ type: "message", conn, data: JSON.stringify({ v: PROTOCOL_VERSION, ...body }) }, 1000);
+    for (const n of ["a", "b"]) send(n, { type: "join", role: "player", name: n, avatar: { kind: "none" } });
+    for (const n of ["a", "b"]) send(n, { type: "voteGame", game: "patch" });
+    send("a", { type: "startGame" });
+    for (const n of ["a", "b"]) send(n, { type: "patchPrompt", text: `${n}'s prompt` });
+    const drawing = { fv: 1, bg: "#ffffff", dur: 10, ops: [{ k: "stroke", id: 0, tool: "pen", color: "#111214", size: 0.01, opacity: 1, pts: [[0.1, 0.1, 0.5, 0]] }] };
+    send("a", { type: "patchDrawing", turn: 0, drawing });
+    const rows = memoryRows();
+    const store = new ChunkedStore(rows);
+    store.save(room.state, null);
+    expect(Object.keys(rows.data).filter((k) => k.startsWith("patch:"))).toHaveLength(1);
+    expect(rows.data["core"]).not.toContain("stroke");
+    expect(new ChunkedStore(rows).load()?.state).toEqual(room.state);
+    // The next square adds a row and leaves the first alone.
+    const before = rows.writes;
+    send("b", { type: "patchDrawing", turn: 0, drawing });
+    store.save(room.state, null);
+    expect(rows.writes).toBe(before + 2); // core and the new square
+    expect(new ChunkedStore(rows).load()?.state).toEqual(room.state);
   });
 
   it("clear removes every row", () => {

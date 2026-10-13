@@ -5,9 +5,11 @@ import {
   countGameVotes,
   leadingGames,
   type Award,
+  type Drawing,
   type Emoji,
   type ErrorCode,
   type GameId,
+  type PatchSide,
   type Phase,
   type PlayerId,
   type PublicPlayer,
@@ -139,6 +141,22 @@ export interface ThingsView {
 
 const emptyThings = (): ThingsView => ({ round: null, board: null, reveal: null, results: null });
 
+/** Patchwork as this device sees it: the part of the game the room last sent, with the drawings that came after it. */
+export interface PatchView {
+  prompts: Body<"patchPrompts"> | null;
+  turn: Body<"patchTurn"> | null;
+  /** The squares next to this player's, for the turn above, as they arrive. */
+  edges: Partial<Record<PatchSide, Drawing>>;
+  /** The sheet on show, and its squares as they arrive. */
+  sheet: Body<"patchSheet"> | null;
+  squares: Record<number, Drawing>;
+  voting: Body<"patchVoting"> | null;
+  score: Body<"patchScore"> | null;
+  results: Body<"patchResults"> | null;
+}
+
+const emptyPatch = (): PatchView => ({ prompts: null, turn: null, edges: {}, sheet: null, squares: {}, voting: null, score: null, results: null });
+
 const emptyImposter = (): ImposterView => ({ writing: null, card: null, round: null, result: null, results: null });
 
 const emptyTiles = (): TilesView => ({ hand: [], grid: [], drew: [], deal: 0, bunch: 0, players: [], peel: null, score: null, boards: null, badWords: [], refused: null, results: null });
@@ -186,6 +204,8 @@ export interface RoomView {
   bluff: BluffView | null;
   /** Who Wrote That?, while one is being played or its results are showing. */
   things: ThingsView | null;
+  /** Patchwork, while one is being played or its results are showing. */
+  patch: PatchView | null;
   /** Every story step seen this game (for the favourite vote and results) and every author unmasked. */
   seenSteps: Record<StepId, StoryStep>;
   authors: Record<StepId, PlayerId | null>;
@@ -221,6 +241,7 @@ export function initialView(): RoomView {
     probe: null,
     bluff: null,
     things: null,
+    patch: null,
     seenSteps: {},
     authors: {},
     emoji: null,
@@ -290,6 +311,7 @@ function applyMessage(state: RoomView, m: ServerMessage): RoomView {
       else if (m.phase === "probeWords" && state.phase !== "probeWords") next.probe = emptyProbe();
       if (m.phase === "lobby" || m.game !== "bluff") next.bluff = null;
       if (m.phase === "lobby" || m.game !== "things") next.things = null;
+      if (m.phase === "lobby" || m.game !== "patch") next.patch = null;
       return next;
     }
     case "imposterWriting": {
@@ -320,6 +342,35 @@ function applyMessage(state: RoomView, m: ServerMessage): RoomView {
       return { ...state, things: { ...emptyThings(), reveal: m } };
     case "thingsResults":
       return { ...state, things: { ...(state.things ?? emptyThings()), results: m } };
+    case "patchPrompts":
+      return { ...state, patch: { ...emptyPatch(), prompts: m } };
+    case "patchTurn": {
+      // The same turn sent again (handed in, or a reconnect) keeps the edges already here.
+      const was = state.patch?.turn;
+      const edges = was && was.game === m.game && was.turn === m.turn ? state.patch!.edges : {};
+      return { ...state, patch: { ...emptyPatch(), turn: m, edges } };
+    }
+    case "patchEdge": {
+      const p = state.patch;
+      if (!p?.turn || p.turn.game !== m.game || p.turn.turn !== m.turn) return state;
+      return { ...state, patch: { ...p, edges: { ...p.edges, [m.side]: m.drawing } } };
+    }
+    case "patchSheet": {
+      const was = state.patch?.sheet;
+      const same = was && was.game === m.game && was.index === m.index;
+      return { ...state, patch: same ? { ...state.patch!, sheet: m } : { ...emptyPatch(), sheet: m } };
+    }
+    case "patchSquare": {
+      const p = state.patch;
+      if (!p?.sheet || p.sheet.game !== m.game || p.sheet.index !== m.index) return state;
+      return { ...state, patch: { ...p, squares: { ...p.squares, [m.square]: m.drawing } } };
+    }
+    case "patchVoting":
+      return { ...state, patch: { ...(state.patch ?? emptyPatch()), voting: m, score: null } };
+    case "patchScore":
+      return { ...state, patch: { ...(state.patch ?? emptyPatch()), voting: null, score: m } };
+    case "patchResults":
+      return { ...state, patch: { ...(state.patch ?? emptyPatch()), results: m } };
     case "probeSetup":
       return { ...state, probe: { ...(state.probe ?? emptyProbe()), setup: m } };
     case "probeRack":

@@ -57,6 +57,8 @@ export interface EngineOptions {
   storage?: KeyValueStore | null;
   /** Margin around the paper at fit-to-screen, in CSS pixels. */
   margin?: number;
+  /** Room kept free on every side of the paper at fit-to-screen, as a fraction of the paper's size (for something shown around it). */
+  inset?: number;
   /** Upper bound on the raster size; lower it on weak devices. */
   maxRaster?: number;
   /** Where the paper sits in the stage at fit-to-screen. */
@@ -355,7 +357,7 @@ export class DrawingEngine {
   layout(): void {
     const r = this.stage.getBoundingClientRect();
     const margin = this.opts.margin ?? 0;
-    const fit = Math.max(120, Math.floor(Math.min(r.width, r.height) - margin * 2));
+    const fit = Math.max(120, Math.floor((Math.min(r.width, r.height) - margin * 2) / (1 + 2 * (this.opts.inset ?? 0))));
     this.fitSize = fit;
     this.paper.style.width = `${fit}px`;
     this.paper.style.height = `${fit}px`;
