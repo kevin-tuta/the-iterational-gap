@@ -1,9 +1,9 @@
-import { DEFAULT_SETTINGS, GAME_MAX_PLAYERS, GAME_MIN_PLAYERS, LIMITS, SettingsSchema, gameFits, leadingGames, type Settings } from "@dtg/protocol";
+import { DEFAULT_SETTINGS, GAME_MAX_PLAYERS, GAME_MIN_PLAYERS, GAME_MODES, LIMITS, SettingsSchema, gameFits, leadingGames, modeOf, modeWinner, resolveModes, type Settings } from "@dtg/protocol";
 import { prepareText, uniqueName } from "../../lib/text/sanitize.js";
 import type { Ctx, Feature } from "../../shared/context.js";
 import { token } from "../../shared/rng.js";
 import type { PlayerState, RoomState, ScreenState } from "../../shared/types.js";
-import { canHost, connsOf, findPlayer, findScreen, phaseMessage, playingPlayers, roomUpdate, screenConnsOf, setPhase, snapshot } from "../../shared/view.js";
+import { canHost, connsOf, findPlayer, findScreen, modeVotes, phaseMessage, playingPlayers, roomUpdate, screenConnsOf, setPhase, snapshot } from "../../shared/view.js";
 
 /** How long a disconnected host keeps the role before it passes on. */
 export const HOST_GRACE_MS = 12_000;
@@ -97,7 +97,8 @@ export const lobby: Feature = {
         return ctx.error(from.conn, "notAllowed", `No more than ${Math.max(...leaders.map((g) => GAME_MAX_PLAYERS[g]))} players can play that game`);
       }
       s.gameId = ready.length === 1 ? ready[0]! : ready[ctx.rng.int(ready.length)]!;
-      // The game is chosen; the host sets its options, then begins.
+      // The game is chosen; the players vote on its modes, the host sets its options, then begins.
+      s.modeVotes = {};
       setPhase(ctx, "setup", null);
     },
 
@@ -110,7 +111,44 @@ export const lobby: Feature = {
       const playing = playingPlayers(s).length;
       if (playing < GAME_MIN_PLAYERS[game]) return ctx.error(from.conn, "tooFewPlayers", `At least ${GAME_MIN_PLAYERS[game]} players are needed`);
       if (!gameFits(game, playing)) return ctx.error(from.conn, "notAllowed", `No more than ${GAME_MAX_PLAYERS[game]} players can play that game`);
+      // The game plays with the rules for modes that don't go together applied; the host's own choices come back afterwards.
+      const chosen = { ...DEFAULT_SETTINGS, ...s.settings };
+      s.hostSettings = chosen;
+      s.settings = resolveModes(game, chosen, playing).settings;
+      delete s.modeVotes;
+      ctx.broadcast(roomUpdate(s));
       ctx.emit({ type: "gameStarting", game });
+    },
+
+    voteMode(ctx, from, msg) {
+      const s = ctx.state;
+      const me = from.player;
+      if (!me || me.status !== "playing") return ctx.error(from.conn, "notAllowed", "Only players vote");
+      const mode = s.phase === "setup" && s.gameId ? modeOf(s.gameId, msg.key) : undefined;
+      if (!mode) return ctx.error(from.conn, "wrongPhase", "That isn't up for a vote");
+      const mine = ((s.modeVotes ??= {})[me.id] ??= {});
+      if (msg.value === null) delete mine[msg.key];
+      else if (mode.values.includes(msg.value)) mine[msg.key] = msg.value;
+      else return ctx.error(from.conn, "badMessage", "That isn't one of the choices");
+      ctx.broadcast(roomUpdate(s));
+    },
+
+    applyModeVotes(ctx, from) {
+      const s = ctx.state;
+      if (!canHost(s, from)) return ctx.error(from.conn, "notHost", "Only the host can change settings");
+      const game = s.gameId;
+      if (s.phase !== "setup" || !game) return ctx.error(from.conn, "wrongPhase", "There is no vote to use");
+      const votes = modeVotes(s);
+      const picks: Record<string, unknown> = {};
+      // A mode nobody voted on, or with the lead shared, stays as the host has it.
+      for (const mode of GAME_MODES[game]) {
+        const winner = modeWinner(mode, votes);
+        if (winner !== null) picks[mode.key] = winner;
+      }
+      const merged = SettingsSchema.safeParse({ ...DEFAULT_SETTINGS, ...s.settings, ...picks });
+      if (!merged.success) return ctx.error(from.conn, "badMessage", "Invalid settings");
+      s.settings = merged.data;
+      ctx.broadcast(roomUpdate(s));
     },
 
     backToVote(ctx, from) {
@@ -118,6 +156,7 @@ export const lobby: Feature = {
       if (!canHost(s, from)) return ctx.error(from.conn, "notHost", "Only the host can go back to the vote");
       if (s.phase !== "setup") return ctx.error(from.conn, "wrongPhase", "The vote is already open");
       s.gameId = null;
+      delete s.modeVotes;
       setPhase(ctx, "lobby", null);
     },
 
@@ -246,6 +285,7 @@ export const lobby: Feature = {
       if (beforeGame(s)) s.players = s.players.filter((x) => x.id !== e.player);
       else p.status = "left";
       if (s.votes) delete s.votes[e.player];
+      if (s.modeVotes) delete s.modeVotes[e.player];
       if (s.hostId === e.player) passHost(ctx);
       ctx.broadcast(roomUpdate(s));
     },
@@ -261,6 +301,8 @@ export const lobby: Feature = {
       }
       s.game = null;
       s.gameId = null;
+      if (s.hostSettings) s.settings = s.hostSettings;
+      s.hostSettings = null;
       setPhase(ctx, "lobby", null);
       ctx.broadcast(roomUpdate(s));
     },

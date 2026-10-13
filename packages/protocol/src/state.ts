@@ -2,6 +2,7 @@ import { z } from "zod";
 import { DrawingSchema } from "./drawing.js";
 import { GameIdSchema } from "./games.js";
 import { LIMITS } from "./limits.js";
+import { ModeVoteSchema } from "./modes.js";
 import { SettingsSchema } from "./settings.js";
 
 export const PlayerIdSchema = z.string().min(1).max(32);
@@ -101,6 +102,8 @@ export const RoomSnapshotSchema = z.object({
   /** The big screen that hosts (it does whenever one is connected); then `hostId` is null. */
   hostScreen: z.string().nullable(),
   settings: SettingsSchema,
+  /** In setup: the players' votes on the chosen game's modes (empty otherwise). */
+  modeVotes: z.array(ModeVoteSchema),
   /** 0-based round index while a game runs. */
   round: z.number().int().min(0),
   totalRounds: z.number().int().min(0),

@@ -8,6 +8,7 @@ import { LIMITS } from "./limits.js";
 import { GeoBoxSchema, LatLonSchema, MapPromptSchema } from "./map.js";
 import { MindEventSchema } from "./mind.js";
 import { PATCH, PatchSideSchema } from "./patch.js";
+import { ModeKeySchema, ModeValueSchema, ModeVoteSchema } from "./modes.js";
 import { SettingsSchema } from "./settings.js";
 import {
   AvatarSchema,
@@ -27,7 +28,7 @@ import { THINGS, ThingsEventSchema } from "./things.js";
 import { TileSchema, TilesGridSchema, TilesRefusalSchema } from "./tiles.js";
 
 /** Bump on any incompatible change. A client on an older version is asked to refresh. */
-export const PROTOCOL_VERSION = 14;
+export const PROTOCOL_VERSION = 15;
 
 const v = z.literal(PROTOCOL_VERSION);
 const msg = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
@@ -53,6 +54,10 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   /** In setup: the host starts the chosen game, or sends the room back to the vote. */
   msg("beginGame", {}),
   msg("backToVote", {}),
+  /** In setup: this player's vote on one of the game's modes (null takes it back). The host decides. */
+  msg("voteMode", { key: ModeKeySchema, value: ModeValueSchema.nullable() }),
+  /** In setup: the host sets every mode to what most players voted for. */
+  msg("applyModeVotes", {}),
   /** Before a game starts: this player changes their name. */
   msg("rename", { name: z.string().trim().min(1).max(LIMITS.nameMax) }),
   msg("submitPrompt", {
@@ -176,6 +181,7 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     hostId: PlayerIdSchema.nullable(),
     hostScreen: z.string().nullable(),
     settings: SettingsSchema,
+    modeVotes: z.array(ModeVoteSchema),
   }),
   msg("phase", {
     phase: PhaseSchema,

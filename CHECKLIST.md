@@ -256,7 +256,9 @@ Client pass:
 - [x] A device is asked for a name once: a new room takes the name it used last, and a name can be changed in the lobby
 - [x] The lobby is the roster and the game vote; the host closes the vote (bots are added here)
 - [x] Setup, after the vote: everyone sees the chosen game's options, only the host changes them, starts the game, or goes back to the vote
-- [ ] Options declared as data, with rules for the ones that conflict; players vote on a game's modes
+- [x] Modes declared as data (`packages/protocol/src/modes.ts`), with rules for the ones that don't go together: a locked mode shows why, and plays switched off
+- [x] Players vote on a game's modes in setup; the host decides, and can take the room's picks in one tap
+- [ ] Timers, round counts and lists declared as data too (they are still written by hand per game)
 - [ ] Pinpoint: difficulty, preset decks, answers that are a set of countries, prompts with an image
 - [ ] Pinpoint categories: capitals, natural features, food and drink, animals, flags
 - [ ] Pinpoint modes: closest wins, elimination, borders off, hints over time

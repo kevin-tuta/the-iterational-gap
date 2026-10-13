@@ -1066,7 +1066,7 @@ export const RULES: readonly Rule[] = [
     text: [
       "The big screen is the host whenever one is connected; otherwise the first player to join is. The host changes settings, starts games and can remove players.",
       "In the lobby each player has one vote for the next game. When the host closes the vote, the game with the most votes is chosen. A tie is settled at random between the tied games, and with no votes at all the room plays Drawing Telephone.",
-      "Then everyone sees that game's options. Only the host can change them. The host starts the game, or sends the room back to the vote.",
+      "Then everyone sees that game's options. Players can vote on its modes, and the count shows beside each one. Only the host can change anything, and can take the room's picks in one tap. A mode that doesn't go with another is switched off and says why. The host starts the game, or sends the room back to the vote.",
       "You are asked for your name once on a device. A new room uses the same name, and you can change it in the lobby.",
     ],
     words: "vote game choose pick kick remove big screen tie random lobby options settings setup name rename change",
@@ -1078,7 +1078,7 @@ export const RULES: readonly Rule[] = [
     text: [
       "The big screen is the host whenever one is connected; otherwise the first player to join is. The host changes settings, starts games and can remove players.",
       "In the lobby each player has one vote for the next game. When the host closes the vote, the game with the most votes is chosen. A tie is settled at random between the tied games, and with no votes at all the room plays Drawing Telephone.",
-      "Then everyone sees that game's options. Only the host can change them. The host starts the game, or sends the room back to the vote.",
+      "Then everyone sees that game's options. Players can vote on its modes, and the count shows beside each one. Only the host can change anything, and can take the room's picks in one tap. A mode that doesn't go with another is switched off and says why. The host starts the game, or sends the room back to the vote.",
       "You are asked for your name once on a device. A new room uses the same name, and you can change it in the lobby.",
     ],
     words: "vote game choose pick kick remove big screen tie random lobby options settings setup name rename change",
@@ -1090,7 +1090,7 @@ export const RULES: readonly Rule[] = [
     text: [
       "The big screen is the host whenever one is connected; otherwise the first player to join is. The host changes settings, starts games, moves on from each round's result and can remove players.",
       "In the lobby each player has one vote for the next game. When the host closes the vote, the game with the most votes is chosen. A tie is settled at random between the tied games, and with no votes at all the room plays Drawing Telephone.",
-      "Then everyone sees that game's options. Only the host can change them. The host starts the game, or sends the room back to the vote.",
+      "Then everyone sees that game's options. Players can vote on its modes, and the count shows beside each one. Only the host can change anything, and can take the room's picks in one tap. A mode that doesn't go with another is switched off and says why. The host starts the game, or sends the room back to the vote.",
       "You are asked for your name once on a device. A new room uses the same name, and you can change it in the lobby.",
     ],
     words: "vote game choose pick kick remove big screen tie random lobby next round",
@@ -1102,7 +1102,7 @@ export const RULES: readonly Rule[] = [
     text: [
       "The big screen is the host whenever one is connected; otherwise the first player to join is. The host changes settings, starts games and can remove players.",
       "In the lobby each player has one vote for the next game. When the host closes the vote, the game with the most votes is chosen. A tie is settled at random between the tied games that suit the number of players, and with no votes at all the room plays Drawing Telephone.",
-      "Then everyone sees that game's options. Only the host can change them. The host starts the game, or sends the room back to the vote.",
+      "Then everyone sees that game's options. Players can vote on its modes, and the count shows beside each one. Only the host can change anything, and can take the room's picks in one tap. A mode that doesn't go with another is switched off and says why. The host starts the game, or sends the room back to the vote.",
       "You are asked for your name once on a device. A new room uses the same name, and you can change it in the lobby.",
     ],
     words: "vote game choose pick kick remove big screen tie random lobby options settings setup name rename change",
@@ -1114,7 +1114,7 @@ export const RULES: readonly Rule[] = [
     text: [
       "The big screen is the host whenever one is connected; otherwise the first player to join is. The host changes settings, starts games, moves on after each word and can remove players.",
       "In the lobby each player has one vote for the next game. When the host closes the vote, the game with the most votes is chosen. A tie is settled at random between the tied games that suit the number of players, and with no votes at all the room plays Drawing Telephone.",
-      "Then everyone sees that game's options. Only the host can change them. The host starts the game, or sends the room back to the vote.",
+      "Then everyone sees that game's options. Players can vote on its modes, and the count shows beside each one. Only the host can change anything, and can take the room's picks in one tap. A mode that doesn't go with another is switched off and says why. The host starts the game, or sends the room back to the vote.",
       "You are asked for your name once on a device. A new room uses the same name, and you can change it in the lobby.",
     ],
     words: "vote game choose pick kick remove big screen tie random lobby next word",
@@ -1126,7 +1126,7 @@ export const RULES: readonly Rule[] = [
     text: [
       "The big screen is the host whenever one is connected; otherwise the first player to join is. The host changes settings, starts games, moves on after each prompt and can remove players.",
       "In the lobby each player has one vote for the next game. When the host closes the vote, the game with the most votes is chosen. A tie is settled at random between the tied games that suit the number of players, and with no votes at all the room plays Drawing Telephone.",
-      "Then everyone sees that game's options. Only the host can change them. The host starts the game, or sends the room back to the vote.",
+      "Then everyone sees that game's options. Players can vote on its modes, and the count shows beside each one. Only the host can change anything, and can take the room's picks in one tap. A mode that doesn't go with another is switched off and says why. The host starts the game, or sends the room back to the vote.",
       "You are asked for your name once on a device. A new room uses the same name, and you can change it in the lobby.",
     ],
     words: "vote game choose pick kick remove big screen tie random lobby next prompt",
@@ -1138,7 +1138,7 @@ export const RULES: readonly Rule[] = [
     text: [
       "The big screen is the host whenever one is connected; otherwise the first player to join is. The host changes settings, starts games, deals each level and can remove players.",
       "In the lobby each player has one vote for the next game. When the host closes the vote, the game with the most votes is chosen. A tie is settled at random between the tied games that suit the number of players, and with no votes at all the room plays Drawing Telephone.",
-      "Then everyone sees that game's options. Only the host can change them. The host starts the game, or sends the room back to the vote.",
+      "Then everyone sees that game's options. Players can vote on its modes, and the count shows beside each one. Only the host can change anything, and can take the room's picks in one tap. A mode that doesn't go with another is switched off and says why. The host starts the game, or sends the room back to the vote.",
       "You are asked for your name once on a device. A new room uses the same name, and you can change it in the lobby.",
     ],
     words: "vote game choose pick kick remove big screen tie random lobby next level deal",
@@ -1150,7 +1150,7 @@ export const RULES: readonly Rule[] = [
     text: [
       "The big screen is the host whenever one is connected; otherwise the first player to join is. The host changes settings, starts games, moves on after each place and can remove players.",
       "In the lobby each player has one vote for the next game. When the host closes the vote, the game with the most votes is chosen. A tie is settled at random between the tied games that suit the number of players, and with no votes at all the room plays Drawing Telephone.",
-      "Then everyone sees that game's options. Only the host can change them. The host starts the game, or sends the room back to the vote.",
+      "Then everyone sees that game's options. Players can vote on its modes, and the count shows beside each one. Only the host can change anything, and can take the room's picks in one tap. A mode that doesn't go with another is switched off and says why. The host starts the game, or sends the room back to the vote.",
       "You are asked for your name once on a device. A new room uses the same name, and you can change it in the lobby.",
     ],
     words: "vote game choose pick kick remove big screen tie random lobby next place",
@@ -1162,7 +1162,7 @@ export const RULES: readonly Rule[] = [
     text: [
       "The big screen is the host whenever one is connected; otherwise the first player to join is. The host changes settings, starts games, moves on after each sheet and can remove players.",
       "In the lobby each player has one vote for the next game. When the host closes the vote, the game with the most votes is chosen. A tie is settled at random between the tied games that suit the number of players, and with no votes at all the room plays Drawing Telephone.",
-      "Then everyone sees that game's options. Only the host can change them. The host starts the game, or sends the room back to the vote.",
+      "Then everyone sees that game's options. Players can vote on its modes, and the count shows beside each one. Only the host can change anything, and can take the room's picks in one tap. A mode that doesn't go with another is switched off and says why. The host starts the game, or sends the room back to the vote.",
       "You are asked for your name once on a device. A new room uses the same name, and you can change it in the lobby.",
     ],
     words: "vote game choose pick kick remove big screen tie random lobby next sheet",

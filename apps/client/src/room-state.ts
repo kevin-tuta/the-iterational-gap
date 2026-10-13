@@ -1,3 +1,4 @@
+import type { ModeVote } from "@dtg/protocol";
 import {
   DEFAULT_SETTINGS,
   GAME_MAX_PLAYERS,
@@ -206,6 +207,8 @@ export interface RoomView {
   players: PublicPlayer[];
   hostId: PlayerId | null;
   settings: Settings;
+  /** In setup: the players' votes on the chosen game's modes. */
+  modeVotes: ModeVote[];
   progress: { done: number; total: number } | null;
   task: Task | null;
   /** The round this device has already handed in, so a re-sent phase (reconnect) doesn't ask again. */
@@ -253,6 +256,7 @@ export function initialView(): RoomView {
     players: [],
     hostId: null,
     settings: DEFAULT_SETTINGS,
+    modeVotes: [],
     progress: null,
     task: null,
     submittedRound: null,
@@ -316,9 +320,10 @@ function applyMessage(state: RoomView, m: ServerMessage): RoomView {
         players: m.room.players,
         hostId: m.room.hostId,
         settings: m.room.settings,
+        modeVotes: m.room.modeVotes,
       };
     case "roomUpdate":
-      return { ...state, players: m.players, hostId: m.hostId, hostScreen: m.hostScreen, settings: m.settings };
+      return { ...state, players: m.players, hostId: m.hostId, hostScreen: m.hostScreen, settings: m.settings, modeVotes: m.modeVotes };
     case "phase": {
       const sameRound = m.phase === state.phase && m.round === state.round;
       const next: RoomView = { ...state, phase: m.phase, game: m.game, round: m.round, totalRounds: m.totalRounds, deadline: m.deadline, task: m.task };

@@ -156,8 +156,16 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .settings-block{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
 .tag.bot{color:var(--c-accent);border-color:var(--c-accent)}
 .options{display:flex;flex-direction:column;gap:18px}
-.options-lock{border:0;margin:0;padding:0;min-width:0}
+.options-lock{border:0;margin:0;padding:0;min-width:0;display:flex;flex-direction:column;gap:18px}
 .options-lock:disabled{opacity:.75}
+.modes{gap:14px}
+.mode{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--c-line);border-radius:var(--r-md);background:var(--c-panel)}
+.mode.locked .toggle-title,.mode.locked legend{color:var(--c-text-muted)}
+.mode .switch:disabled,.mode .seg-opt:disabled{cursor:default}
+.mode-votes{display:flex;flex-wrap:wrap;gap:6px}
+.mode-vote{display:inline-flex;align-items:center;gap:4px;min-height:36px;padding:4px 12px;border-radius:999px;border:1px solid var(--c-line);background:transparent;color:var(--c-text-muted);font-size:13px;font-weight:600}
+.mode-vote[aria-pressed=true]{color:var(--c-accent);border-color:var(--c-accent);background:var(--c-accent-soft)}
+.use-picks{align-self:flex-start}
 .setup-head{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .setup-head .linkish{padding-left:0}
 .screen-options{flex:1;min-height:0;overflow:auto;padding-right:8px}

@@ -2,6 +2,8 @@ import {
   BLANK_DRAWING,
   DEADLINE_GRACE_MS,
   DEFAULT_SETTINGS,
+  GAME_MODES,
+  type ModeVote,
   type Phase,
   type PlayerId,
   type PublicPlayer,
@@ -32,7 +34,22 @@ export function publicPlayers(state: RoomState): PublicPlayer[] {
 }
 
 export function roomUpdate(state: RoomState): ServerMessageBody {
-  return { type: "roomUpdate", players: publicPlayers(state), hostId: state.hostId, hostScreen: state.hostScreen ?? null, settings: { ...DEFAULT_SETTINGS, ...state.settings } };
+  return { type: "roomUpdate", players: publicPlayers(state), hostId: state.hostId, hostScreen: state.hostScreen ?? null, settings: { ...DEFAULT_SETTINGS, ...state.settings }, modeVotes: modeVotes(state) };
+}
+
+/** The votes on the chosen game's modes, as each value and who wants it (only in setup, only from people who will play). */
+export function modeVotes(state: RoomState): ModeVote[] {
+  const game = state.gameId;
+  if (state.phase !== "setup" || !game) return [];
+  const voters = playingPlayers(state).map((p) => p.id);
+  const out: ModeVote[] = [];
+  for (const mode of GAME_MODES[game]) {
+    for (const value of mode.values) {
+      const players = voters.filter((id) => state.modeVotes?.[id]?.[mode.key] === value);
+      if (players.length > 0) out.push({ key: mode.key, value, players });
+    }
+  }
+  return out;
 }
 
 /** The connection id → big screen id map lives in `conns` as null; screens keep their own list of connections. */
@@ -60,6 +77,7 @@ export function snapshot(state: RoomState): RoomSnapshot {
     hostId: state.hostId,
     hostScreen: state.hostScreen ?? null,
     settings: { ...DEFAULT_SETTINGS, ...state.settings },
+    modeVotes: modeVotes(state),
     ...roundOf(state),
     deadline: state.deadline,
   };

@@ -203,6 +203,16 @@ try {
   await screen.getByRole("button", { name: "Next: game options" }).click();
   await phoneA.getByText("The options are set on the big screen.").waitFor({ timeout: 4000 });
   check(true, "closing the vote shows every phone the chosen game's options");
+  // Players vote on the modes; only the host's controls change them.
+  check(await phoneA.getByRole("radio", { name: "No voting" }).isDisabled(), "a player can't change a mode");
+  await phoneA.getByRole("button", { name: "Vote for Voting: No voting" }).click();
+  feed(code, "fake-0", { v: PROTOCOL_VERSION, type: "voteMode", key: "voting", value: "none" });
+  check(await eventually(async () => (await screen.locator('[data-mode="voting"] .mode-votes').innerText()).includes("No voting · 2")), "votes on a mode show on the big screen as they come in");
+  check((await screen.getByRole("radio", { name: "No voting" }).getAttribute("aria-checked")) === "false", "...and change nothing by themselves");
+  await screen.getByRole("button", { name: "Use the room's picks" }).click();
+  check(await eventually(async () => (await phoneA.getByRole("radio", { name: "No voting" }).getAttribute("aria-checked")) === "true"), "the host can take the room's picks in one tap");
+  await screen.getByRole("radio", { name: "Thumbs", exact: true }).click();
+  check(await eventually(async () => (await phoneA.getByRole("radio", { name: "Thumbs", exact: true }).getAttribute("aria-checked")) === "true"), "...or set a mode against the vote");
   await screen.getByRole("button", { name: "Start game" }).click();
   await phoneA.getByText("Write a prompt").first().waitFor({ timeout: 4000 });
   await screen.getByText("Writing prompts").waitFor({ timeout: 4000 });

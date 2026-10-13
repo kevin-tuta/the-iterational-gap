@@ -644,3 +644,78 @@ describe("changing a name", () => {
     expect(h.state.players[1]!.name).toBe("Player1");
   });
 });
+
+describe("modes: the players vote, the host decides", () => {
+  function setup(game: "map" | "imposter" | "telephone"): Harness {
+    const { h } = lobbyWith(4);
+    h.send("c0", { type: "voteGame", game });
+    h.send("c0", { type: "startGame" });
+    return h;
+  }
+  const votes = (h: Harness, conn = "c3") => h.last(conn, "roomUpdate")!.modeVotes;
+
+  it("counts each player's vote on a mode, lets them change it or take it back", () => {
+    const h = setup("map");
+    h.send("c1", { type: "voteMode", key: "mapSpeedBonus", value: false });
+    h.send("c2", { type: "voteMode", key: "mapSpeedBonus", value: false });
+    h.send("c3", { type: "voteMode", key: "mapSpeedBonus", value: true });
+    expect(votes(h)).toEqual([
+      { key: "mapSpeedBonus", value: true, players: [h.ids.get("c3")] },
+      { key: "mapSpeedBonus", value: false, players: [h.ids.get("c1"), h.ids.get("c2")] },
+    ]);
+    // A vote changes nothing by itself.
+    expect(h.state.settings.mapSpeedBonus).toBe(true);
+    h.send("c3", { type: "voteMode", key: "mapSpeedBonus", value: false });
+    h.send("c2", { type: "voteMode", key: "mapSpeedBonus", value: null });
+    expect(votes(h)).toEqual([{ key: "mapSpeedBonus", value: false, players: [h.ids.get("c1"), h.ids.get("c3")] }]);
+  });
+
+  it("refuses a vote on another game's mode, a value that isn't a choice, and any vote outside setup", () => {
+    const h = setup("map");
+    h.send("c1", { type: "voteMode", key: "tilesScrabble", value: true });
+    expect(h.last("c1", "error")).toMatchObject({ code: "wrongPhase" });
+    h.send("c1", { type: "voteMode", key: "mapSpeedBonus", value: "fast" });
+    expect(h.last("c1", "error")).toMatchObject({ code: "badMessage" });
+    h.send("c0", { type: "backToVote" });
+    h.send("c1", { type: "voteMode", key: "mapSpeedBonus", value: false });
+    expect(h.last("c1", "error")).toMatchObject({ code: "wrongPhase" });
+    expect(votes(h)).toEqual([]);
+  });
+
+  it("the host can take the room's picks: the leader wins, a shared lead changes nothing", () => {
+    const h = setup("telephone");
+    h.send("c1", { type: "voteMode", key: "voting", value: "none" });
+    h.send("c2", { type: "voteMode", key: "voting", value: "none" });
+    h.send("c3", { type: "voteMode", key: "voting", value: "both" });
+    h.send("c1", { type: "voteMode", key: "promptSource", value: "packs" });
+    h.send("c2", { type: "voteMode", key: "promptSource", value: "players" });
+    h.send("c1", { type: "applyModeVotes" });
+    expect(h.last("c1", "error")).toMatchObject({ code: "notHost" });
+    h.send("c0", { type: "applyModeVotes" });
+    expect(h.state.settings).toMatchObject({ voting: "none", promptSource: "mix" });
+    // The votes stay on show until the game starts or the room goes back to the vote.
+    expect(votes(h).length).toBe(4);
+    h.send("c0", { type: "beginGame" });
+    expect(h.last("c3", "roomUpdate")!.modeVotes).toEqual([]);
+  });
+
+  it("drops the votes of someone who leaves", () => {
+    const h = setup("map");
+    h.send("c1", { type: "voteMode", key: "mapSpeedBonus", value: false });
+    h.send("c1", { type: "leave" });
+    expect(votes(h)).toEqual([]);
+  });
+
+  it("starts the game with clashing modes switched off, and gives the host's choice back afterwards", () => {
+    const h = setup("imposter");
+    // The guess is on by default, but it needs a word grid: without one the game plays with it off.
+    expect(h.state.settings).toMatchObject({ imposterSource: "players", imposterGuess: true });
+    h.send("c0", { type: "beginGame" });
+    expect(h.state.phase).toBe("imposterWords");
+    expect(h.last("c1", "roomUpdate")!.settings.imposterGuess).toBe(false);
+    h.state.phase = "results";
+    h.send("c0", { type: "playAgain" });
+    expect(h.state.phase).toBe("lobby");
+    expect(h.last("c1", "roomUpdate")!.settings.imposterGuess).toBe(true);
+  });
+});

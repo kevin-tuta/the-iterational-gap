@@ -16,12 +16,23 @@ function blocked(view: RoomView, game: GameId): string | null {
   return null;
 }
 
-/** The options themselves: the host's to change, and shown (locked) to everyone else. */
+/** The options themselves: everyone sees them, the host changes them, and players vote on the modes. */
 function Options({ room, game, canEdit }: { room: UseRoom; game: GameId; canEdit: boolean }) {
+  const { view } = room;
   return (
-    <fieldset className="options-lock" disabled={!canEdit} aria-label={S.setup.optionsLabel(S.games.names[game])}>
-      <GameOptions view={room.view} game={game} onChange={room.updateSettings} />
-    </fieldset>
+    <section aria-label={S.setup.optionsLabel(S.games.names[game])}>
+      <GameOptions view={view} game={game} onChange={canEdit ? room.updateSettings : null} onVote={view.you !== null ? room.voteMode : null} />
+    </section>
+  );
+}
+
+/** The host's shortcut: set every mode to what most players voted for. Only there once someone has voted. */
+function UsePicks({ room }: { room: UseRoom }) {
+  if (room.view.modeVotes.length === 0) return null;
+  return (
+    <button type="button" className="btn ghost compact use-picks" onClick={room.applyModeVotes}>
+      {S.setup.usePicks}
+    </button>
   );
 }
 
@@ -47,6 +58,7 @@ export function SetupScreen({ room, onLeave }: { room: UseRoom; onLeave: () => v
       </header>
 
       <SettingsSummary view={view} game={game} />
+      {imHost ? <UsePicks room={room} /> : null}
       <Options room={room} game={game} canEdit={imHost} />
 
       <footer className="lobby-foot">
@@ -108,6 +120,7 @@ export function BigSetup({ room }: { room: UseRoom }) {
             <button type="button" className="btn ghost" onClick={room.backToVote}>
               {S.setup.back}
             </button>
+            <UsePicks room={room} />
             <button type="button" className="btn primary screen-start" disabled={why !== null} onClick={room.beginGame}>
               {S.setup.begin}
             </button>

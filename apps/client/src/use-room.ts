@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
-import type { Drawing, Emoji, GameId, PlayerId, Reaction, Settings, StepId, TileCell } from "@dtg/protocol";
+import type { Drawing, Emoji, GameId, ModeKey, ModeValue, PlayerId, Reaction, Settings, StepId, TileCell } from "@dtg/protocol";
 import { lookupRoom, roomSocketUrl } from "./api.js";
 import { RoomConnection } from "./net/connection.js";
 import { initialView, roomReducer, type RoomView } from "./room-state.js";
@@ -10,6 +10,9 @@ export interface RoomActions {
   startGame(): void;
   beginGame(): void;
   backToVote(): void;
+  /** In setup: this player's vote on a mode (null takes it back); the host sets every mode to the room's pick. */
+  voteMode(key: ModeKey, value: ModeValue | null): void;
+  applyModeVotes(): void;
   /** Changes this player's name (before a game starts). */
   rename(name: string): void;
   /** This player's pick for the next game (null takes it back). */
@@ -174,6 +177,8 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
   const startGame = useCallback(() => void send({ type: "startGame" }), [send]);
   const beginGame = useCallback(() => void send({ type: "beginGame" }), [send]);
   const backToVote = useCallback(() => void send({ type: "backToVote" }), [send]);
+  const voteMode = useCallback((key: ModeKey, value: ModeValue | null) => void send({ type: "voteMode", key, value }), [send]);
+  const applyModeVotes = useCallback(() => void send({ type: "applyModeVotes" }), [send]);
   const rename = useCallback((to: string) => void send({ type: "rename", name: to }), [send]);
   const voteGame = useCallback((game: GameId | null) => void send({ type: "voteGame", game }), [send]);
   const tilesGrid = useCallback((grid: TileCell[]) => void send({ type: "tilesGrid", grid }), [send]);
@@ -243,6 +248,8 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
     startGame,
     beginGame,
     backToVote,
+    voteMode,
+    applyModeVotes,
     rename,
     voteGame,
     tilesGrid,

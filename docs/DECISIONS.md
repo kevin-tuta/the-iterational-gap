@@ -733,8 +733,25 @@ Joining or leaving during setup works as in the lobby, so `beginGame` checks the
 are added in the lobby, since the count decides which games can be chosen. `updateSettings` is accepted in
 both phases; the client only offers it in setup.
 
-**Next:** options declared as data with conflict rules, and players voting on a game's modes (the host
-still decides); then the Pinpoint categories, modes, teams and zoom listed in the checklist.
+**Modes are data** (`protocol/modes.ts`). A mode is a setting that changes how a game plays: a switch, or one
+of a few choices. `GAME_MODES` lists each game's once, and the setup screen draws them from that list.
+Timers, round counts and lists are not modes and are still written by hand per game; the flat `Settings`
+object was kept, since splitting it by game would change every game for no gain a player sees.
+
+**Rules for modes that don't go together** (`MODE_RULES`, `resolveModes`). A rule says: while this holds
+(for the settings and the number of players), that mode is locked, and held at a value if the rule gives
+one. The client runs the same function to grey a mode out and say why. The room stores the host's own
+choices untouched, so a mode comes back as it was once whatever locked it changes. At `beginGame` the
+resolved settings become the room's settings for the game (so results screens describe what was played),
+and the host's are put back on the way to the lobby. The first rules are Imposter's: the guess needs a
+word grid, and categories aren't used with one.
+
+**Voting on modes.** In setup each player has one vote per mode (`voteMode`), shown to everyone as a count
+beside each value. A vote changes nothing: the host sets modes, or takes the room's picks
+(`applyModeVotes`), where a mode nobody voted on or with a shared lead stays as it is. Votes go with the
+roster in `roomUpdate`, and are dropped when the game starts or the room goes back to the vote.
+
+**Next:** the Pinpoint categories, modes, teams and zoom listed in the checklist.
 
 **Agreed for those steps (2026-10-13).** Players vote only on modes; numbers such as timers and round
 counts are the host's. Conflicts: a preset deck locks categories, region and difficulty; country zoom

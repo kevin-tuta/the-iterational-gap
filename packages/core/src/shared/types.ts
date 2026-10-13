@@ -1,4 +1,4 @@
-import type { Avatar, Drawing, Emoji, GameId, GeoBox, LatLon, MapContinent, MapKind, MindEvent, Phase, PlayerId, ProbeEvent, Reaction, Settings, StepId, ThingsEvent, Tile, TileCell } from "@dtg/protocol";
+import type { Avatar, Drawing, Emoji, GameId, GeoBox, LatLon, MapContinent, MapKind, MindEvent, ModeKey, ModeValue, Phase, PlayerId, ProbeEvent, Reaction, Settings, StepId, ThingsEvent, Tile, TileCell } from "@dtg/protocol";
 
 /**
  * The whole room state. Plain JSON (no Maps, Sets or classes) so an adapter can persist it
@@ -33,6 +33,10 @@ export interface RoomState {
   hostScreen?: string | null;
   /** Each player's pick for the next game (absent in rooms saved before there was a choice). */
   votes?: Record<PlayerId, GameId>;
+  /** In setup: each player's votes on the chosen game's modes. */
+  modeVotes?: Record<PlayerId, Partial<Record<ModeKey, ModeValue>>>;
+  /** While a game runs: the settings as the host left them, before the rules for modes that don't go together were applied. */
+  hostSettings?: Settings | null;
   /** The game being played; null or absent in the lobby. `game` below is Drawing Telephone's own state. */
   gameId?: GameId | null;
   /** The word tile game's state while one is being played or its results are showing. */

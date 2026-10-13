@@ -2,7 +2,7 @@
  * Every piece of UI text lives here, so translation can be added later (English only for now).
  * Functions are used where a string has a number or a name in it.
  */
-import { MAP, MAP_CONTINENTS, MAP_KINDS, MIND, PATCH, PROBE, patchGridSize, type GameId, type MapContinent, type MapKind, type PatchGrid, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
+import { MAP, MAP_CONTINENTS, MAP_KINDS, MIND, PATCH, PROBE, patchGridSize, type GameId, type MapContinent, type MapKind, type ModeKey, type ModeLock, type ModeValue, type PatchGrid, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
 import type { FatalCode } from "./room-state.js";
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
@@ -132,6 +132,20 @@ export const S = {
     back: "Back to the vote",
     screenHost: "This screen is the host. Set the options, then start.",
     screenWaiting: "Waiting for the host to start the game",
+    modes: "Modes",
+    modesHint: "Vote for the modes you want. The host decides.",
+    settings: "Settings",
+    on: "On",
+    off: "Off",
+    voteFor: (mode: string, value: string) => `Vote for ${mode}: ${value}`,
+    unvote: (mode: string, value: string) => `Take back your vote for ${mode}: ${value}`,
+    votesFor: (mode: string) => `Votes on ${mode}`,
+    tally: (value: string, n: number) => `${value} · ${n}`,
+    usePicks: "Use the room's picks",
+    locked: {
+      needsGrid: "Off: there is only a guess to make with a word grid.",
+      gridDeals: "Not used: with a word grid the room deals the words.",
+    } satisfies Record<ModeLock, string>,
   },
 
   settings: {
@@ -920,3 +934,20 @@ export function settingsLabels(settings: Settings, game: GameId): string[] {
   if (settings.familyMode) labels.push(S.settings.family);
   return labels;
 }
+
+/** What the setup screen calls each mode: its name, a line about what it does (which can depend on how it is set), and the names of its choices. */
+export const MODE_TEXT: Record<ModeKey, { label: string; hint?: (value: ModeValue) => string; names?: Record<string, string> }> = {
+  promptSource: { label: S.settings.promptSourceLabel, names: S.settings.promptSources },
+  voting: { label: S.settings.votingLabel, names: S.settings.votings, hint: () => S.settings.votingHint },
+  tilesScrabble: { label: S.settings.scrabbleLabel, hint: () => S.settings.scrabbleHint },
+  tilesShowBoards: { label: S.settings.showBoardsLabel, hint: () => S.settings.showBoardsHint },
+  imposterSource: { label: S.settings.imposterSourceLabel, names: S.settings.imposterSources, hint: (v) => S.settings.imposterSourceHint[v === "grid" ? "grid" : "players"] },
+  imposterCategories: { label: S.settings.imposterCategoriesLabel, names: S.settings.imposterCategoryModes, hint: (v) => S.settings.imposterCategoriesHint[v === "own" ? "own" : "list"] },
+  imposterGuess: { label: S.settings.imposterGuessLabel, hint: () => S.settings.imposterGuessHint },
+  imposterShowVotes: { label: S.settings.imposterShowVotesLabel, hint: () => S.settings.imposterShowVotesHint },
+  probeHideAsked: { label: S.settings.probeHideAskedLabel, hint: () => S.settings.probeHideAskedHint },
+  mapSpeedBonus: { label: S.settings.mapSpeedLabel, hint: (v) => S.settings.mapSpeedHint(v === true) },
+};
+
+/** The name of one of a mode's values: a choice's own name, or On / Off for a switch. */
+export const modeValueName = (key: ModeKey, value: ModeValue): string => (typeof value === "boolean" ? (value ? S.setup.on : S.setup.off) : (MODE_TEXT[key].names?.[value] ?? value));

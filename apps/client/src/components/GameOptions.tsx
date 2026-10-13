@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
-import { BLUFF, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, mindLevels, mindLives, PATCH, PATCH_GRIDS, THINGS, IMPOSTER, IMPOSTER_CATEGORIES, IMPOSTER_CATEGORY_MODES, IMPOSTER_SOURCES, LIMITS, PROMPT_PACKS, imposterWordsEach, type GameId, type PromptSource, type Settings, type VotingMode } from "@dtg/protocol";
+import { BLUFF, GAME_MODES, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, isSwitch, mindLevels, mindLives, PATCH, PATCH_GRIDS, THINGS, IMPOSTER, IMPOSTER_CATEGORIES, LIMITS, PROMPT_PACKS, imposterWordsEach, resolveModes, type GameId, type Mode, type ModeKey, type ModeLock, type ModeValue, type Settings } from "@dtg/protocol";
 import { botCount, playingPlayers, presentPlayers, type RoomView } from "../room-state.js";
-import { S } from "../strings.js";
+import { MODE_TEXT, S, modeValueName } from "../strings.js";
 import { Icon } from "./Icon.js";
 
 /** Timer choices, inside the ranges the server accepts. */
@@ -10,9 +10,6 @@ const DRAW_TIMES = [30, 45, 60, 90, 120, 180, 240, 300, 420, 600];
 const GUESS_TIMES = [15, 20, 30, 40, 60, 90, 120, 180];
 const PATCH_TIMES = [30, 45, 60, 75, 90, 120];
 const MAP_TIMES = [10, 15, 20, 25, 30, 40, 50, 60];
-/** From "everyone writes" to "nobody writes". */
-const SOURCES: readonly PromptSource[] = ["players", "mix", "packs"];
-const VOTINGS: readonly VotingMode[] = ["reactions", "both", "favourite", "none"];
 
 /** The next or previous value in a list of choices, starting from the closest one to `value`. */
 function stepIn(list: readonly number[], value: number, dir: 1 | -1): number {
@@ -40,14 +37,14 @@ function Stepper(props: { label: string; value: string; what: string; onLess: ((
   );
 }
 
-function Segmented<T extends string>(props: { label: string; options: readonly T[]; names: Record<T, string>; value: T; onPick: (v: T) => void }) {
+function Segmented<T extends string>(props: { label: string; options: readonly T[]; names: Partial<Record<T, string>>; value: T; disabled?: boolean; onPick: (v: T) => void }) {
   return (
     <fieldset className="field">
       <legend className="lbl">{props.label}</legend>
       <div className="segmented" role="radiogroup" aria-label={props.label}>
         {props.options.map((o) => (
-          <button key={o} type="button" role="radio" aria-checked={props.value === o} className="seg-opt" onClick={() => props.onPick(o)}>
-            {props.names[o]}
+          <button key={o} type="button" role="radio" aria-checked={props.value === o} className="seg-opt" disabled={props.disabled} onClick={() => props.onPick(o)}>
+            {props.names[o] ?? o}
           </button>
         ))}
       </div>
@@ -93,7 +90,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** Imposter's settings: how many rounds, where categories come from (and which are in play), and the live vote. */
+/** Imposter's settings besides its modes: how many rounds, and which of the list's categories are in play. */
 function ImposterSettings({ s, playing, onChange }: { s: Settings; playing: number; onChange: (s: Partial<Settings>) => void }) {
   const [listOpen, setListOpen] = useState(false);
   const off = new Set(s.imposterCategoriesOff);
@@ -107,9 +104,6 @@ function ImposterSettings({ s, playing, onChange }: { s: Settings; playing: numb
   };
   return (
     <>
-      <Segmented label={S.settings.imposterSourceLabel} options={IMPOSTER_SOURCES} names={S.settings.imposterSources} value={s.imposterSource} onPick={(imposterSource) => onChange({ imposterSource })} />
-      <p className="muted small">{S.settings.imposterSourceHint[s.imposterSource]}</p>
-
       <Section title={S.settings.imposterRoundsLabel}>
         <Stepper
           label={S.settings.imposterRounds(s.imposterRounds)}
@@ -121,26 +115,6 @@ function ImposterSettings({ s, playing, onChange }: { s: Settings; playing: numb
         <p className="muted small">{grid ? S.settings.imposterRoundsGridHint : S.settings.imposterRoundsHint(imposterWordsEach(s.imposterRounds, Math.max(3, playing)))}</p>
       </Section>
 
-      {grid ? (
-        <label className="toggle-row">
-          <span className="grow">
-            <span className="toggle-title">{S.settings.imposterGuessLabel}</span>
-            <span className="muted small block">{S.settings.imposterGuessHint}</span>
-          </span>
-          <input type="checkbox" role="switch" className="switch" checked={s.imposterGuess} onChange={(e) => onChange({ imposterGuess: e.target.checked })} />
-        </label>
-      ) : (
-        <>
-          <Segmented
-            label={S.settings.imposterCategoriesLabel}
-            options={IMPOSTER_CATEGORY_MODES}
-            names={S.settings.imposterCategoryModes}
-            value={s.imposterCategories}
-            onPick={(imposterCategories) => onChange({ imposterCategories })}
-          />
-          <p className="muted small">{S.settings.imposterCategoriesHint[s.imposterCategories]}</p>
-        </>
-      )}
       {!grid && s.imposterCategories === "list" ? (
         <div className="imp-list">
           <div className="row">
@@ -172,25 +146,71 @@ function ImposterSettings({ s, playing, onChange }: { s: Settings; playing: numb
         </div>
       ) : null}
 
-      <label className="toggle-row">
-        <span className="grow">
-          <span className="toggle-title">{S.settings.imposterShowVotesLabel}</span>
-          <span className="muted small block">{S.settings.imposterShowVotesHint}</span>
-        </span>
-        <input type="checkbox" role="switch" className="switch" checked={s.imposterShowVotes} onChange={(e) => onChange({ imposterShowVotes: e.target.checked })} />
-      </label>
     </>
   );
 }
 
+/** The players' votes on one mode: a button per value with its count, pressed for this player's own. A big screen only shows the counts. */
+function ModeVotes({ view, mode, onVote }: { view: RoomView; mode: Mode; onVote: ((key: ModeKey, value: ModeValue | null) => void) | null }) {
+  const label = MODE_TEXT[mode.key].label;
+  return (
+    <div className="mode-votes" role="group" aria-label={S.setup.votesFor(label)}>
+      {mode.values.map((value) => {
+        const voters = view.modeVotes.find((v) => v.key === mode.key && v.value === value)?.players ?? [];
+        const mine = view.you !== null && voters.includes(view.you);
+        const name = modeValueName(mode.key, value);
+        const text = S.setup.tally(name, voters.length);
+        if (!onVote) return voters.length > 0 ? <span key={String(value)} className="mode-vote">{text}</span> : null;
+        return (
+          <button key={String(value)} type="button" className="mode-vote" aria-pressed={mine} aria-label={mine ? S.setup.unvote(label, name) : S.setup.voteFor(label, name)} onClick={() => onVote(mode.key, mine ? null : value)}>
+            {mine ? <Icon name="check" size={14} /> : null}
+            {text}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** One mode: the host's control (a switch, or a row of choices), what it does or why it is locked, and the players' votes on it. */
+function ModeRow(props: { view: RoomView; mode: Mode; value: ModeValue; lock: ModeLock | undefined; onSet: ((value: ModeValue) => void) | null; onVote: ((key: ModeKey, value: ModeValue | null) => void) | null }) {
+  const { mode, value, lock } = props;
+  const text = MODE_TEXT[mode.key];
+  const note = lock ? S.setup.locked[lock] : text.hint?.(value);
+  const off = lock !== undefined || !props.onSet;
+  return (
+    <div className={`mode${lock ? " locked" : ""}`} data-mode={mode.key}>
+      {isSwitch(mode) ? (
+        <label className="toggle-row">
+          <span className="grow">
+            <span className="toggle-title">{text.label}</span>
+            {note ? <span className="muted small block">{note}</span> : null}
+          </span>
+          <input type="checkbox" role="switch" className="switch" checked={value === true} disabled={off} onChange={(e) => props.onSet?.(e.target.checked)} />
+        </label>
+      ) : (
+        <>
+          <Segmented label={text.label} options={mode.values as readonly string[]} names={text.names ?? {}} value={String(value)} disabled={off} onPick={(v) => props.onSet?.(v)} />
+          {note ? <p className="muted small">{note}</p> : null}
+        </>
+      )}
+      <ModeVotes view={props.view} mode={mode} onVote={props.onVote} />
+    </div>
+  );
+}
+
 /**
- * One game's options, then the room's own, as the setup screen shows them. Every change goes to the room
- * at once and this shows the room's settings (not a local copy), so what you see is what everyone else sees.
+ * One game's options as the setup screen shows them: its modes (which the players vote on), its other
+ * settings, then the room's own. Everyone sees the same thing; `onChange` is the host's, so without it the
+ * controls are locked. Modes show as the game will play them, with the rules for modes that don't go together
+ * applied. Every change goes to the room at once and this shows the room's settings (not a local copy).
  */
-export function GameOptions(props: { view: RoomView; game: GameId; onChange: (s: Partial<Settings>) => void }) {
-  const { view, game, onChange } = props;
-  const s = view.settings;
+export function GameOptions(props: { view: RoomView; game: GameId; onChange: ((s: Partial<Settings>) => void) | null; onVote: ((key: ModeKey, value: ModeValue | null) => void) | null }) {
+  const { view, game } = props;
   const playing = playingPlayers(view).length;
+  const { settings: s, locked } = resolveModes(game, view.settings, playing);
+  const onChange = props.onChange ?? (() => undefined);
+  const modes = GAME_MODES[game];
 
   const timer = (key: "promptSeconds" | "drawSeconds" | "guessSeconds", list: readonly number[], label: string) => {
     const v = s[key];
@@ -214,6 +234,19 @@ export function GameOptions(props: { view: RoomView; game: GameId; onChange: (s:
 
   return (
       <div className="options">
+        {modes.length > 0 ? (
+          <section className="field modes" aria-labelledby="modes-title">
+            <h3 id="modes-title" className="lbl">
+              {S.setup.modes}
+            </h3>
+            {props.onVote ? <p className="muted small">{S.setup.modesHint}</p> : null}
+            {modes.map((mode) => (
+              <ModeRow key={mode.key} view={view} mode={mode} value={s[mode.key]} lock={locked[mode.key]} onSet={props.onChange ? (value) => onChange({ [mode.key]: value }) : null} onVote={props.onVote} />
+            ))}
+          </section>
+        ) : null}
+
+        <fieldset className="options-lock" disabled={!props.onChange}>
         {game === "telephone" ? (
           <>
         <Section title={S.settings.roundsLabel}>
@@ -233,10 +266,7 @@ export function GameOptions(props: { view: RoomView; game: GameId; onChange: (s:
           {timer("guessSeconds", GUESS_TIMES, S.settings.guessTime)}
         </Section>
 
-        <Segmented label={S.settings.promptSourceLabel} options={SOURCES} names={S.settings.promptSources} value={s.promptSource} onPick={(promptSource) => onChange({ promptSource })} />
         {s.promptSource !== "players" ? <Segmented label={S.settings.packLabel} options={PROMPT_PACKS} names={S.settings.packs} value={s.pack} onPick={(pack) => onChange({ pack })} /> : null}
-        <Segmented label={S.settings.votingLabel} options={VOTINGS} names={S.settings.votings} value={s.voting} onPick={(voting) => onChange({ voting })} />
-        <p className="muted small">{S.settings.votingHint}</p>
           </>
         ) : game === "imposter" ? (
           <ImposterSettings s={s} playing={playing} onChange={onChange} />
@@ -306,13 +336,6 @@ export function GameOptions(props: { view: RoomView; game: GameId; onChange: (s:
               />
               <p className="muted small">{S.settings.mapPauseHint}</p>
             </Section>
-            <label className="toggle-row">
-              <span className="grow">
-                <span className="toggle-title">{S.settings.mapSpeedLabel}</span>
-                <span className="muted small block">{S.settings.mapSpeedHint(s.mapSpeedBonus)}</span>
-              </span>
-              <input type="checkbox" role="switch" className="switch" checked={s.mapSpeedBonus} onChange={(e) => onChange({ mapSpeedBonus: e.target.checked })} />
-            </label>
           </>
         ) : game === "patch" ? (
           <>
@@ -339,32 +362,7 @@ export function GameOptions(props: { view: RoomView; game: GameId; onChange: (s:
             </Section>
             <Segmented label={S.settings.packLabel} options={PROMPT_PACKS} names={S.settings.packs} value={s.pack} onPick={(pack) => onChange({ pack })} />
           </>
-        ) : game === "probe" ? (
-          <label className="toggle-row">
-            <span className="grow">
-              <span className="toggle-title">{S.settings.probeHideAskedLabel}</span>
-              <span className="muted small block">{S.settings.probeHideAskedHint}</span>
-            </span>
-            <input type="checkbox" role="switch" className="switch" checked={s.probeHideAsked} onChange={(e) => onChange({ probeHideAsked: e.target.checked })} />
-          </label>
-        ) : (
-          <>
-          <label className="toggle-row">
-            <span className="grow">
-              <span className="toggle-title">{S.settings.scrabbleLabel}</span>
-              <span className="muted small block">{S.settings.scrabbleHint}</span>
-            </span>
-            <input type="checkbox" role="switch" className="switch" checked={s.tilesScrabble} onChange={(e) => onChange({ tilesScrabble: e.target.checked })} />
-          </label>
-          <label className="toggle-row">
-            <span className="grow">
-              <span className="toggle-title">{S.settings.showBoardsLabel}</span>
-              <span className="muted small block">{S.settings.showBoardsHint}</span>
-            </span>
-            <input type="checkbox" role="switch" className="switch" checked={s.tilesShowBoards} onChange={(e) => onChange({ tilesShowBoards: e.target.checked })} />
-          </label>
-          </>
-        )}
+        ) : null}
 
         <h3 className="lbl settings-room">{S.settings.roomLabel}</h3>
         <label className="toggle-row">
@@ -374,6 +372,7 @@ export function GameOptions(props: { view: RoomView; game: GameId; onChange: (s:
           </span>
           <input type="checkbox" role="switch" className="switch" checked={s.familyMode} onChange={(e) => onChange({ familyMode: e.target.checked })} />
         </label>
+        </fieldset>
       </div>
   );
 }
