@@ -67,6 +67,10 @@ describe("the rule book", () => {
     expect(text("imp-scoring")).toContain(`earns ${IMPOSTER.points.found} more point`);
     expect(text("imp-scoring")).toContain(`not found earns ${IMPOSTER.points.escaped} points`);
     expect(text("imp-joining")).toContain(`fewer than ${GAME_MIN_PLAYERS.imposter} players`);
+    expect(text("imp-grid")).toContain(`${IMPOSTER.gridWords} words`);
+    expect(text("imp-grid")).toContain(`${IMPOSTER.guessSeconds} seconds`);
+    expect(text("imp-grid")).toContain(`scores ${IMPOSTER.points.guessed} points`);
+    expect(text("imp-grid")).toContain(`score ${IMPOSTER.points.vote} each instead of ${IMPOSTER.points.vote + IMPOSTER.points.found}`);
     expect(ids("countdown", "imposter")[0]).toBe("imp-end");
     expect(ids("reveal", "imposter")[0]).toBe("imp-hidden");
   });

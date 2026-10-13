@@ -151,6 +151,16 @@ export const S = {
     tilesScrabble: "Scrabble mode",
     tilesPlain: "First to go out wins",
     tilesShowBoards: "Boards on the big screen",
+    imposterSourceLabel: "Words",
+    imposterSources: { players: "Players write them", grid: "Word grid" } as const,
+    imposterSourceHint: {
+      players: "Everyone writes words before the first round. Only the category is shown.",
+      grid: "Each round the game deals sixteen words on a topic for all to see. The secret word is one of them.",
+    } as const,
+    imposterRoundsGridHint: "Each round has a new topic, a new secret word and a new imposter.",
+    imposterGuessLabel: "A found imposter may guess the word",
+    imposterGuessHint: "An imposter who is found gets one guess at the secret word. Naming it saves them: they score, and the votes that found them lose their bonus.",
+    imposterGrid: "Word grid",
     imposterRoundsLabel: "Rounds",
     imposterRounds: (n: number) => plural(n, "round", "rounds"),
     imposterRoundsHint: (words: number) => `Each round has a new word and a new imposter. Everyone writes ${plural(words, "word", "words")} before the first round.`,
@@ -456,8 +466,18 @@ export const S = {
     recapTitle: "Every round",
     recapRound: (n: number, category: string) => `Round ${n} · ${category}`,
     recapImposter: (name: string) => `Imposter: ${name}`,
-    outcomes: { found: "Found", revealed: "Got away, and owned up", escaped: "Got away", left: "Left the room" } as const,
+    outcomes: { found: "Found", guessed: "Found, but named the word", revealed: "Got away, and owned up", escaped: "Got away", left: "Left the room" } as const,
+    // the word grid
+    gridTitle: "The secret word is one of these",
+    guessYours: "You've been found. Name the secret word to slip away:",
+    guessWord: (word: string) => `Guess ${word}`,
+    guessWait: (name: string) => `${name} has one guess at the word`,
+    guessRight: (name: string, word: string) => `${name} named the word, ${word}, and slips away`,
+    guessRightYou: (word: string) => `You named the word, ${word}, and slip away`,
+    guessWrong: (name: string, said: string, word: string) => `${name} guessed ${said}. The word was ${word}`,
+    guessNone: (name: string, word: string) => `${name} didn't guess in time. The word was ${word}`,
     scoringNote: "A vote for the imposter: 1, and 1 more if they are found. An imposter who isn't found: 3.",
+    scoringNoteGrid: "A vote for the imposter: 1, and 1 more if they are found. An imposter who isn't found: 3. If a found imposter may guess and names the word, they score 2 and the votes lose their extra point.",
   },
 
   probe: {
@@ -687,7 +707,8 @@ export function settingsLabels(settings: Settings, game: GameId): string[] {
     if (settings.probeHideAsked) labels.push(S.settings.probeHideAsked);
   } else {
     labels.push(S.settings.imposterRounds(settings.imposterRounds));
-    if (settings.imposterCategories === "own") labels.push(S.settings.imposterOwn);
+    if (settings.imposterSource === "grid") labels.push(S.settings.imposterGrid);
+    else if (settings.imposterCategories === "own") labels.push(S.settings.imposterOwn);
     if (settings.imposterShowVotes) labels.push(S.settings.imposterShowVotes);
   }
   if (settings.familyMode) labels.push(S.settings.family);

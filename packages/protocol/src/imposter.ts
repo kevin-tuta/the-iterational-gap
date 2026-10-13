@@ -23,8 +23,17 @@ export const IMPOSTER = {
     found: 1,
     /** To an imposter who is not found. */
     escaped: 3,
+    /** Word-grid mode: to an imposter who is found but then names the secret word. */
+    guessed: 2,
   },
+  /** Word-grid mode: words on a topic card, and the time a found imposter has to name the secret one. */
+  gridWords: 16,
+  guessSeconds: 30,
 } as const;
+
+/** Where a round's secret word comes from: the players write a pool of words, or the room deals a topic card of sixteen (the Chameleon way). */
+export const IMPOSTER_SOURCES = ["players", "grid"] as const;
+export type ImposterSource = (typeof IMPOSTER_SOURCES)[number];
 
 /** How the room gets each word's category: picked from ten off the list, or written by the player. */
 export const IMPOSTER_CATEGORY_MODES = ["list", "own"] as const;

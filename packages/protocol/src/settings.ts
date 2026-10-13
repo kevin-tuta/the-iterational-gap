@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { BLUFF } from "./bluff.js";
-import { IMPOSTER, IMPOSTER_CATEGORY_MODES } from "./imposter.js";
+import { IMPOSTER, IMPOSTER_CATEGORY_MODES, IMPOSTER_SOURCES } from "./imposter.js";
 import { LIMITS } from "./limits.js";
 import { THINGS } from "./things.js";
 
@@ -30,6 +30,10 @@ export const SettingsSchema = z.object({
   imposterCategoriesOff: z.array(z.string().max(IMPOSTER.categoryMax)).max(400),
   /** Imposter: the big screen shows the vote as it stands while the round is on. */
   imposterShowVotes: z.boolean(),
+  /** Imposter: players write the words, or the room deals a grid of sixteen on a topic. */
+  imposterSource: z.enum(IMPOSTER_SOURCES),
+  /** Imposter, with a word grid: an imposter who is found gets one guess at the secret word. */
+  imposterGuess: z.boolean(),
   /** Letter Probe: when asking a player, letters they have already said no to are struck off the keyboard. */
   probeHideAsked: z.boolean(),
   /** Fake Definitions: words in a game. */
@@ -57,6 +61,8 @@ export const DEFAULT_SETTINGS: Settings = {
   imposterCategories: "list",
   imposterCategoriesOff: [],
   imposterShowVotes: false,
+  imposterSource: "players",
+  imposterGuess: true,
   probeHideAsked: false,
   bluffRounds: 5,
   thingsRounds: 5,

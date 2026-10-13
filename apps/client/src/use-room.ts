@@ -20,6 +20,8 @@ export interface RoomActions {
   imposterEnd(end: boolean): void;
   imposterReveal(): void;
   imposterNext(): void;
+  /** Imposter, with a word grid: the found imposter names the word. */
+  imposterGuess(word: string): void;
   /** Letter Probe: set your word, ask for a letter, choose which card to turn over, guess a whole word. */
   probeWord(word: string, before: number, after: number): void;
   probeAsk(target: PlayerId, letter: string): void;
@@ -159,6 +161,7 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
   const imposterEnd = useCallback((end: boolean) => void send({ type: "imposterEnd", end }), [send]);
   const imposterReveal = useCallback(() => void send({ type: "imposterReveal" }), [send]);
   const imposterNext = useCallback(() => void send({ type: "imposterNext" }), [send]);
+  const imposterGuess = useCallback((word: string) => void send({ type: "imposterGuess", word }), [send]);
   const probeWord = useCallback((word: string, before: number, after: number) => void send({ type: "probeWord", word, before, after }), [send]);
   const probeAsk = useCallback((target: PlayerId, letter: string) => void send({ type: "probeAsk", target, letter }), [send]);
   const probeExpose = useCallback((slot: number) => void send({ type: "probeExpose", slot }), [send]);
@@ -214,6 +217,7 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
     imposterEnd,
     imposterReveal,
     imposterNext,
+    imposterGuess,
     probeWord,
     probeAsk,
     probeExpose,

@@ -14,8 +14,10 @@ export function imposterBotTask(state: RoomState, bot: PlayerState): { key: stri
     const n = g.written[bot.id] ?? 0;
     return g.writers.includes(bot.id) && n < g.need ? { key: `iw${n}`, min: 1500, max: 5000 } : null;
   }
-  if (state.phase !== "imposterRound") return null;
   const r = g.history[g.round];
+  // A bot that is found in word-grid mode takes its guess at the word.
+  if (state.phase === "imposterResult") return r?.guess === "pending" && r.imposter === bot.id ? { key: `ig${g.round}`, min: 3000, max: 8000 } : null;
+  if (state.phase !== "imposterRound") return null;
   if (!r || r.over || !r.players.includes(bot.id)) return null;
   if (!(bot.id in r.votes)) return { key: `iv${g.round}`, min: 8000, max: 20_000 };
   if (!r.ending.includes(bot.id)) return { key: `ie${g.round}`, min: 6000, max: 15_000 };
@@ -37,6 +39,7 @@ export function imposterBotMove(state: RoomState, bot: PlayerState, rng: Rng): C
     return { type: "imposterWord", category: offered[rng.int(offered.length)] ?? "Things", text };
   }
   const r = g.history[g.round];
+  if (r?.grid && state.phase === "imposterResult") return { type: "imposterGuess", word: r.grid[rng.int(r.grid.length)]! };
   if (!r || state.phase !== "imposterRound") return null;
   if (!(bot.id in r.votes)) {
     const others = r.players.filter((p) => p !== bot.id);

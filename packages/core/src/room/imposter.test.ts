@@ -1,5 +1,6 @@
 import { IMPOSTER, IMPOSTER_CATEGORIES, imposterCountdownSeconds, imposterFound, imposterWordsEach, type Settings } from "@dtg/protocol";
 import { describe, expect, it } from "vitest";
+import { IMPOSTER_TOPICS } from "../lib/imposter/topics.js";
 import { Harness } from "../testing/harness.js";
 
 const FOUR = ["a", "b", "c", "d"];
@@ -536,6 +537,131 @@ describe("coming and going", () => {
     h.send("a", { type: "imposterNext" });
     expect(h.state.phase).toBe("results");
     expect(h.last("a", "imposterResults")!.rounds).toHaveLength(1);
+  });
+});
+
+describe("the word grid (Chameleon mode)", () => {
+  /** A game dealt from topic cards: no writing, straight into round one. */
+  function grid(settings: Partial<Settings> = {}, seed = 3): Harness {
+    return lobbyToWords(FOUR, { imposterSource: "grid", ...settings }, seed);
+  }
+  /** Everyone votes so that the imposter has the most votes, and the round ends. */
+  function find(h: Harness): string {
+    const imp = imposterConn(h);
+    const other = crew(h)[0]!;
+    for (const n of crew(h)) vote(h, n, imp);
+    vote(h, imp, other);
+    endRound(h);
+    return imp;
+  }
+
+  it("has topic cards of sixteen different words", () => {
+    expect(IMPOSTER_TOPICS.length).toBeGreaterThanOrEqual(30);
+    expect(new Set(IMPOSTER_TOPICS.map((t) => t.topic)).size).toBe(IMPOSTER_TOPICS.length);
+    for (const t of IMPOSTER_TOPICS) {
+      expect(t.words, t.topic).toHaveLength(IMPOSTER.gridWords);
+      expect(new Set(t.words.map((w) => w.toLowerCase())).size, t.topic).toBe(IMPOSTER.gridWords);
+    }
+  });
+
+  it("skips the writing and deals everyone a grid with the secret word on it", () => {
+    const h = grid();
+    expect(h.state.phase).toBe("imposterRound");
+    expect(h.messages("a", "imposterWriting")).toHaveLength(0);
+    const r = round(h);
+    const msg = h.last("a", "imposterRound")!;
+    expect(msg.grid).toHaveLength(IMPOSTER.gridWords);
+    expect(msg.grid).toContain(r.word);
+    expect(IMPOSTER_TOPICS.find((t) => t.topic === msg.category)!.words).toEqual(msg.grid);
+    // The imposter sees the same grid, and a card that doesn't say which word.
+    expect(h.last(imposterConn(h), "imposterRound")!.grid).toEqual(msg.grid);
+    expect(h.last(imposterConn(h), "imposterCard")!.word).toBeNull();
+    for (const n of crew(h)) expect(h.last(n, "imposterCard")!.word).toBe(r.word);
+    expect(msg.totalRounds).toBe(5);
+  });
+
+  it("gives a found imposter one guess, and holds the points until it is made", () => {
+    const h = grid();
+    const imp = find(h);
+    const res = h.last("a", "imposterResult")!;
+    expect(res).toMatchObject({ found: true, imposter: h.ids.get(imp), points: null, word: null, guess: { state: "pending", said: null, deadline: h.now + IMPOSTER.guessSeconds * 1000 } });
+    expect(res.scores.every((s) => s.points === 0)).toBe(true);
+    h.send("a", { type: "imposterNext" });
+    expect(h.last("a", "error")).toMatchObject({ code: "notAllowed" });
+    const other = crew(h)[0]!;
+    h.send(other, { type: "imposterGuess", word: round(h).word });
+    expect(h.last(other, "error")).toMatchObject({ code: "notAllowed" });
+    h.send(imp, { type: "imposterGuess", word: "Xylophone of doom" });
+    expect(h.last(imp, "error")).toMatchObject({ code: "badMessage" });
+    expect(round(h).guess).toBe("pending");
+  });
+
+  it("lets a right guess save the imposter: they score, and the votes lose their bonus", () => {
+    const h = grid();
+    const imp = find(h);
+    h.send(imp, { type: "imposterGuess", word: round(h).word });
+    const res = h.last("a", "imposterResult")!;
+    expect(res).toMatchObject({ found: true, word: round(h).word, guess: { state: "right", said: round(h).word, deadline: null } });
+    const points = Object.fromEntries(res.points!.map((p) => [p.player, p.points]));
+    expect(points[h.ids.get(imp)!]).toBe(IMPOSTER.points.guessed);
+    for (const n of crew(h)) expect(points[h.ids.get(n)!]).toBe(IMPOSTER.points.vote);
+    h.send("a", { type: "imposterNext" });
+    expect(h.state.phase).toBe("imposterRound");
+    expect(h.last("a", "imposterRound")!.category).not.toBe(res.category);
+  });
+
+  it("scores a wrong guess, or none in time, as an imposter found", () => {
+    const h = grid();
+    const imp = find(h);
+    const wrong = round(h).grid!.find((w) => w !== round(h).word)!;
+    h.send(imp, { type: "imposterGuess", word: wrong });
+    const res = h.last("a", "imposterResult")!;
+    expect(res).toMatchObject({ word: round(h).word, guess: { state: "wrong", said: wrong } });
+    const points = Object.fromEntries(res.points!.map((p) => [p.player, p.points]));
+    expect(points[h.ids.get(imp)!]).toBeUndefined();
+    for (const n of crew(h)) expect(points[h.ids.get(n)!]).toBe(IMPOSTER.points.vote + IMPOSTER.points.found);
+
+    const slow = grid();
+    find(slow);
+    slow.runToAlarm();
+    expect(slow.last("a", "imposterResult")).toMatchObject({ guess: { state: "wrong", said: null }, word: round(slow).word });
+    expect(slow.last("a", "imposterResult")!.points).toHaveLength(3);
+  });
+
+  it("offers no guess to an imposter who gets away, or when the host turns guessing off", () => {
+    const h = grid();
+    const imp = imposterConn(h);
+    for (const n of FOUR) vote(h, n, n === "a" ? "b" : "a");
+    endRound(h);
+    const found = round(h).found;
+    // With these votes the imposter is found only if they are a or b with the most votes; either way no guess is pending unless found.
+    expect(h.last("a", "imposterResult")!.guess?.state ?? "none").toBe(found ? "pending" : "none");
+    expect(imp).toBeDefined();
+
+    const off = grid({ imposterGuess: false });
+    const who = find(off);
+    const res = off.last("a", "imposterResult")!;
+    expect(res).toMatchObject({ found: true, imposter: off.ids.get(who), guess: null, word: null });
+    expect(res.points).toHaveLength(3);
+  });
+
+  it("is played through by bots, a found one taking its guess", () => {
+    const h = new Harness(12);
+    h.join("me");
+    for (let i = 0; i < 3; i++) h.send("me", { type: "addBot" });
+    h.send("me", { type: "updateSettings", settings: { imposterRounds: 3, imposterSource: "grid" } });
+    h.send("me", { type: "voteGame", game: "imposter" });
+    h.send("me", { type: "startGame" });
+    for (let n = 0; n < 3; n++) {
+      for (let i = 0; i < 40 && h.state.phase === "imposterRound"; i++) h.runToAlarm();
+      expect(h.state.phase).toBe("imposterResult");
+      // A guess pending is a bot's to make (or the clock's, when the person is the one found).
+      for (let i = 0; i < 10 && round(h).guess === "pending"; i++) h.runToAlarm();
+      expect(round(h).guess).not.toBe("pending");
+      h.send("me", { type: "imposterNext" });
+    }
+    expect(h.state.phase).toBe("results");
+    expect(h.last("me", "imposterResults")!.rounds).toHaveLength(3);
   });
 });
 

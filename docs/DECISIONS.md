@@ -600,3 +600,21 @@ open with no points.
 once matched. A leaver's answer is shown as theirs and scores for nobody.
 
 **Not yet:** a "favourite answer" point (the newer edition has one), sounds, and a browser check.
+
+## Imposter: the word grid (Chameleon)
+
+**The Chameleon is a mode of Imposter, not a game of its own** (`imposterSource`: `players`, as before, or
+`grid`). The core is the same (one player doesn't know the word, clues aloud, a vote), so the cards, the vote, the
+countdown and the reveal are shared. The protocol went to version 10.
+
+**With a grid the room supplies the words.** Nobody writes anything: each round deals one of 40 topic cards of
+sixteen words (`core/lib/imposter/topics.ts`, written for this game) to everyone, the imposter included, and
+picks the secret word and the imposter at random. With no author to rule out, anyone can be the imposter.
+
+**A found imposter may guess** (`imposterGuess`, on by default, grid only). The result is shown with the
+imposter named and a 30-second guess pending; nothing is scored, and the host can't move on, until it is made
+or runs out. Naming the word scores the imposter 2 (less than the 3 for not being found at all) and takes the
+"found" bonus from the votes, which keep their 1. The guess is grid-only because there it is a tap on one of
+sixteen words; with players' own words it would be free text, and stays a thing said out loud.
+
+**One clue each** is the table's convention, as every clue is in Imposter: the app does not run turns.

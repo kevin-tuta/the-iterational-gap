@@ -1,7 +1,7 @@
 # Build checklist
 
 Ticked items are built and pass their tests. Milestones follow the Coding Plan; each ends with a
-gate that must pass before the next one starts. Last updated: 2026-10-12 (Who Wrote That?).
+gate that must pass before the next one starts. Last updated: 2026-10-12 (Imposter word grid).
 
 To try milestone 2 on your devices, open the Drawing Lab page (or `apps/drawing-lab/dist/drawing-lab.html`).
 
@@ -164,6 +164,8 @@ Client pass:
 - [x] Testing bots write words, vote and vote to end
 - [x] Rule book entries, with a test tying the numbers quoted to the constants
 - [x] Played through by hand in the browser against bots: phone and big screen, both rounds, reveal, final results
+- [x] Word grid (Chameleon) mode: 40 topic cards of sixteen words dealt by the room, no writing, anyone can be the imposter
+- [x] Word grid: a found imposter's scored guess at the word (30 seconds, host can turn it off); 2 for naming it, and the votes lose their bonus
 - [ ] An Imposter browser check in `pnpm client:e2e`
 - [ ] **Gate:** you play Imposter with a few people in one room (the card on real touch screens, the countdown, the reveal)
 

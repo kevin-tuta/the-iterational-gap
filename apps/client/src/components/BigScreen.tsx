@@ -193,7 +193,7 @@ function ScreenInGame({ room }: { room: UseRoom }) {
     case "imposterRound":
       return <BigImposterRound view={view} serverNow={serverNow} />;
     case "imposterResult":
-      return <BigImposterResult view={view} onNext={isScreenHost(view) ? room.imposterNext : null} />;
+      return <BigImposterResult view={view} onNext={isScreenHost(view) ? room.imposterNext : null} serverNow={serverNow} />;
     case "bluffWrite":
       return <BigBluffWrite view={view} serverNow={serverNow} />;
     case "bluffVote":

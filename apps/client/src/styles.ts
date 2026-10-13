@@ -514,6 +514,14 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .imp-card-word{font-size:clamp(24px,7vw,36px);font-weight:800;line-height:1.15;overflow-wrap:anywhere}
 .imp-card-front.imposter .imp-card-word{color:var(--c-danger);text-transform:uppercase;letter-spacing:.04em}
 
+/* imposter: the word grid (four by four) */
+.imp-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.imp-grid-word{width:100%;min-height:44px;display:grid;place-items:center;padding:4px;border-radius:8px;border:1px solid var(--c-line);background:var(--c-panel);font:inherit;color:inherit;font-size:13px;font-weight:600;line-height:1.15;text-align:center;overflow-wrap:anywhere;hyphens:auto}
+.imp-grid-word.pick{border-color:var(--c-accent);background:var(--c-accent-soft)}
+.imp-guess{display:flex;flex-direction:column;gap:10px}
+.imp-grid.big{gap:clamp(6px,.7vw,14px)}
+.imp-grid.big .imp-grid-word{min-height:clamp(44px,6vh,90px);font-size:clamp(15px,1.7vw,34px)}
+
 /* imposter: the vote */
 .imp-first{text-align:center;font-weight:700;font-size:17px}
 .imp-vote-block{display:flex;flex-direction:column;gap:10px}

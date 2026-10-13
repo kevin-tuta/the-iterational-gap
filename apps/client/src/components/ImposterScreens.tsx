@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { IMPOSTER, type PlayerId, type ScoreLine } from "@dtg/protocol";
+import { useTimeLeft } from "../game-hooks.js";
 import { hostOf, isHost, playerName, screenHosts, type RoomView } from "../room-state.js";
 import { S } from "../strings.js";
 import type { UseRoom } from "../use-room.js";
@@ -36,6 +37,25 @@ function Footer({ onLeave, children }: { onLeave: () => void; children?: ReactNo
         <ConfirmButton className="linkish centered" label={leaveLabel} armedLabel={S.lobby.leaveConfirm} onConfirm={onLeave} />
       </div>
     </>
+  );
+}
+
+/** A topic card's sixteen words. With `onPick`, each is a button (the found imposter's guess). */
+function WordGrid({ words, onPick, big }: { words: readonly string[]; onPick?: (word: string) => void; big?: boolean }) {
+  return (
+    <ul className={`imp-grid${big ? " big" : ""}`} aria-label={S.imposter.gridTitle}>
+      {words.map((w) => (
+        <li key={w}>
+          {onPick ? (
+            <button type="button" className="imp-grid-word pick" aria-label={S.imposter.guessWord(w)} onClick={() => onPick(w)}>
+              {w}
+            </button>
+          ) : (
+            <span className="imp-grid-word">{w}</span>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -239,6 +259,7 @@ export function ImposterRoundScreen({ room, onLeave }: { room: UseRoom; onLeave:
       ) : (
         <p className="muted">{S.imposter.watching}</p>
       )}
+      {r.grid ? <WordGrid words={r.grid} /> : null}
       <p className="imp-first">{r.starter === me ? S.imposter.firstClueYou : S.imposter.firstClue(playerName(view, r.starter))}</p>
 
       {dealt ? (
@@ -303,6 +324,27 @@ function resultHeadline(view: RoomView, res: Result): string {
   if (res.left) return S.imposter.left(name);
   if (res.found) return you ? S.imposter.foundYou : S.imposter.found(name);
   return you ? S.imposter.revealedYou : S.imposter.revealed(name);
+}
+
+/** With a word grid, once the imposter is found: their one guess at the word, as it stands. `onGuess` is the imposter's own phone. */
+function GuessBlock({ view, res, onGuess, big }: { view: RoomView; res: Result; onGuess?: (word: string) => void; big?: boolean }) {
+  const g = res.guess;
+  if (!g || res.imposter === null) return null;
+  const name = playerName(view, res.imposter);
+  const mine = res.imposter === view.you;
+  if (g.state === "pending") {
+    return mine && onGuess && res.grid ? (
+      <section className="imp-guess">
+        <p className="imp-first">{S.imposter.guessYours}</p>
+        <WordGrid words={res.grid} onPick={onGuess} />
+      </section>
+    ) : (
+      <p className={big ? "big-status" : "imp-first"}>{S.imposter.guessWait(name)}</p>
+    );
+  }
+  const word = res.word ?? "";
+  const line = g.state === "right" ? (mine ? S.imposter.guessRightYou(word) : S.imposter.guessRight(name, word)) : g.said !== null ? S.imposter.guessWrong(name, g.said, word) : S.imposter.guessNone(name, word);
+  return <p className={big ? "big-status" : "imp-first"}>{line}</p>;
 }
 
 /** Who got how many votes, and from whom, most first. */
@@ -376,7 +418,7 @@ function ResultBody({ view, res, big }: { view: RoomView; res: Result; big?: boo
           {S.imposter.scoresTitle}
         </h2>
         <ScoreList view={view} scores={res.scores} big={big ?? false} />
-        <p className="muted small scoring-note">{S.imposter.scoringNote}</p>
+        <p className="muted small scoring-note">{res.grid ? S.imposter.scoringNoteGrid : S.imposter.scoringNote}</p>
       </section>
     </div>
   );
@@ -390,11 +432,18 @@ export function ImposterResultScreen({ room, onLeave }: { room: UseRoom; onLeave
   if (!res) return <main className="page game" />;
   return (
     <main className="page game">
-      <GameHeader label={`${S.imposter.roundOf(res.round + 1, res.totalRounds)} · ${res.category}`} title={resultHeadline(view, res)} serverNow={room.serverNow} />
+      <GameHeader
+        label={`${S.imposter.roundOf(res.round + 1, res.totalRounds)} · ${res.category}`}
+        title={resultHeadline(view, res)}
+        deadline={res.guess?.state === "pending" ? res.guess.deadline : null}
+        totalMs={IMPOSTER.guessSeconds * 1000}
+        serverNow={room.serverNow}
+      />
+      <GuessBlock view={view} res={res} onGuess={room.imposterGuess} />
       <ResultBody view={view} res={res} />
       <Footer onLeave={onLeave}>
         {isHost(view) ? (
-          <button type="button" className="btn primary big" onClick={room.imposterNext}>
+          <button type="button" className="btn primary big" disabled={res.guess?.state === "pending"} onClick={room.imposterNext}>
             {res.last ? S.imposter.toResults : S.imposter.next}
           </button>
         ) : (
@@ -421,7 +470,7 @@ function finalHeadline(view: RoomView, results: Results): string {
 }
 
 const outcome = (r: Results["rounds"][number]): string =>
-  r.left ? S.imposter.outcomes.left : r.found ? S.imposter.outcomes.found : r.revealed ? S.imposter.outcomes.revealed : S.imposter.outcomes.escaped;
+  r.left ? S.imposter.outcomes.left : r.guess === "right" ? S.imposter.outcomes.guessed : r.found ? S.imposter.outcomes.found : r.revealed ? S.imposter.outcomes.revealed : S.imposter.outcomes.escaped;
 
 /** The final scores, and every round laid open: its word, its imposter and how it went. */
 function FinalBody({ view, results, big }: { view: RoomView; results: Results; big?: boolean }) {
@@ -529,6 +578,7 @@ export function BigImposterRound({ view, serverNow }: { view: RoomView; serverNo
         <h1 className="big-title">{r.category}</h1>
       </div>
       <p className="big-status">{S.imposter.firstClue(playerName(view, r.starter))}</p>
+      {r.grid ? <WordGrid words={r.grid} big /> : null}
       <ul className="imp-big-players">
         {r.players.map((p) => {
           const votes = votesFor(p);
@@ -560,14 +610,23 @@ export function BigImposterRound({ view, serverNow }: { view: RoomView; serverNo
   );
 }
 
-export function BigImposterResult({ view, onNext }: { view: RoomView; onNext: (() => void) | null }) {
+/** Seconds left for the found imposter's guess, for the big screen (which has no timer ring on this page). */
+function GuessClock({ deadline, serverNow }: { deadline: number | null; serverNow: () => number }) {
+  const left = useTimeLeft(deadline, serverNow);
+  return left === null ? null : <span className="big-status">{Math.ceil(left / 1000)}s</span>;
+}
+
+export function BigImposterResult({ view, onNext, serverNow }: { view: RoomView; onNext: (() => void) | null; serverNow: () => number }) {
   const res = view.imposter?.result;
   if (!res) return <main className="big-game" />;
+  const pending = res.guess?.state === "pending";
   return (
     <main className="big-game">
       <header className="big-head">
         <span className="big-label">{`${S.imposter.roundOf(res.round + 1, res.totalRounds)} · ${res.category}`}</span>
-        {onNext ? (
+        {pending ? (
+          <GuessClock deadline={res.guess?.deadline ?? null} serverNow={serverNow} />
+        ) : onNext ? (
           <button type="button" className="btn primary big-next" onClick={onNext}>
             {res.last ? S.imposter.toResults : S.imposter.next}
           </button>
@@ -576,6 +635,8 @@ export function BigImposterResult({ view, onNext }: { view: RoomView; onNext: ((
         )}
       </header>
       <h1 className="big-title">{resultHeadline(view, res)}</h1>
+      <GuessBlock view={view} res={res} big />
+      {pending && res.grid ? <WordGrid words={res.grid} big /> : null}
       <ResultBody view={view} res={res} big />
     </main>
   );

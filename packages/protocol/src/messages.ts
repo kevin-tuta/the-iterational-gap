@@ -24,7 +24,7 @@ import { THINGS, ThingsEventSchema } from "./things.js";
 import { TileSchema, TilesGridSchema, TilesRefusalSchema } from "./tiles.js";
 
 /** Bump on any incompatible change. A client on an older version is asked to refresh. */
-export const PROTOCOL_VERSION = 9;
+export const PROTOCOL_VERSION = 10;
 
 const v = z.literal(PROTOCOL_VERSION);
 const msg = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
@@ -82,6 +82,8 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   msg("imposterEnd", { end: z.boolean() }),
   /** Imposter, after a round the imposter got away with: every phone has this button, and only the imposter's does anything. */
   msg("imposterReveal", {}),
+  /** Imposter, with a word grid: the found imposter names the word they think was the secret one. */
+  msg("imposterGuess", { word: z.string().max(IMPOSTER.wordMax) }),
   /** Imposter: the host moves on from a round's result to the next round, or to the final results. */
   msg("imposterNext", {}),
   /** Letter Probe, before play: this player's secret word and the dots to put before and after it. It can be sent again to change it. */
@@ -243,6 +245,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     vote: PlayerIdSchema.nullable(),
     /** Votes per player so far: only to big screens, and only when the host has turned it on. */
     tally: z.array(z.object({ player: PlayerIdSchema, votes: z.number().int().min(0) })).nullable(),
+    /** With a word grid: the topic card's words, one of which is the secret word. */
+    grid: z.array(z.string()).nullable(),
   }),
   /**
    * Imposter: a round's result. `imposter` and `points` stay null while the imposter is unknown (not found
@@ -262,6 +266,14 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     scores: z.array(ScoreLineSchema),
     /** This was the last round: the host moves on to the final results. */
     last: z.boolean(),
+    grid: z.array(z.string()).nullable(),
+    /**
+     * With a word grid, when the imposter was found: their guess at the secret word. While it is pending
+     * the round's points are held back; `deadline` is when the guess runs out, `said` what they named.
+     */
+    guess: z.object({ state: z.enum(["pending", "right", "wrong"]), said: z.string().nullable(), deadline: z.number().nullable() }).nullable(),
+    /** The secret word, once a guess at it has been made (or has run out). */
+    word: z.string().nullable(),
   }),
   /** Imposter: the game is over. Every round is laid open, with the full scores. */
   msg("imposterResults", {
@@ -273,6 +285,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
       found: z.boolean(),
       revealed: z.boolean(),
       left: z.boolean(),
+      /** With a word grid: whether the found imposter named the word. */
+      guess: z.enum(["right", "wrong"]).nullable(),
       votes: z.array(z.object({ voter: PlayerIdSchema, target: PlayerIdSchema })),
       points: z.array(ScoreLineSchema),
     })),

@@ -185,6 +185,11 @@ export interface ImposterRoundState {
   /** The imposter left the room, which ended the round with no points. */
   left: boolean;
   points: Record<PlayerId, number>;
+  /** Word-grid mode: the topic card's sixteen words. */
+  grid?: string[];
+  /** Word-grid mode, when the imposter was found: their guess at the word, and what they named. */
+  guess?: "pending" | "right" | "wrong";
+  said?: string | null;
 }
 
 /** Imposter: players write a pool of words, then each round draws one and deals everyone a card. */
@@ -206,6 +211,9 @@ export interface ImposterState {
   written: Record<PlayerId, number>;
   pool: ImposterWord[];
   history: ImposterRoundState[];
+  /** Word-grid mode: topic cards still to deal (indexes, shuffled; taken from the end), and whether a found imposter gets a guess. */
+  topics?: number[];
+  guessOn?: boolean;
 }
 
 /** The word tile game: each player races to fit all their tiles into their own grid of words. */

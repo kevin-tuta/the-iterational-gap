@@ -370,6 +370,20 @@ export const RULES: readonly Rule[] = [
   },
   {
     game: "imposter",
+    id: "imp-grid",
+    title: "The word grid",
+    text: [
+      "With Word grid chosen, nobody writes words. Each round the game deals a topic card of 16 words, shown to everyone, and the secret word is one of them. The imposter sees the grid too, but not which word.",
+      "Anyone can be the imposter, drawn at random every round.",
+      "If the host allows it, an imposter who is found gets one guess at the secret word, with 30 seconds to pick it from the grid. Nobody scores until the guess is made.",
+      "An imposter who names the word scores 2 points, and the votes that found them score 1 each instead of 2. A wrong guess, or none in time, is scored as an imposter found.",
+    ],
+    house: "This is how The Chameleon plays. There the word is picked out with dice and a code card; here the room picks it.",
+    option: "Only when the host chooses Word grid; the guess can be turned off",
+    words: "chameleon sixteen topic card grid guess name word caught escape",
+  },
+  {
+    game: "imposter",
     id: "imp-categories",
     title: "Categories",
     text: [
@@ -405,7 +419,7 @@ export const RULES: readonly Rule[] = [
     title: "Clues, and the imposter's guess",
     text: [
       "Clues are given out loud. The room names one player at random to give the first clue; after that the table decides how to go round and how many clues to give. The app does not take or check clues.",
-      "The imposter may guess the word out loud whenever the table allows it. The app does not record the guess and it scores nothing.",
+      "The imposter may guess the word out loud whenever the table allows it. With players' own words the app does not record the guess and it scores nothing; with a word grid, a found imposter can be given a scored guess.",
     ],
     house: "Many versions let a caught imposter win by guessing the word. Here the guess is the table's business: play it however you like, but it doesn't change the scores.",
     words: "talk speak hint first starter order guess word steal out loud",

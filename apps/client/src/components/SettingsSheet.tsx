@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { BLUFF, THINGS, IMPOSTER, IMPOSTER_CATEGORIES, IMPOSTER_CATEGORY_MODES, LIMITS, PROMPT_PACKS, imposterWordsEach, type GameId, type PromptSource, type Settings, type VotingMode } from "@dtg/protocol";
+import { BLUFF, THINGS, IMPOSTER, IMPOSTER_CATEGORIES, IMPOSTER_CATEGORY_MODES, IMPOSTER_SOURCES, LIMITS, PROMPT_PACKS, imposterWordsEach, type GameId, type PromptSource, type Settings, type VotingMode } from "@dtg/protocol";
 import { botCount, leadingGamesOf, playingPlayers, presentPlayers, type RoomView } from "../room-state.js";
 import { S } from "../strings.js";
 import { Icon } from "./Icon.js";
@@ -68,12 +68,17 @@ function ImposterSettings({ s, playing, onChange }: { s: Settings; playing: numb
   const off = new Set(s.imposterCategoriesOff);
   const on = IMPOSTER_CATEGORIES.filter((c) => !off.has(c));
   const atMin = on.length <= IMPOSTER.minCategories;
+  // With a word grid the room deals the words, so there are no categories to choose.
+  const grid = s.imposterSource === "grid";
   const toggle = (category: string, keep: boolean): void => {
     if (!keep && atMin) return;
     onChange({ imposterCategoriesOff: IMPOSTER_CATEGORIES.filter((c) => (c === category ? !keep : off.has(c))) });
   };
   return (
     <>
+      <Segmented label={S.settings.imposterSourceLabel} options={IMPOSTER_SOURCES} names={S.settings.imposterSources} value={s.imposterSource} onPick={(imposterSource) => onChange({ imposterSource })} />
+      <p className="muted small">{S.settings.imposterSourceHint[s.imposterSource]}</p>
+
       <Section title={S.settings.imposterRoundsLabel}>
         <Stepper
           label={S.settings.imposterRounds(s.imposterRounds)}
@@ -82,18 +87,30 @@ function ImposterSettings({ s, playing, onChange }: { s: Settings; playing: numb
           onLess={s.imposterRounds > IMPOSTER.minRounds ? () => onChange({ imposterRounds: s.imposterRounds - 1 }) : null}
           onMore={s.imposterRounds < IMPOSTER.maxRounds ? () => onChange({ imposterRounds: s.imposterRounds + 1 }) : null}
         />
-        <p className="muted small">{S.settings.imposterRoundsHint(imposterWordsEach(s.imposterRounds, Math.max(3, playing)))}</p>
+        <p className="muted small">{grid ? S.settings.imposterRoundsGridHint : S.settings.imposterRoundsHint(imposterWordsEach(s.imposterRounds, Math.max(3, playing)))}</p>
       </Section>
 
-      <Segmented
-        label={S.settings.imposterCategoriesLabel}
-        options={IMPOSTER_CATEGORY_MODES}
-        names={S.settings.imposterCategoryModes}
-        value={s.imposterCategories}
-        onPick={(imposterCategories) => onChange({ imposterCategories })}
-      />
-      <p className="muted small">{S.settings.imposterCategoriesHint[s.imposterCategories]}</p>
-      {s.imposterCategories === "list" ? (
+      {grid ? (
+        <label className="toggle-row">
+          <span className="grow">
+            <span className="toggle-title">{S.settings.imposterGuessLabel}</span>
+            <span className="muted small block">{S.settings.imposterGuessHint}</span>
+          </span>
+          <input type="checkbox" role="switch" className="switch" checked={s.imposterGuess} onChange={(e) => onChange({ imposterGuess: e.target.checked })} />
+        </label>
+      ) : (
+        <>
+          <Segmented
+            label={S.settings.imposterCategoriesLabel}
+            options={IMPOSTER_CATEGORY_MODES}
+            names={S.settings.imposterCategoryModes}
+            value={s.imposterCategories}
+            onPick={(imposterCategories) => onChange({ imposterCategories })}
+          />
+          <p className="muted small">{S.settings.imposterCategoriesHint[s.imposterCategories]}</p>
+        </>
+      )}
+      {!grid && s.imposterCategories === "list" ? (
         <div className="imp-list">
           <div className="row">
             <span className="grow small">{S.settings.imposterListLabel(on.length, IMPOSTER_CATEGORIES.length)}</span>
