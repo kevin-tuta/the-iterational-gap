@@ -1,4 +1,4 @@
-import type { Avatar, Drawing, Emoji, GameId, GeoBox, LatLon, MapContinent, MapKind, MindEvent, Phase, PlayerId, ProbeEvent, Reaction, Settings, StepId, ThingsEvent, Tile, TileCell } from "@dtg/protocol";
+import type { Avatar, CodesClue, CodesEvent, CodesKind, CodesTeam, CodesTurn, Drawing, Emoji, GameId, GeoBox, LatLon, MapContinent, MapKind, MindEvent, Phase, PlayerId, ProbeEvent, Reaction, Settings, StepId, ThingsEvent, Tile, TileCell } from "@dtg/protocol";
 
 /**
  * The whole room state. Plain JSON (no Maps, Sets or classes) so an adapter can persist it
@@ -51,8 +51,32 @@ export interface RoomState {
   map?: MapState | null;
   /** In Sync's state while a game of it is being played or its results are showing. */
   mind?: MindState | null;
+  /** Cover Names' state while a game of it is being played or its results are showing. */
+  codes?: CodesState | null;
   /** Testing bots: what each bot will do next and when (absent in rooms saved before bots existed). */
   bots?: BotsState;
+}
+
+/** Cover Names: two teams, a table of words, and whose turn it is. */
+export interface CodesState {
+  teams: Record<PlayerId, CodesTeam>;
+  spymaster: Record<CodesTeam, PlayerId | null>;
+  /** The words on the table, what each one is, and whether it has been picked. Empty until play starts. */
+  words: string[];
+  key: CodesKind[];
+  shown: boolean[];
+  turn: CodesTeam;
+  stage: "clue" | "guess";
+  clue: CodesClue | null;
+  /** Picks the team has left this turn (one more than the clue's number to start with), and how many it has made. */
+  picksLeft: number;
+  picksMade: number;
+  /** Seconds for a clue, and for the guessing (0 is no clock): the host's setting when the game started. */
+  turnSeconds: number;
+  turns: CodesTurn[];
+  seq: number;
+  last: CodesEvent | null;
+  over: { winner: CodesTeam; reason: "found" | "assassin" | "left" } | null;
 }
 
 /** In Sync: hands of numbered cards, played in rising order one level at a time. */
@@ -118,6 +142,8 @@ export interface MapState {
   /** Seconds to pin once the map has opened, and how long the prompt shows alone first. */
   seconds: number;
   pauseMs: number;
+  /** A quick pin earns a bonus (the host's setting when the game started). */
+  speedBonus?: boolean;
   /** How fast points fall away with distance, and the map every round opens on, for the continents in play. */
   scaleKm: number;
   view: GeoBox;

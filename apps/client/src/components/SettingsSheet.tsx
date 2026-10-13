@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { BLUFF, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, mindLevels, mindLives, PATCH, PATCH_GRIDS, THINGS, IMPOSTER, IMPOSTER_CATEGORIES, IMPOSTER_CATEGORY_MODES, IMPOSTER_SOURCES, LIMITS, PROMPT_PACKS, imposterWordsEach, type GameId, type PromptSource, type Settings, type VotingMode } from "@dtg/protocol";
+import { BLUFF, CODES, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, mindLevels, mindLives, PATCH, PATCH_GRIDS, THINGS, IMPOSTER, IMPOSTER_CATEGORIES, IMPOSTER_CATEGORY_MODES, IMPOSTER_SOURCES, LIMITS, PROMPT_PACKS, imposterWordsEach, type GameId, type PromptSource, type Settings, type VotingMode } from "@dtg/protocol";
 import { botCount, leadingGamesOf, playingPlayers, presentPlayers, type RoomView } from "../room-state.js";
 import { S } from "../strings.js";
 import { Icon } from "./Icon.js";
@@ -293,6 +293,17 @@ export function SettingsSheet(props: { view: RoomView; onChange: (s: Partial<Set
             />
             <p className="muted small">{S.settings.thingsRoundsHint}</p>
           </Section>
+        ) : game === "codes" ? (
+          <>
+            <Segmented
+              label={S.settings.codesClockLabel}
+              options={CODES.turnSeconds.map(String)}
+              names={S.settings.codesClocks}
+              value={String(CODES.turnSeconds.reduce((best, o) => (Math.abs(o - s.codesTurnSeconds) < Math.abs(best - s.codesTurnSeconds) ? o : best), CODES.turnSeconds[0]))}
+              onPick={(v) => onChange({ codesTurnSeconds: Number(v) })}
+            />
+            <p className="muted small">{S.settings.codesClockHint}</p>
+          </>
         ) : game === "mind" ? (
           <>
             <Segmented
@@ -337,6 +348,13 @@ export function SettingsSheet(props: { view: RoomView; onChange: (s: Partial<Set
               />
               <p className="muted small">{S.settings.mapPauseHint}</p>
             </Section>
+            <label className="toggle-row">
+              <span className="grow">
+                <span className="toggle-title">{S.settings.mapSpeedLabel}</span>
+                <span className="muted small block">{S.settings.mapSpeedHint}</span>
+              </span>
+              <input type="checkbox" role="switch" className="switch" checked={s.mapSpeedBonus} onChange={(e) => onChange({ mapSpeedBonus: e.target.checked })} />
+            </label>
           </>
         ) : game === "patch" ? (
           <>

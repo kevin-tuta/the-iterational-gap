@@ -698,6 +698,10 @@ map. For a country, anywhere inside is on the spot, and a miss is measured to th
 Speed adds up to 100 more, scaled by closeness, so accuracy outweighs speed and a fast wild guess earns
 nothing. (It began at 200; in the first test a bot 140 km outside Uruguay then beat a slow pin inside it.)
 
+**The speed bonus can be switched off** (`mapSpeedBonus`, on by default). Off, a pin scores on distance alone;
+the time to pin still applies, and a pin placed but not handed in at the deadline still counts. The protocol
+went to version 15 for the new setting.
+
 **A round.** The prompt shows alone for `mapPauseSeconds` (0 to 10, default 2), then the map opens and the
 clock starts; the pause is the room's `openAt`, so every device opens together. The map always opens zoomed
 out: on the world, or on the continent when only one is in play (asked and left standing: say if the world
@@ -767,3 +771,44 @@ them): nothing times a hand out.
 lowest card, give or take a fifth, so they are sometimes early. They agree to any throwing star.
 
 **Not yet:** sounds, a ready-up before each level (the host deals), and a look at how it feels on mobile data.
+
+## Cover Names
+
+**The game is Codenames under a working name** (`codes` in the code; "Cover Names" on screen is a
+placeholder). The rules are the board game's; the word list (`core/lib/codes/words.ts`, about 400 everyday
+nouns of up to nine letters) was written for this game. The protocol went to version 14.
+
+**Teams are dealt, then open to change.** Starting the game deals two even teams at random, each with a
+spymaster picked at random, so a room can go straight on. Until the host starts play (a new `codesTeams`
+phase), anyone can change sides or take or leave the spymaster's seat, and the host can shuffle. Play needs
+a spymaster and at least one guesser a side, so 4 players is the minimum; 12 is the most.
+
+**A pick is a held press, not a tap.** A guesser holds a word for 0.8 seconds and the card fills as they do;
+letting go early does nothing. One slip can lose this game (the assassin), so a plain tap was too easy, and
+a second teammate confirming would have stalled a team of one guesser. From a keyboard or a screen reader a
+first press arms the word and a second picks it. The room itself takes any pick from any guesser on the
+team whose turn it is.
+
+**Who sees the key.** `codesBoard` goes to each connection separately: a spymaster's copy carries what every
+word is, and everyone else's does not, the big screen included, until the game is over. On a spymaster's
+phone each word has a band of its colour and a shape (a diamond for red, a disc for blue, a cross for the
+assassin), so it does not rest on colour alone.
+
+**A clue is checked for what the room can check:** that it is one word (letters, with a hyphen or an
+apostrophe inside), and that it is not a word still face down on the table. Whether a clue is otherwise fair
+is left to the players, as at a table. The number is 1 to 9; the board game's clues of zero and of no limit
+are left out. The team may pick one more word than the number.
+
+**Turns.** A pick of the team's own word lets it go on; a bystander or the other team's word ends the turn
+(and the other team's word counts for them, which can win them the game); the assassin loses at once. Any
+guesser can end the turn after at least one pick. There is no clock unless the host sets one (60 to 180
+seconds, for the clue and again for the guessing); when it runs out the turn passes.
+
+**Coming and going.** A late joiner goes straight onto the smaller team as a guesser, since there is nothing
+to wait for. If a spymaster leaves, a teammate picked at random takes the seat; a team left with one player
+can't go on and the other wins.
+
+**Bots** give stock clues, and usually pick one of their team's words (they peek, so that a game against
+bots ends).
+
+**Not yet:** the co-operative two-player game, a log of past clues on the big screen, and sounds.

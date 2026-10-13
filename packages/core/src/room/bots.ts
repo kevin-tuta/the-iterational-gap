@@ -5,6 +5,7 @@ import type { Rng } from "../shared/rng.js";
 import type { BotsState, PlayerState, RoomState } from "../shared/types.js";
 import { assignmentOf, chainById, latestText, matchInfo, storySteps, taskFor } from "../shared/view.js";
 import { bluffBotMove, bluffBotTask } from "./bluff-bot.js";
+import { codesBotMove, codesBotTask } from "./codes-bot.js";
 import { imposterBotMove, imposterBotTask } from "./imposter-bot.js";
 import { mapBotMove, mapBotTask } from "./map-bot.js";
 import { mindBotMove, mindBotTask } from "./mind-bot.js";
@@ -48,6 +49,7 @@ function pendingTask(state: RoomState, bot: PlayerState): { key: string; min: nu
   if (state.patch) return patchBotTask(state, bot);
   if (state.map) return mapBotTask(state, bot);
   if (state.mind) return mindBotTask(state, bot);
+  if (state.codes) return codesBotTask(state, bot);
   const game = state.game;
   if (!game) return null;
   if ((state.phase === "prompts" || state.phase === "draw" || state.phase === "guess") && game.roundOpen) {
@@ -127,6 +129,7 @@ export function botMessage(state: RoomState, bot: PlayerState, rng: Rng): Client
   if (state.patch) return patchBotMove(state, bot, rng, botDoodle);
   if (state.map) return mapBotMove(state, bot, rng);
   if (state.mind) return mindBotMove(state, bot);
+  if (state.codes) return codesBotMove(state, bot, rng);
   const game = state.game;
   if (!game) return null;
   const task = taskFor(state, bot.id);

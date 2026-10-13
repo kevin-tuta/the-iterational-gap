@@ -174,6 +174,14 @@ export interface MindView {
 
 const emptyMind = (): MindView => ({ hand: null, state: null, level: null, results: null });
 
+/** Cover Names as this device sees it: the teams while they are picked, then the table. */
+export interface CodesView {
+  setup: Body<"codesSetup"> | null;
+  board: Body<"codesBoard"> | null;
+}
+
+const emptyCodes = (): CodesView => ({ setup: null, board: null });
+
 const emptyPatch = (): PatchView => ({ prompts: null, turn: null, edges: {}, sheet: null, squares: {}, voting: null, score: null, results: null });
 
 const emptyImposter = (): ImposterView => ({ writing: null, card: null, round: null, result: null, results: null });
@@ -229,6 +237,8 @@ export interface RoomView {
   map: MapView | null;
   /** In Sync, while one is being played or its results are showing. */
   mind: MindView | null;
+  /** Cover Names, while one is being played or its results are showing. */
+  codes: CodesView | null;
   /** Every story step seen this game (for the favourite vote and results) and every author unmasked. */
   seenSteps: Record<StepId, StoryStep>;
   authors: Record<StepId, PlayerId | null>;
@@ -267,6 +277,7 @@ export function initialView(): RoomView {
     patch: null,
     map: null,
     mind: null,
+    codes: null,
     seenSteps: {},
     authors: {},
     emoji: null,
@@ -339,6 +350,7 @@ function applyMessage(state: RoomView, m: ServerMessage): RoomView {
       if (m.phase === "lobby" || m.game !== "patch") next.patch = null;
       if (m.phase === "lobby" || m.game !== "map") next.map = null;
       if (m.phase === "lobby" || m.game !== "mind") next.mind = null;
+      if (m.phase === "lobby" || m.game !== "codes") next.codes = null;
       return next;
     }
     case "imposterWriting": {
@@ -369,6 +381,10 @@ function applyMessage(state: RoomView, m: ServerMessage): RoomView {
       return { ...state, things: { ...emptyThings(), reveal: m } };
     case "thingsResults":
       return { ...state, things: { ...(state.things ?? emptyThings()), results: m } };
+    case "codesSetup":
+      return { ...state, codes: { ...emptyCodes(), setup: m } };
+    case "codesBoard":
+      return { ...state, codes: { ...emptyCodes(), board: m } };
     case "mindHand":
       return { ...state, mind: { ...(state.mind ?? emptyMind()), hand: m } };
     case "mindState":

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
-import type { Drawing, Emoji, GameId, PlayerId, Reaction, Settings, StepId, TileCell } from "@dtg/protocol";
+import type { CodesTeam, Drawing, Emoji, GameId, PlayerId, Reaction, Settings, StepId, TileCell } from "@dtg/protocol";
 import { lookupRoom, roomSocketUrl } from "./api.js";
 import { RoomConnection } from "./net/connection.js";
 import { initialView, roomReducer, type RoomView } from "./room-state.js";
@@ -47,6 +47,14 @@ export interface RoomActions {
   mindPlay(level: number): void;
   mindStar(on: boolean): void;
   mindNext(): void;
+  /** Cover Names: join a team, take or leave the spymaster's seat, shuffle the teams, start play, give a clue, pick a word, end the turn. */
+  codesTeam(team: CodesTeam): void;
+  codesSpymaster(on: boolean): void;
+  codesShuffle(): void;
+  codesBegin(): void;
+  codesClue(word: string, count: number): void;
+  codesGuess(card: number): void;
+  codesPass(): void;
   /** Checks this device's clock against the room's again. */
   resyncClock(): void;
   updateSettings(settings: Partial<Settings>): void;
@@ -196,6 +204,13 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
   const mindStar = useCallback((on: boolean) => void send({ type: "mindStar", on }), [send]);
   const mindNext = useCallback(() => void send({ type: "mindNext" }), [send]);
   const resyncClock = useCallback(() => connRef.current?.resync(), []);
+  const codesTeam = useCallback((team: CodesTeam) => void send({ type: "codesTeam", team }), [send]);
+  const codesSpymaster = useCallback((on: boolean) => void send({ type: "codesSpymaster", on }), [send]);
+  const codesShuffle = useCallback(() => void send({ type: "codesShuffle" }), [send]);
+  const codesBegin = useCallback(() => void send({ type: "codesBegin" }), [send]);
+  const codesClue = useCallback((word: string, count: number) => void send({ type: "codesClue", word, count }), [send]);
+  const codesGuess = useCallback((card: number) => void send({ type: "codesGuess", card }), [send]);
+  const codesPass = useCallback(() => void send({ type: "codesPass" }), [send]);
   const updateSettings = useCallback((settings: Partial<Settings>) => void send({ type: "updateSettings", settings }), [send]);
   const addBot = useCallback(() => void send({ type: "addBot" }), [send]);
   const removeBots = useCallback(() => void send({ type: "removeBots" }), [send]);
@@ -262,6 +277,13 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
     mindStar,
     mindNext,
     resyncClock,
+    codesTeam,
+    codesSpymaster,
+    codesShuffle,
+    codesBegin,
+    codesClue,
+    codesGuess,
+    codesPass,
     updateSettings,
     addBot,
     removeBots,

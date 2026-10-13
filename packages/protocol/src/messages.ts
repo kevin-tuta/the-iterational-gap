@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { DrawingSchema } from "./drawing.js";
 import { BLUFF } from "./bluff.js";
+import { CODES, CodesClueSchema, CodesEventSchema, CodesKindSchema, CodesTeamSchema, CodesTurnSchema } from "./codes.js";
 import { GameIdSchema } from "./games.js";
 import { IMPOSTER } from "./imposter.js";
 import { PROBE, ProbeAskSchema, ProbeEventSchema } from "./probe.js";
@@ -27,7 +28,7 @@ import { THINGS, ThingsEventSchema } from "./things.js";
 import { TileSchema, TilesGridSchema, TilesRefusalSchema } from "./tiles.js";
 
 /** Bump on any incompatible change. A client on an older version is asked to refresh. */
-export const PROTOCOL_VERSION = 13;
+export const PROTOCOL_VERSION = 15;
 
 const v = z.literal(PROTOCOL_VERSION);
 const msg = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
@@ -127,6 +128,20 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   msg("mindStar", { on: z.boolean() }),
   /** In Sync: the host deals the next level. */
   msg("mindNext", {}),
+  /** Cover Names, while teams are picked: join a team. */
+  msg("codesTeam", { team: CodesTeamSchema }),
+  /** Cover Names, while teams are picked: be your team's spymaster (or stop being it). */
+  msg("codesSpymaster", { on: z.boolean() }),
+  /** Cover Names, while teams are picked: the host deals the teams and spymasters again at random. */
+  msg("codesShuffle", {}),
+  /** Cover Names: the host starts play with the teams as they stand. */
+  msg("codesBegin", {}),
+  /** Cover Names, a spymaster on their turn: a one-word clue and how many words it points at. */
+  msg("codesClue", { word: z.string().max(CODES.clueMax), count: z.number().int().min(1).max(CODES.maxCount) }),
+  /** Cover Names, a guesser on their team's turn: pick this word. */
+  msg("codesGuess", { card: z.number().int().min(0).max(CODES.size - 1) }),
+  /** Cover Names, a guesser on their team's turn, after at least one pick: stop there. */
+  msg("codesPass", {}),
   /** Testing: the host adds a computer player to the lobby (it prompts, draws, guesses and votes by itself). */
   msg("addBot", {}),
   /** Testing: the host removes every computer player from the lobby. */
@@ -549,6 +564,38 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
   /** Pinpoint: the game is over. */
   msg("mapResults", { scores: z.array(ScoreLineSchema) }),
   /** In Sync, to one player: the cards in their hand, lowest first. */
+  /** Cover Names, while teams are picked. */
+  msg("codesSetup", {
+    teams: z.array(z.object({ player: PlayerIdSchema, team: CodesTeamSchema })),
+    spymasters: z.object({ red: PlayerIdSchema.nullable(), blue: PlayerIdSchema.nullable() }),
+    /** Both teams have a spymaster and someone to guess, so the host may start. */
+    canBegin: z.boolean(),
+  }),
+  /**
+   * Cover Names: the table. `shown[i]` is what word i turned out to be, or null while it is face down.
+   * `key` is what every word is: only spymasters get it, until the game is over.
+   */
+  msg("codesBoard", {
+    words: z.array(z.string()),
+    shown: z.array(CodesKindSchema.nullable()),
+    key: z.array(CodesKindSchema).nullable(),
+    teams: z.array(z.object({ player: PlayerIdSchema, team: CodesTeamSchema })),
+    spymasters: z.object({ red: PlayerIdSchema.nullable(), blue: PlayerIdSchema.nullable() }),
+    /** Whose turn it is, and whether they are waiting on a clue or guessing. */
+    turn: CodesTeamSchema,
+    stage: z.enum(["clue", "guess"]),
+    clue: CodesClueSchema.nullable(),
+    /** Picks the team has left this turn, and how many they have made. */
+    picksLeft: z.number().int().min(0),
+    picksMade: z.number().int().min(0),
+    /** Words each team still has to find. */
+    left: z.object({ red: z.number().int().min(0), blue: z.number().int().min(0) }),
+    deadline: z.number().nullable(),
+    last: CodesEventSchema.nullable(),
+    turns: z.array(CodesTurnSchema),
+    /** Set when the game is over: who won, and how. */
+    over: z.object({ winner: CodesTeamSchema, reason: z.enum(["found", "assassin", "left"]) }).nullable(),
+  }),
   msg("mindHand", { level: z.number().int().min(1), cards: z.array(z.number().int()) }),
   /** In Sync, to everyone: the table. Nobody is told what anyone else holds, only how many. */
   msg("mindState", {

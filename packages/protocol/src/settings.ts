@@ -57,8 +57,12 @@ export const SettingsSchema = z.object({
   /** Pinpoint: the kinds of place asked for, and the continents they come from. */
   mapKinds: z.array(MapKindSchema).min(1).max(MAP_KINDS.length),
   mapContinents: z.array(MapContinentSchema).min(1).max(MAP_CONTINENTS.length),
+  /** Pinpoint: a quick pin earns a bonus. Off, only how close the pin is counts (the time to pin still applies). */
+  mapSpeedBonus: z.boolean(),
   /** In Sync: a higher card played up to this many milliseconds before a lower one still counts as in order. */
   mindGraceMs: z.number().int().min(0).max(500),
+  /** Cover Names: seconds for a clue, and again for the guessing (0 is no clock). */
+  codesTurnSeconds: z.number().int().min(0).max(300),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export type PromptSource = Settings["promptSource"];
@@ -93,7 +97,9 @@ export const DEFAULT_SETTINGS: Settings = {
   mapPauseSeconds: 2,
   mapKinds: [...MAP_KINDS],
   mapContinents: [...MAP_CONTINENTS],
+  mapSpeedBonus: true,
   mindGraceMs: 150,
+  codesTurnSeconds: 0,
 };
 
 /** Steps in each story (the opening prompt, then a drawing and a guess per generation). */

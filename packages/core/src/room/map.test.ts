@@ -9,7 +9,7 @@ import { Harness } from "../testing/harness.js";
 const THREE = ["a", "b", "c"];
 
 /** A room that has voted for Pinpoint and started it: the first place is up. */
-function game(names: string[] = THREE, settings: { mapRounds?: number; mapKinds?: MapKind[]; mapContinents?: MapContinent[]; mapPauseSeconds?: number } = {}, seed = 3): Harness {
+function game(names: string[] = THREE, settings: { mapRounds?: number; mapKinds?: MapKind[]; mapContinents?: MapContinent[]; mapPauseSeconds?: number; mapSpeedBonus?: boolean } = {}, seed = 3): Harness {
   const h = new Harness(seed);
   for (const n of names) h.join(n);
   h.send(names[0]!, { type: "updateSettings", settings: { mapRounds: 3, ...settings } });
@@ -192,6 +192,24 @@ describe("a round", () => {
     expect(third!.points).toBeLessThan(10);
     expect(reveal.scores[0]).toEqual({ player: id(h, "a"), points: first!.points });
     expect(reveal.last).toBe(false);
+  });
+
+  it("scores on distance alone when the host turns the speed bonus off", () => {
+    const h = game(THREE, { mapKinds: ["city"], mapSpeedBonus: false });
+    const answer = q(h);
+    h.tick(2000);
+    // An instant pin and one at the last moment, both on the spot, and a quick miss.
+    pin(h, "a", answer.lat, answer.lon);
+    pin(h, "c", answer.lat + 5, answer.lon);
+    h.tick(29_000);
+    pin(h, "b", answer.lat, answer.lon);
+    const guesses = h.last("a", "mapReveal")!.guesses;
+    expect(guesses.find((x) => x.player === id(h, "a"))).toMatchObject({ points: MAP.points, speed: 0 });
+    expect(guesses.find((x) => x.player === id(h, "b"))).toMatchObject({ points: MAP.points, speed: 0 });
+    expect(guesses.find((x) => x.player === id(h, "c"))).toMatchObject({ speed: 0 });
+    expect(guesses.find((x) => x.player === id(h, "c"))!.points).toBeLessThan(MAP.points);
+    // The time to pin still applies.
+    expect(h.last("a", "mapRound")!.deadline - h.last("a", "mapRound")!.openAt).toBe(30_000);
   });
 
   it("counts anywhere inside a country, and measures a miss to its border", () => {

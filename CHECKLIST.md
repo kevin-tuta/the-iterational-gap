@@ -250,6 +250,19 @@ Client pass:
 - [ ] Sounds for a card landing and for a mistake
 - [ ] **Gate:** you play it with a few people, some of them on mobile data
 
+## Cover Names (requested 2026-10-12)
+
+- [x] In the game menu, for 4 to 12 players in two teams, with an optional turn clock (none, or 60 to 180 seconds)
+- [x] Teams dealt at random, each with a spymaster; anyone can change sides or take the spymaster's seat; the host can shuffle and starts play
+- [x] 25 words from a list of about 400 written for the game: 9 and 8 for the teams, 7 bystanders, 1 assassin
+- [x] Spymasters' phones show the key and take a one-word clue with a number (checked: one word, not on the table)
+- [x] Guessers pick a word by holding it for 0.8 seconds, so a stray tap can't lose the game; any guesser can end the turn after a pick
+- [x] The big screen shows the table, the clue and whose turn it is, and the key only once the game is over
+- [x] Late joiners go onto the smaller team; a leaving spymaster is replaced; a team down to one player loses
+- [x] Testing bots, rule book entries with a numbers test, room tests, a browser check with four phones and a big screen
+- [ ] A final name (Cover Names is a placeholder for Codenames)
+- [ ] **Gate:** you play it with a few people
+
 ## Milestone 6 — Extras
 
 - [ ] Late-joiner and host hand-off screens

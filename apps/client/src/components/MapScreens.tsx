@@ -255,7 +255,7 @@ export function MapResultsScreen({ room, onLeave }: { room: UseRoom; onLeave: ()
     <main className="page game">
       <GameHeader label={S.game.gameOver} title={finalHeadline(view, scores)} serverNow={room.serverNow} />
       <ScoreList view={view} scores={scores} />
-      <p className="muted small scoring-note">{S.map.scoringNote}</p>
+      <p className="muted small scoring-note">{S.map.scoringNote(view.settings.mapSpeedBonus)}</p>
       <footer className="story-foot">
         {isHost(view) ? (
           <button type="button" className="btn primary big" onClick={room.playAgain}>
@@ -342,7 +342,7 @@ export function BigMapResults({ view, onPlayAgain }: { view: RoomView; onPlayAga
       </header>
       <div className="results big">
         <ScoreList view={view} scores={scores} big />
-        <p className="muted scoring-note">{S.map.scoringNote}</p>
+        <p className="muted scoring-note">{S.map.scoringNote(view.settings.mapSpeedBonus)}</p>
       </div>
     </main>
   );

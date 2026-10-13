@@ -652,6 +652,76 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .th-seat.turn{border-color:var(--c-accent)}
 .th-seat.out{opacity:.5}
 
+/* ---------- Cover Names: teams, the table of words, the clue ---------- */
+.cn-page,.cn-big{--cn-red:#d9483b;--cn-blue:#3b82d9;--cn-neutral:#c9bd9c;--cn-assassin:#17181c}
+.cn-teams{display:grid;grid-template-columns:1fr 1fr;gap:10px;--cn-red:#d9483b;--cn-blue:#3b82d9}
+.cn-team{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:var(--r-md);background:var(--c-panel);border:1px solid var(--c-line);border-top:4px solid var(--cn-red);min-width:0}
+.cn-team.blue{border-top-color:var(--cn-blue)}
+.cn-team-name{margin:0;font-size:16px;font-weight:800}
+.cn-members{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.cn-members li{display:flex;align-items:center;gap:8px;min-width:0}
+.cn-members li.me .score-name{text-decoration:underline}
+.cn-setup-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cn-teams.big{gap:clamp(16px,2.4vw,48px);flex:1;min-height:0;align-items:start}
+.cn-team.big{padding:clamp(14px,1.6vw,32px);gap:clamp(8px,1vw,20px);border-top-width:clamp(5px,.5vw,10px)}
+.cn-team.big .cn-team-name{font-size:clamp(20px,2.2vw,44px)}
+.cn-team.big li{font-size:clamp(16px,1.6vw,32px);font-weight:600}
+.cn-tally{display:flex;gap:8px}
+.cn-count{flex:1;display:flex;align-items:baseline;justify-content:center;gap:6px;padding:8px 10px;border-radius:var(--r-md);background:var(--cn-red);color:#fff;font-weight:700;opacity:.55}
+.cn-count.blue{background:var(--cn-blue)}
+.cn-count.turn{opacity:1;box-shadow:0 0 0 2px #fff inset}
+.cn-count strong{font-size:22px;line-height:1}
+.cn-tally.big{gap:clamp(8px,1vw,20px)}
+.cn-tally.big .cn-count{flex:none;padding:clamp(8px,.8vw,16px) clamp(16px,1.8vw,36px);font-size:clamp(16px,1.5vw,30px)}
+.cn-tally.big .cn-count strong{font-size:clamp(26px,2.8vw,58px)}
+.cn-clue{margin:0;padding:10px 12px;border-radius:var(--r-md);background:var(--cn-red);color:#fff;text-align:center;font-size:22px;font-weight:800;letter-spacing:.04em;overflow-wrap:anywhere}
+.cn-clue.blue{background:var(--cn-blue)}
+.cn-clue.big{display:inline-block;padding:clamp(8px,.9vw,18px) clamp(20px,2.4vw,48px);font-size:clamp(28px,3.6vw,76px)}
+.cn-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.cn-card{position:relative;display:grid;place-items:center;min-height:52px;padding:4px 2px;border:0;border-radius:8px;background:#f4efe2;color:#17181c;font:inherit;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+button.cn-card{cursor:pointer}
+.cn-word{position:relative;font-size:clamp(8.5px,2.5vw,14px);font-weight:800;text-transform:uppercase;line-height:1.1;text-align:center;white-space:nowrap}
+/* Held to pick: the card fills from the left for as long as the hold takes. */
+button.cn-card::before{content:"";position:absolute;inset:0;background:var(--c-accent);transform:scaleX(0);transform-origin:left}
+button.cn-card.holding::before{transform:scaleX(1);transition:transform .8s linear}
+button.cn-card.armed{box-shadow:0 0 0 3px var(--c-accent) inset}
+/* What a word is, for a spymaster (a band of colour) and once it is picked (the whole card). A shape as well as a colour. */
+.cn-card.key{box-shadow:0 -7px 0 var(--cn-neutral) inset}
+.cn-card.key.red{box-shadow:0 -7px 0 var(--cn-red) inset}
+.cn-card.key.blue{box-shadow:0 -7px 0 var(--cn-blue) inset}
+.cn-card.key.assassin{box-shadow:0 -7px 0 var(--cn-assassin) inset;background:#b9b3a6}
+.cn-card.key::after,.cn-card.up::after{position:absolute;top:1px;right:3px;font-size:9px;line-height:1}
+.cn-card.red::after{content:"◆"}
+.cn-card.blue::after{content:"●"}
+.cn-card.assassin::after{content:"✖"}
+.cn-card.key.red::after{color:var(--cn-red)}
+.cn-card.key.blue::after{color:var(--cn-blue)}
+.cn-card.up{background:var(--cn-neutral);color:#4a4534}
+.cn-card.up.red{background:var(--cn-red);color:#fff}
+.cn-card.up.blue{background:var(--cn-blue);color:#fff}
+.cn-card.up.assassin{background:var(--cn-assassin);color:#fff;box-shadow:0 0 0 2px #fff inset}
+.cn-card.up .cn-word{opacity:.85}
+.cn-grid.over .cn-card.key{opacity:.75}
+.cn-actions{display:flex;flex-direction:column;gap:8px}
+.cn-clue-row{display:flex;gap:8px}
+.cn-clue-row .input{min-width:0}
+.cn-count-pick{flex:0 0 76px;text-align:center}
+.cn-big{height:100dvh;min-height:0}
+.cn-big-status{display:flex;align-items:center;justify-content:space-between;gap:clamp(12px,2vw,40px);flex-wrap:wrap}
+.cn-headline{margin:0;font-size:clamp(24px,3vw,64px);font-weight:800;letter-spacing:-.01em}
+.cn-headline.red{color:#ff8a7e}
+.cn-headline.blue{color:#86b8ff}
+.cn-grid.big{flex:1;min-height:0;grid-template-rows:repeat(5,minmax(0,1fr));gap:clamp(6px,.8vw,16px)}
+.cn-grid.big .cn-card{min-height:0;border-radius:clamp(8px,.9vw,18px)}
+.cn-grid.big .cn-word{font-size:clamp(14px,2.2vw,46px)}
+.cn-grid.big .cn-card.key::after,.cn-grid.big .cn-card.up::after{font-size:clamp(12px,1.2vw,24px);top:.3em;right:.5em}
+.cn-grid.big .cn-card.key{box-shadow:0 clamp(-18px,-1vw,-8px) 0 var(--cn-neutral) inset}
+.cn-grid.big .cn-card.key.red{box-shadow:0 clamp(-18px,-1vw,-8px) 0 var(--cn-red) inset}
+.cn-grid.big .cn-card.key.blue{box-shadow:0 clamp(-18px,-1vw,-8px) 0 var(--cn-blue) inset}
+.cn-grid.big .cn-card.key.assassin{box-shadow:0 clamp(-18px,-1vw,-8px) 0 var(--cn-assassin) inset}
+/* The join QR sits in the bottom left corner of the big screen. */
+.cn-big-event{min-height:clamp(96px,9.2vw,184px);padding-left:clamp(170px,15vw,300px);justify-content:center}
+
 /* ---------- In Sync: numbered cards, the pile, lives and stars, and the callout for a mistake ---------- */
 .md-card{display:inline-grid;place-items:center;aspect-ratio:5/7;width:64px;border-radius:10px;background:#f4efe2;color:#17181c;font-weight:800;font-size:26px;font-variant-numeric:tabular-nums;border:0;box-shadow:0 2px 0 rgba(0,0,0,.35),0 0 0 1px rgba(0,0,0,.12)}
 .md-card.empty{width:auto;aspect-ratio:auto;padding:18px 22px;background:transparent;color:var(--c-text-muted);font-size:16px;font-weight:600;box-shadow:0 0 0 1.5px var(--c-control) inset}

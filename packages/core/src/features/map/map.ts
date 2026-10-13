@@ -45,6 +45,7 @@ export const map: Feature = {
         round: 0,
         seconds: st.mapSeconds,
         pauseMs: st.mapPauseSeconds * 1000,
+        speedBonus: st.mapSpeedBonus,
         scaleKm: mapScaleKm(st.mapContinents),
         view: MAP_VIEWS[mapRegion(st.mapContinents)],
         deck: dealQuestions(st.mapRounds, st.mapKinds, st.mapContinents, ctx.rng),
@@ -108,7 +109,10 @@ function score(g: MapState, pin: LatLon, now: number): MapGuess {
     to = { lat: q.lat, lon: q.lon };
     km = distanceKm(pin, to);
   }
-  const { distance, speed } = mapPoints(km, g.scaleKm, Math.max(0, now - g.openAt), g.seconds * 1000);
+  const points = mapPoints(km, g.scaleKm, Math.max(0, now - g.openAt), g.seconds * 1000);
+  const distance = points.distance;
+  // With the speed bonus off, only how close the pin is counts.
+  const speed = g.speedBonus === false ? 0 : points.speed;
   return { lat: pin.lat, lon: pin.lon, km: km <= MAP.freeKm ? 0 : Math.round(km), to, points: distance + speed, speed };
 }
 
