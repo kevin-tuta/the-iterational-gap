@@ -266,7 +266,7 @@ Client pass:
 - [x] Pinpoint categories: capitals (asked either way round), natural features, food and drink, animals; about 160 capitals, 100 features, 115 dishes and 85 animals, each tested against the outlines
 - [x] Pinpoint category: flags, shown with no name, for about 190 countries (pictures from the flag-icons package, MIT); look-alike flags are one question
 - [ ] You review the new lists (`packages/core/src/lib/geo/categories.ts`), the animals' countries above all
-- [ ] Pinpoint modes: closest wins, elimination, borders off, hints over time
+- [x] Pinpoint modes: closest wins, elimination (3 or more players, lasts until one is left), hints over time (three clues, worth ×3, ×2, ×1), borders off; the ones that clash switch each other off and say why
 - [ ] Pinpoint teams: nearest pin, average, vote on a pin
 - [ ] Pinpoint zoom: United States, Europe, China, Africa, Russia, Canada, Australia
 

@@ -311,9 +311,10 @@ export function GameOptions(props: { view: RoomView; game: GameId; onChange: ((s
                 label={S.settings.mapRounds(s.mapRounds)}
                 what={S.settings.mapRoundsLabel.toLowerCase()}
                 value={String(s.mapRounds)}
-                onLess={s.mapRounds > MAP.minRounds ? () => onChange({ mapRounds: s.mapRounds - 1 }) : null}
-                onMore={s.mapRounds < MAP.maxRounds ? () => onChange({ mapRounds: s.mapRounds + 1 }) : null}
+                onLess={!locked.mapRounds && s.mapRounds > MAP.minRounds ? () => onChange({ mapRounds: s.mapRounds - 1 }) : null}
+                onMore={!locked.mapRounds && s.mapRounds < MAP.maxRounds ? () => onChange({ mapRounds: s.mapRounds + 1 }) : null}
               />
+              {locked.mapRounds ? <p className="muted small">{S.setup.locked[locked.mapRounds]}</p> : null}
             </Section>
             <Toggles label={S.settings.mapKindsLabel} options={MAP_KINDS} names={S.settings.mapKinds} value={s.mapKinds} locked={locked.mapKinds !== undefined} onChange={(mapKinds) => onChange({ mapKinds })} />
             <p className="muted small">{locked.mapKinds ? S.setup.locked[locked.mapKinds] : S.settings.mapKindsHint}</p>

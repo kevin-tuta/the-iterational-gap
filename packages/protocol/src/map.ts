@@ -32,6 +32,11 @@ export const MAP_DECKS = ["none", "ancient", "battles", "sport", "science", "art
 export const MapDeckSchema = z.enum(MAP_DECKS);
 export type MapDeck = z.infer<typeof MapDeckSchema>;
 
+/** How a round is scored: every pin for how close it is, or only the closest pin. */
+export const MAP_SCORINGS = ["distance", "closest"] as const;
+export const MapScoringSchema = z.enum(MAP_SCORINGS);
+export type MapScoring = z.infer<typeof MapScoringSchema>;
+
 export const MAP_CONTINENTS = ["africa", "asia", "europe", "northAmerica", "southAmerica", "oceania"] as const;
 export const MapContinentSchema = z.enum(MAP_CONTINENTS);
 export type MapContinent = z.infer<typeof MapContinentSchema>;
@@ -53,6 +58,12 @@ export const MAP = {
   points: 1000,
   /** The most a pin can earn for speed: all of it for an instant perfect pin, none at the deadline. */
   speedBonus: 100,
+  /** Hints over time: a round's clues, and what a pin's distance points are multiplied by on each. */
+  clueWorth: [3, 2, 1],
+  /** Closest wins: what the closest pin scores. Elimination: what staying in for a round scores. */
+  roundPoint: 1,
+  /** Elimination needs this many players. */
+  eliminationPlayers: 3,
   /** A pin this close (to the spot, or to a country's border) counts as on it. */
   freeKm: 25,
   /** The distance at which a pin has lost about 63% of its points: with the whole world in play, and with one continent. */
@@ -98,5 +109,12 @@ export const GeoBoxSchema = z.object({ west: z.number(), south: z.number(), east
  * a flag), a line about it (a person's trade, an event's year), and a picture when the question has one (a
  * path on this site).
  */
-export const MapPromptSchema = z.object({ kind: MapKindSchema, title: z.string(), detail: z.string().nullable(), image: z.string().regex(/^\/[\w./-]{1,120}$/).nullable() });
+export const MapPromptSchema = z.object({
+  kind: MapKindSchema,
+  title: z.string(),
+  detail: z.string().nullable(),
+  image: z.string().regex(/^\/[\w./-]{1,120}$/).nullable(),
+  /** With hints over time: which clue this is (1-based), of how many, and what a pin is worth on it. Null otherwise, and on the answer. */
+  clue: z.object({ stage: z.number().int().min(1), of: z.number().int().min(1), worth: z.number().int().min(1) }).nullable(),
+});
 export type MapPrompt = z.infer<typeof MapPromptSchema>;

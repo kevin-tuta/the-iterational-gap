@@ -20,6 +20,8 @@ export interface RoomState {
   deadline: number | null;
   /** When the server actually closes the phase (deadline + grace). */
   closeAt: number | null;
+  /** A time within a phase that a game wants to be woken at (Pinpoint's next clue), or null. */
+  tickAt?: number | null;
   /** When the host role passes on if the host has not reconnected. */
   hostHandoffAt: number | null;
   game: GameState | null;
@@ -107,13 +109,15 @@ export interface MapQuestion {
   lat: number;
   lon: number;
   continents: readonly MapContinent[];
+  /** For a spot: the country it is in, as players see it (a clue, with hints over time). */
+  where?: string;
   /** How likely it is to come up, next to the others of its kind. */
   weight: number;
   /** Questions that share a group give each other away (a city and its country's capital), so a game asks only one of them. */
   group?: string;
 }
 
-/** A pin in Pinpoint, as scored when it came in. */
+/** A pin in Pinpoint, as measured when it came in. Its points are final once the round ends. */
 export interface MapGuess {
   lat: number;
   lon: number;
@@ -124,6 +128,10 @@ export interface MapGuess {
   points: number;
   /** How much of `points` was for speed. */
   speed: number;
+  /** How long after the map opened the pin came in. */
+  ms: number;
+  /** With hints over time: the clue (1-based) it was dropped on. */
+  clue: number | null;
 }
 
 /** Pinpoint: a deck of places dealt at the start, one a round. */
@@ -134,6 +142,15 @@ export interface MapState {
   pauseMs: number;
   /** Whether a quick pin earns the bonus for speed. */
   speedBonus: boolean;
+  /** Only the closest pin scores. */
+  closest: boolean;
+  /** Hints over time: the clue on show (1-based), or 0 when the game has none. */
+  clue: number;
+  /** Elimination: the players still in, or null when it is off. */
+  alive: PlayerId[] | null;
+  /** The round just scored: who won it (closest wins), and who went out (elimination). */
+  winner: PlayerId | null;
+  out: PlayerId[];
   /** How fast points fall away with distance, and the map every round opens on, for the continents in play. */
   scaleKm: number;
   view: GeoBox;

@@ -134,6 +134,8 @@ export interface WorldMapOptions {
   onPin?: (at: LatLon) => void;
   /** Called once the first outlines are on screen. */
   onReady?: () => void;
+  /** Draw the borders between countries (on unless this is false). Without them only the coastlines show. */
+  borders?: boolean;
 }
 
 export interface WorldMap {
@@ -249,7 +251,8 @@ export function mountWorldMap(host: HTMLElement, opts: WorldMapOptions): WorldMa
     ctx.scale(k, k);
     ctx.lineJoin = "round";
     ctx.lineWidth = 1 / k;
-    ctx.strokeStyle = BORDER;
+    // Without borders, each country is outlined in its own colour: that hides the seams between neighbours and leaves the coast.
+    ctx.strokeStyle = opts.borders === false ? LAND : BORDER;
     const lit: Path2D[] = [];
     for (const land of level) {
       for (const piece of land.pieces) {

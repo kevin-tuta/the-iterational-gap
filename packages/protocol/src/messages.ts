@@ -28,7 +28,7 @@ import { THINGS, ThingsEventSchema } from "./things.js";
 import { TileSchema, TilesGridSchema, TilesRefusalSchema } from "./tiles.js";
 
 /** Bump on any incompatible change. A client on an older version is asked to refresh. */
-export const PROTOCOL_VERSION = 16;
+export const PROTOCOL_VERSION = 17;
 
 const v = z.literal(PROTOCOL_VERSION);
 const msg = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
@@ -525,6 +525,10 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     players: z.array(PlayerIdSchema),
     done: z.array(PlayerIdSchema),
     mine: LatLonSchema.nullable(),
+    /** With hints over time: server time the next clue shows (null on the last clue, and without hints). */
+    clueAt: z.number().nullable(),
+    /** In elimination: the players still in (null otherwise). Those who are out still pin, for nothing. */
+    alive: z.array(PlayerIdSchema).nullable(),
   }),
   /** Pinpoint: the answer, and every pin with how far off it was and what it scored. */
   msg("mapReveal", {
@@ -552,10 +556,19 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
         points: z.number().int().min(0),
         /** How much of `points` was for speed. */
         speed: z.number().int().min(0),
+        /** With hints over time: the clue (1-based) the pin was dropped on. */
+        clue: z.number().int().min(1).nullable(),
       }),
     ),
     scores: z.array(ScoreLineSchema),
     last: z.boolean(),
+    /** How the round was scored: for distance, to the closest pin only, or by who stayed in. */
+    scoring: z.enum(["distance", "closest", "elimination"]),
+    /** Closest wins: whose pin won the round (null if nobody pinned). */
+    winner: PlayerIdSchema.nullable(),
+    /** Elimination: who went out this round, and who is still in (null otherwise). */
+    out: z.array(PlayerIdSchema),
+    alive: z.array(PlayerIdSchema).nullable(),
   }),
   /** Pinpoint: the game is over. */
   msg("mapResults", { scores: z.array(ScoreLineSchema) }),

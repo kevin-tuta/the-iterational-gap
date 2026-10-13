@@ -1,8 +1,9 @@
-import { FLAG_CODES, FLAG_TWINS, MAP, MAP_CONTINENTS, MAP_DECKS, MAP_KINDS, MAP_VIEWS, distanceKm, insideCountry, mapPoints, nearestOnCountry, project, unproject, type MapContinent, type MapDeck, type MapDifficulty, type MapKind } from "@dtg/protocol";
+import { FLAG_CODES, FLAG_TWINS, MAP, MAP_CONTINENTS, MAP_DECKS, MAP_KINDS, MAP_VIEWS, distanceKm, insideCountry, mapPoints, nearestOnCountry, project, unproject, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type MapScoring } from "@dtg/protocol";
 import { describe, expect, it } from "vitest";
 import { COUNTRIES, countryOf, shapeOf } from "../lib/geo/countries.js";
 import { BUILDINGS, CITIES, EVENTS, PEOPLE } from "../lib/geo/places.js";
 import { ANIMALS, CAPITALS, FOOD, NATURE } from "../lib/geo/categories.js";
+import { cluesOf } from "../lib/geo/clues.js";
 import { DECKS } from "../lib/geo/decks.js";
 import { LEVEL_LISTS } from "../lib/geo/difficulty.js";
 import { allQuestions, dealQuestions, deckQuestions, questionsOf } from "../lib/geo/questions.js";
@@ -12,7 +13,7 @@ import { Harness } from "../testing/harness.js";
 const THREE = ["a", "b", "c"];
 
 /** A room that has voted for Pinpoint and started it: the first place is up. */
-function game(names: string[] = THREE, settings: { mapRounds?: number; mapKinds?: MapKind[]; mapContinents?: MapContinent[]; mapPauseSeconds?: number; mapSpeedBonus?: boolean; mapDifficulty?: MapDifficulty; mapDeck?: MapDeck } = {}, seed = 3): Harness {
+function game(names: string[] = THREE, settings: { mapRounds?: number; mapKinds?: MapKind[]; mapContinents?: MapContinent[]; mapPauseSeconds?: number; mapSpeedBonus?: boolean; mapDifficulty?: MapDifficulty; mapDeck?: MapDeck; mapScoring?: MapScoring; mapElimination?: boolean; mapHints?: boolean } = {}, seed = 3): Harness {
   const h = new Harness(seed);
   for (const n of names) h.join(n);
   h.send(names[0]!, { type: "updateSettings", settings: { mapRounds: 3, ...settings } });
@@ -166,7 +167,7 @@ describe("the places", () => {
     // The room never sends the country's name with the flag.
     const h = game(THREE, { mapKinds: ["flag"] });
     const sent = h.last("a", "mapRound")!.prompt;
-    expect(sent).toEqual({ kind: "flag", title: "", detail: null, image: q(h).image });
+    expect(sent).toEqual({ kind: "flag", title: "", detail: null, image: q(h).image, clue: null });
     expect(JSON.stringify(h.inbox.get("a"))).not.toContain(q(h).answer);
   });
 
@@ -207,7 +208,7 @@ describe("a round", () => {
   it("shows the prompt, then opens the map, and never sends the answer early", () => {
     const h = game();
     const r = h.last("a", "mapRound")!;
-    expect(r.prompt).toEqual({ kind: q(h).kind, title: q(h).title, detail: q(h).detail, image: null });
+    expect(r.prompt).toEqual({ kind: q(h).kind, title: q(h).title, detail: q(h).detail, image: null, clue: null });
     expect(r.view).toEqual(MAP_VIEWS.world);
     expect(r.openAt).toBe(h.now + 2000);
     expect(r.deadline).toBe(h.now + 2000 + 30_000);
@@ -445,5 +446,164 @@ describe("an answer that is any of several countries", () => {
     expect(by("c").km).toBeLessThan(250);
     expect(by("c").to.lon).toBeGreaterThan(-3);
     expect(by("c").to.lon).toBeLessThan(5);
+  });
+});
+
+describe("closest wins", () => {
+  it("scores one point for the closest pin only, and the earlier of two as close as each other", () => {
+    const h = game(THREE, { mapKinds: ["city"], mapScoring: "closest", mapPauseSeconds: 0 });
+    const a = q(h);
+    pin(h, "a", a.lat + 3, a.lon);
+    h.tick(2000);
+    pin(h, "b", a.lat + 1, a.lon);
+    pin(h, "c", a.lat - 8, a.lon);
+    let reveal = h.last("a", "mapReveal")!;
+    expect(reveal).toMatchObject({ scoring: "closest", winner: id(h, "b"), out: [], alive: null });
+    expect(reveal.guesses.map((x) => [x.player, x.points, x.speed])).toEqual([[id(h, "b"), 1, 0], [id(h, "a"), 0, 0], [id(h, "c"), 0, 0]]);
+    expect(reveal.scores[0]).toEqual({ player: id(h, "b"), points: 1 });
+    // Two pins on the spot: the one that came in first wins.
+    h.send("a", { type: "mapNext" });
+    const b = q(h);
+    pin(h, "c", b.lat, b.lon);
+    h.tick(3000);
+    pin(h, "a", b.lat, b.lon);
+    pin(h, "b", 0, 0);
+    reveal = h.last("a", "mapReveal")!;
+    expect(reveal.winner).toBe(id(h, "c"));
+    expect(reveal.scores.map((x) => x.points).sort()).toEqual([0, 1, 1]);
+  });
+
+  it("gives the round to nobody when nobody pins", () => {
+    const h = game(THREE, { mapScoring: "closest" });
+    h.runToAlarm();
+    expect(h.last("a", "mapReveal")).toMatchObject({ winner: null, guesses: [] });
+  });
+});
+
+describe("elimination", () => {
+  const FOUR = ["a", "b", "c", "d"];
+  /** Everyone still in pins; the listed player pins furthest. */
+  function round(h: Harness, names: string[], worst: string): void {
+    const x = q(h);
+    for (const n of names) pin(h, n, n === worst ? -x.lat : x.lat + names.indexOf(n) * 0.5, n === worst ? (x.lon > 0 ? x.lon - 170 : x.lon + 170) : x.lon);
+  }
+
+  it("lasts until one player is left, whatever number of places was asked for", () => {
+    const h = game(FOUR, { mapKinds: ["city"], mapElimination: true, mapRounds: 12, mapPauseSeconds: 0 });
+    expect(g(h).deck).toHaveLength(3);
+    expect(h.last("a", "mapRound")!.alive).toEqual(FOUR.map((n) => id(h, n)));
+    round(h, FOUR, "d");
+    let reveal = h.last("a", "mapReveal")!;
+    expect(reveal).toMatchObject({ scoring: "elimination", out: [id(h, "d")], alive: ["a", "b", "c"].map((n) => id(h, n)), last: false });
+    // Staying in scores a point; going out scores nothing.
+    expect(Object.fromEntries(reveal.guesses.map((x) => [x.player, x.points]))).toEqual({ [id(h, "a")]: 1, [id(h, "b")]: 1, [id(h, "c")]: 1, [id(h, "d")]: 0 });
+    h.send("a", { type: "mapNext" });
+    // The round waits only for those still in; someone who is out can still pin, for nothing.
+    const x = q(h);
+    pin(h, "d", x.lat, x.lon);
+    expect(h.state.phase).toBe("mapGuess");
+    round(h, ["a", "b", "c"], "b");
+    reveal = h.last("a", "mapReveal")!;
+    expect(reveal.out).toEqual([id(h, "b")]);
+    expect(reveal.guesses.find((y) => y.player === id(h, "d"))).toMatchObject({ km: 0, points: 0 });
+    h.send("a", { type: "mapNext" });
+    round(h, ["a", "c"], "c");
+    reveal = h.last("a", "mapReveal")!;
+    expect(reveal).toMatchObject({ out: [id(h, "c")], alive: [id(h, "a")], last: true });
+    h.send("a", { type: "mapNext" });
+    expect(h.state.phase).toBe("results");
+    expect(h.last("a", "mapResults")!.scores.map((s) => [s.player, s.points])).toEqual([[id(h, "a"), 3], [id(h, "c"), 2], [id(h, "b"), 1], [id(h, "d"), 0]]);
+  });
+
+  it("puts out anyone still in who doesn't pin, and of two pins as far off as each other, the later", () => {
+    const h = game(FOUR, { mapKinds: ["city"], mapElimination: true, mapPauseSeconds: 0 });
+    const x = q(h);
+    pin(h, "a", x.lat, x.lon);
+    pin(h, "b", x.lat, x.lon);
+    h.runToAlarm();
+    expect(h.last("a", "mapReveal")!.out).toEqual([id(h, "c"), id(h, "d")]);
+    h.send("a", { type: "mapNext" });
+    const y = q(h);
+    pin(h, "b", y.lat, y.lon);
+    h.tick(1500);
+    pin(h, "a", y.lat, y.lon);
+    expect(h.last("a", "mapReveal")).toMatchObject({ out: [id(h, "a")], alive: [id(h, "b")], last: true });
+  });
+
+  it("puts nobody out of a round nobody pinned in, and ends when a leaver leaves one player", () => {
+    const h = game(FOUR, { mapElimination: true });
+    h.runToAlarm();
+    expect(h.last("a", "mapReveal")).toMatchObject({ out: [], last: false });
+    h.send("b", { type: "leave" });
+    h.send("c", { type: "leave" });
+    h.send("d", { type: "leave" });
+    h.send("a", { type: "mapNext" });
+    expect(h.state.phase).toBe("results");
+  });
+
+  it("is switched off with fewer than three players, and switches the other scoring modes off", () => {
+    const two = game(["a", "b"], { mapElimination: true, mapRounds: 4 });
+    expect(g(two).alive).toBeNull();
+    expect(g(two).deck).toHaveLength(4);
+    const h = game(FOUR, { mapElimination: true, mapScoring: "closest", mapHints: true });
+    expect(g(h)).toMatchObject({ closest: false, clue: 0, speedBonus: false });
+    expect(h.last("a", "roomUpdate")!.settings).toMatchObject({ mapElimination: true, mapScoring: "distance", mapHints: false, mapSpeedBonus: false });
+  });
+});
+
+describe("hints over time", () => {
+  it("shows three clues as the clock runs, never the name early, and multiplies a pin by its clue", () => {
+    const h = game(THREE, { mapKinds: ["city"], mapHints: true });
+    const x = q(h);
+    const first = h.last("a", "mapRound")!;
+    expect(first.prompt.clue).toEqual({ stage: 1, of: 3, worth: 3 });
+    expect(first.prompt.title).toMatch(/^A city in /);
+    expect(first.clueAt).toBe(first.openAt + 10_000);
+    expect(JSON.stringify(h.inbox.get("a"))).not.toContain(x.title);
+    // The pause before the map opens is part of the first clue.
+    h.tick(2000 + 4000);
+    pin(h, "a", x.lat, x.lon);
+    h.runToAlarm();
+    const second = h.last("b", "mapRound")!;
+    expect(second.prompt).toMatchObject({ title: `A city in ${x.where}`, clue: { stage: 2, of: 3, worth: 2 } });
+    expect(second.clueAt).toBe(first.openAt + 20_000);
+    pin(h, "b", x.lat, x.lon);
+    h.runToAlarm();
+    const third = h.last("c", "mapRound")!;
+    expect(third.prompt).toMatchObject({ title: x.title, clue: { stage: 3, of: 3, worth: 1 } });
+    expect(third.clueAt).toBeNull();
+    pin(h, "c", x.lat, x.lon);
+    const reveal = h.last("a", "mapReveal")!;
+    expect(reveal.prompt).toMatchObject({ title: x.title, clue: null });
+    // On the spot each time: the same distance points, times 3, 2 and 1. No bonus for speed.
+    expect(reveal.guesses.map((y) => [y.player, y.points, y.clue, y.speed])).toEqual([[id(h, "a"), 3 * MAP.points, 1, 0], [id(h, "b"), 2 * MAP.points, 2, 0], [id(h, "c"), MAP.points, 3, 0]]);
+    // The next place starts again from its first clue.
+    h.send("a", { type: "mapNext" });
+    expect(h.last("a", "mapRound")!.prompt.clue).toEqual({ stage: 1, of: 3, worth: 3 });
+  });
+
+  it("writes clues for every kind that end with the question itself and don't name the answer before then", () => {
+    for (const kind of MAP_KINDS) {
+      for (const x of questionsOf(kind)) {
+        const clues = cluesOf(x);
+        expect(clues).toHaveLength(MAP.clueWorth.length);
+        expect(clues[2]).toEqual({ title: x.shown ?? x.title, detail: x.detail, image: x.image });
+        const opening = `${clues[0]!.title} ${clues[0]!.detail ?? ""}`;
+        const early = `${opening} ${clues[1]!.title} ${clues[1]!.detail ?? ""}`;
+        // A spot's second clue names its country, which is the clue (and a few cities share their country's name: Tunis, Mexico City).
+        if (x.title.length > 3) expect(x.countries.length > 0 ? early : opening, `${kind}: ${x.title}`).not.toContain(x.title);
+        if (x.countries.length > 0) for (const c of x.countries) expect(early, `${kind}: ${x.title}`).not.toContain(countryOf(c)!.name);
+        expect(clues[0]!.image).toBeNull();
+        expect(clues[1]!.image).toBeNull();
+      }
+    }
+    const byTitle = (kind: MapKind, title: string) => cluesOf(questionsOf(kind).find((x) => x.title === title)!).slice(0, 2);
+    expect(byTitle("country", "Madagascar")).toEqual([{ title: "A country in Africa", detail: null, image: null }, { title: "A country in Africa", detail: "Its name starts with M", image: null }]);
+    expect(byTitle("flag", "France")[1]).toEqual({ title: "The flag of a country in Europe", detail: "Its name starts with F", image: null });
+    expect(byTitle("person", "Frida Kahlo")[1]).toMatchObject({ title: "Someone born in North America", detail: questionsOf("person").find((x) => x.title === "Frida Kahlo")!.detail });
+    expect(byTitle("building", "Taj Mahal")).toMatchObject([{ title: "A building or landmark in Asia" }, { title: "A building or landmark in India" }]);
+    expect(byTitle("capital", "The capital of France")).toEqual([{ title: "A capital city in Europe", detail: "Pin the city", image: null }, { title: "A capital city in Europe", detail: "Its name starts with P", image: null }]);
+    expect(byTitle("capital", "Canberra")).toEqual([{ title: "A country in Oceania", detail: "Pin the country", image: null }, { title: "A country in Oceania", detail: "Its name starts with A", image: null }]);
+    expect(byTitle("animal", "Giant panda")).toEqual([{ title: "An animal that lives in Asia", detail: null, image: null }, { title: "An animal that lives in Asia", detail: "Bear", image: null }]);
   });
 });

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { BLUFF } from "./bluff.js";
 import { IMPOSTER, IMPOSTER_CATEGORY_MODES, IMPOSTER_SOURCES } from "./imposter.js";
 import { LIMITS } from "./limits.js";
-import { MAP, MAP_CONTINENTS, MAP_KINDS, MapContinentSchema, MapDeckSchema, MapDifficultySchema, MapKindSchema } from "./map.js";
+import { MAP, MAP_CONTINENTS, MAP_KINDS, MapContinentSchema, MapDeckSchema, MapDifficultySchema, MapKindSchema, MapScoringSchema } from "./map.js";
 import { PATCH, PATCH_GRIDS } from "./patch.js";
 import { THINGS } from "./things.js";
 
@@ -63,6 +63,14 @@ export const SettingsSchema = z.object({
   mapDifficulty: MapDifficultySchema,
   /** Pinpoint: a preset deck to play instead of the kinds, continents and difficulty above. */
   mapDeck: MapDeckSchema,
+  /** Pinpoint: every pin scores for how close it is, or only the closest pin scores. */
+  mapScoring: MapScoringSchema,
+  /** Pinpoint: the furthest pin each round is out, and the last player in wins. */
+  mapElimination: z.boolean(),
+  /** Pinpoint: the prompt starts vague and adds clues; a pin on an earlier clue is worth more. */
+  mapHints: z.boolean(),
+  /** Pinpoint: the map shows the borders between countries. Off, only the coastlines. */
+  mapBorders: z.boolean(),
   /** In Sync: a higher card played up to this many milliseconds before a lower one still counts as in order. */
   mindGraceMs: z.number().int().min(0).max(500),
 });
@@ -102,6 +110,10 @@ export const DEFAULT_SETTINGS: Settings = {
   mapContinents: [...MAP_CONTINENTS],
   mapDifficulty: "mixed",
   mapDeck: "none",
+  mapScoring: "distance",
+  mapElimination: false,
+  mapHints: false,
+  mapBorders: true,
   mindGraceMs: 150,
 };
 

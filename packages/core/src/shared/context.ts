@@ -24,6 +24,8 @@ export type RoomEvent =
   | { type: "roundEnded"; round: number }
   | { type: "roundsComplete" }
   | { type: "deadline" }
+  /** The time a feature asked for in `tickAt` has come. */
+  | { type: "tick" }
   | { type: "hostTimeout" }
   | { type: "storyEnded"; story: number }
   /** `voters`: everyone whose votes for this story arrived (they judge the matches). */

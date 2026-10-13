@@ -49,6 +49,8 @@ function Board(props: {
   answer?: Reveal["answer"];
   markers?: readonly MapMarker[];
   className?: string;
+  /** Whether the map draws the borders between countries (the host's setting). */
+  borders: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<WorldMap | null>(null);
@@ -59,7 +61,7 @@ function Board(props: {
   useEffect(() => {
     const el = host.current;
     if (!el) return;
-    const m = mountWorldMap(el, { view: props.box, interactive: props.interactive, onPin: (at) => onPin.current?.(at), onReady: () => setReady(true) });
+    const m = mountWorldMap(el, { view: props.box, interactive: props.interactive, borders: props.borders, onPin: (at) => onPin.current?.(at), onReady: () => setReady(true) });
     map.current = m;
     return () => {
       map.current = null;
@@ -87,12 +89,28 @@ const markersOf = (view: RoomView, reveal: Reveal): MapMarker[] =>
     return { lat: x.lat, lon: x.lon, bg, fg, label: initialOf(playerName(view, x.player)), to: x.to };
   });
 
+/** The players a round waits for: everyone in it, or in elimination only those still in. */
+const waitedFor = (r: Round): PlayerId[] => (r.alive ? r.players.filter((p) => r.alive!.includes(p)) : r.players);
+
 const offText = (km: number): string => (km === 0 ? S.map.onIt : S.map.km(km));
 
-/** The place to find: what kind of thing it is, its name, and a line about it. */
-function Prompt({ prompt, big }: { prompt: Round["prompt"]; big?: boolean }) {
+/** With hints over time: which clue is showing and what a pin is worth on it, and a countdown to the next. */
+function ClueLine({ prompt, clueAt, serverNow }: { prompt: Round["prompt"]; clueAt: number | null; serverNow: () => number }) {
+  const left = useTimeLeft(clueAt, serverNow);
+  if (!prompt.clue) return null;
+  return (
+    <span className="map-clue" role="status">
+      <strong>{S.map.clue(prompt.clue.stage, prompt.clue.of, prompt.clue.worth)}</strong>
+      {clueAt !== null && left !== null && left > 0 ? <span className="muted">{S.map.nextClue(Math.ceil(left / 1000))}</span> : null}
+    </span>
+  );
+}
+
+/** The place to find: what kind of thing it is, its name, and a line about it. With hints over time it is the clue on show. */
+function Prompt({ prompt, big, clueAt = null, serverNow }: { prompt: Round["prompt"]; big?: boolean; clueAt?: number | null; serverNow?: () => number }) {
   return (
     <div className={`map-prompt${big ? " big" : ""}`}>
+      {serverNow ? <ClueLine prompt={prompt} clueAt={clueAt} serverNow={serverNow} /> : null}
       <span className="lbl">{S.map.ask[prompt.kind]}</span>
       {prompt.image ? <img className="map-image" src={prompt.image} alt="" /> : null}
       {prompt.title ? <strong className="map-title">{prompt.title}</strong> : null}
@@ -114,6 +132,8 @@ export function MapGuessScreen({ room, onLeave }: { room: UseRoom; onLeave: () =
   const untilOpen = useTimeLeft(r?.openAt ?? null, room.serverNow);
   const playing = r !== undefined && r !== null && view.you !== null && r.players.includes(view.you);
   const mine = r?.mine ?? null;
+  // In elimination, someone who is out still pins, for nothing.
+  const out = playing && r.alive !== null && view.you !== null && !r.alive.includes(view.you);
 
   const submit = (): void => {
     const at = pinRef.current;
@@ -131,14 +151,15 @@ export function MapGuessScreen({ room, onLeave }: { room: UseRoom; onLeave: () =
   return (
     <main className={`page game map-page${waiting ? "" : " open"}`}>
       <GameHeader label={S.map.roundOf(r.round + 1, r.totalRounds)} deadline={waiting ? null : r.deadline} totalMs={totalMs} serverNow={room.serverNow} />
-      <Prompt prompt={r.prompt} big={waiting} />
+      <Prompt prompt={r.prompt} big={waiting} clueAt={r.clueAt} serverNow={room.serverNow} />
+      {out ? <p className="map-out muted">{S.map.youAreOut}</p> : null}
       {waiting ? (
         <p className="map-opens muted" role="status">
           {S.map.opensIn(Math.ceil((untilOpen ?? 0) / 1000))}
         </p>
       ) : (
         <>
-          <Board box={r.view} interactive pin={mine ?? pin} locked={!playing || mine !== null} onPin={playing && !mine ? setPin : undefined} />
+          <Board borders={view.settings.mapBorders} box={r.view} interactive pin={mine ?? pin} locked={!playing || mine !== null} onPin={playing && !mine ? setPin : undefined} />
           {!playing ? (
             <p className="muted center-text">{S.map.watching}</p>
           ) : mine ? (
@@ -146,7 +167,7 @@ export function MapGuessScreen({ room, onLeave }: { room: UseRoom; onLeave: () =
               <p className="map-status">
                 <Icon name="check" size={18} /> {S.map.pinned}
               </p>
-              <Progress done={r.done.length} total={r.players.length} />
+              <Progress done={waitedFor(r).filter((p) => r.done.includes(p)).length} total={waitedFor(r).length} />
             </div>
           ) : (
             <div className="map-foot">
@@ -191,7 +212,9 @@ function GuessList({ view, reveal, big }: { view: RoomView; reveal: Reveal; big?
         <li key={x.player} className={`map-guess${x.player === view.you ? " me" : ""}`}>
           <Face view={view} id={x.player} size={big ? 40 : 28} />
           <span className="grow score-name">{playerName(view, x.player)}</span>
-          <span className="muted">{offText(x.km)}</span>
+          {reveal.out.includes(x.player) ? <span className="tag imp-tag">{S.map.out}</span> : reveal.alive && !reveal.alive.includes(x.player) ? <span className="tag">{S.map.outEarlier}</span> : null}
+          {reveal.winner === x.player ? <span className="tag host">{S.map.wonRound}</span> : null}
+          <span className="muted">{x.clue !== null && reveal.scoring === "distance" ? `${offText(x.km)} · ${S.map.onClue(x.clue)}` : offText(x.km)}</span>
           <strong title={x.speed > 0 ? S.map.speed(x.speed) : undefined}>{S.game.points(x.points)}</strong>
         </li>
       ))}
@@ -211,7 +234,7 @@ export function MapRevealScreen({ room, onLeave }: { room: UseRoom; onLeave: () 
   return (
     <main className="page game">
       <GameHeader label={S.map.answerLabel(reveal.round + 1, reveal.totalRounds, reveal.prompt.title)} title={reveal.answer.name} serverNow={room.serverNow} />
-      <Board box={reveal.view} interactive locked answer={reveal.answer} markers={markers} className="short" />
+      <Board borders={view.settings.mapBorders} box={reveal.view} interactive locked answer={reveal.answer} markers={markers} className="short" />
       {played ? <p className="map-mine">{mine ? S.map.yourPin(offText(mine.km), mine.points) : S.map.noPin}</p> : null}
       <section aria-labelledby="map-round-title">
         <h2 id="map-round-title" className="lbl section-lbl">
@@ -256,7 +279,7 @@ export function MapResultsScreen({ room, onLeave }: { room: UseRoom; onLeave: ()
     <main className="page game">
       <GameHeader label={S.game.gameOver} title={finalHeadline(view, scores)} serverNow={room.serverNow} />
       <ScoreList view={view} scores={scores} />
-      <p className="muted small scoring-note">{S.map.scoringNote(view.settings.mapSpeedBonus)}</p>
+      <p className="muted small scoring-note">{S.map.scoringNote(view.settings)}</p>
       <footer className="story-foot">
         {isHost(view) ? (
           <button type="button" className="btn primary big" onClick={room.playAgain}>
@@ -285,11 +308,11 @@ export function BigMapGuess({ view, serverNow }: { view: RoomView; serverNow: ()
         <span className="big-label">{S.map.roundOf(r.round + 1, r.totalRounds)}</span>
         {waiting ? <span className="big-status muted">{S.map.opensIn(Math.ceil((untilOpen ?? 0) / 1000))}</span> : <Countdown deadline={r.deadline} totalMs={view.settings.mapSeconds * 1000} serverNow={serverNow} size={96} />}
       </header>
-      <Prompt prompt={r.prompt} big />
-      <Board box={r.view} interactive={false} />
+      <Prompt prompt={r.prompt} big clueAt={r.clueAt} serverNow={serverNow} />
+      <Board borders={view.settings.mapBorders} box={r.view} interactive={false} />
       <div className="map-big-foot">
         <span className="big-status muted">{S.map.bigHint}</span>
-        <Progress done={r.done.length} total={r.players.length} big />
+        <Progress done={waitedFor(r).filter((p) => r.done.includes(p)).length} total={waitedFor(r).length} big />
       </div>
     </main>
   );
@@ -314,7 +337,7 @@ export function BigMapReveal({ view, onNext }: { view: RoomView; onNext: (() => 
       </header>
       <h1 className="big-title pr-big-title">{reveal.answer.name}</h1>
       <div className="map-big-split">
-        <Board box={reveal.view} interactive={false} answer={reveal.answer} markers={markers} />
+        <Board borders={view.settings.mapBorders} box={reveal.view} interactive={false} answer={reveal.answer} markers={markers} />
         <aside className="map-side">
           <h2 className="lbl section-lbl">{S.map.roundTitle}</h2>
           <GuessList view={view} reveal={reveal} big />
@@ -343,7 +366,7 @@ export function BigMapResults({ view, onPlayAgain }: { view: RoomView; onPlayAga
       </header>
       <div className="results big">
         <ScoreList view={view} scores={scores} big />
-        <p className="muted scoring-note">{S.map.scoringNote(view.settings.mapSpeedBonus)}</p>
+        <p className="muted scoring-note">{S.map.scoringNote(view.settings)}</p>
       </div>
     </main>
   );

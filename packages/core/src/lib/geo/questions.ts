@@ -24,6 +24,7 @@ const spot = (kind: MapKind, s: Spot): MapQuestion => ({
   detail: null,
   answer: s[0] === display(s[1]) ? s[0] : `${s[0]}, ${display(s[1])}`,
   countries: [],
+  where: display(s[1]),
   image: null,
   level: levelOf(kind, s[0]),
   lat: s[2],
@@ -49,7 +50,7 @@ function capital(s: Spot): MapQuestion[] {
   const shared = { kind: "capital" as const, image: null, level: country?.minor ? (3 as const) : levelOf("country", display(s[1])), continents: continentsOf(s[1], s[4]), weight: 1, group: `place:${s[0]}` };
   return [
     { ...shared, title: s[0], detail: "Pin the country it is the capital of", answer: display(s[1]), countries: [s[1]], ...centreOf(s[1]) },
-    { ...shared, title: `The capital of ${inSentence(display(s[1]))}`, detail: "Pin the city", answer: `${s[0]}, ${display(s[1])}`, countries: [], lat: s[2], lon: s[3] },
+    { ...shared, title: `The capital of ${inSentence(display(s[1]))}`, detail: "Pin the city", answer: `${s[0]}, ${display(s[1])}`, countries: [], where: display(s[1]), lat: s[2], lon: s[3] },
   ];
 }
 
@@ -99,7 +100,7 @@ export function questionsOf(kind: MapKind): MapQuestion[] {
   if (kind === "animal") return ANIMALS.map((t) => thing("animal", t));
   if (kind === "building") return BUILDINGS.map((s) => spot("building", s));
   if (kind === "event") {
-    return EVENTS.map((e) => ({ kind, title: e[0], detail: e[1], answer: display(e[2]), countries: [], image: null, level: levelOf(kind, e[0]), lat: e[3], lon: e[4], continents: continentsOf(e[2], e[5]), weight: 1 }));
+    return EVENTS.map((e) => ({ kind, title: e[0], detail: e[1], answer: display(e[2]), countries: [], where: display(e[2]), image: null, level: levelOf(kind, e[0]), lat: e[3], lon: e[4], continents: continentsOf(e[2], e[5]), weight: 1 }));
   }
   if (kind === "person") {
     return PEOPLE.map((p) => ({ kind, title: p[0], detail: p[1], answer: display(p[2]), countries: [p[2]], image: null, level: levelOf(kind, p[0]), ...centreOf(p[2]), continents: countryOf(p[2])?.continents ?? [], weight: 1 }));

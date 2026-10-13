@@ -64,7 +64,7 @@ export class Room {
 
   /** Earliest time the adapter should call `handle({type: "alarm"})`, or null. */
   nextAlarm(): number | null {
-    const times = [this.state.closeAt, this.state.hostHandoffAt, nextBotAt(this.state)].filter((t): t is number => t !== null);
+    const times = [this.state.closeAt, this.state.hostHandoffAt, this.state.tickAt ?? null, nextBotAt(this.state)].filter((t): t is number => t !== null);
     return times.length ? Math.min(...times) : null;
   }
 
@@ -122,6 +122,10 @@ export class Room {
         if (state.closeAt !== null && now >= state.closeAt) {
           state.closeAt = null;
           queue.push({ type: "deadline" });
+        }
+        if (state.tickAt != null && now >= state.tickAt) {
+          state.tickAt = null;
+          queue.push({ type: "tick" });
         }
         if (state.hostHandoffAt !== null && now >= state.hostHandoffAt) {
           state.hostHandoffAt = null;

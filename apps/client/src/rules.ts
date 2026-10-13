@@ -940,6 +940,21 @@ export const RULES: readonly Rule[] = [
   },
   {
     game: "map",
+    id: "map-modes",
+    title: "Modes",
+    text: [
+      "In setup the players vote on these and the host decides. Some don't go together: one that can't be used is switched off and says why.",
+      "Closest wins: only the closest pin scores, 1 point a round. Of two pins as close as each other, the earlier one wins. There is no bonus for speed.",
+      "Elimination: the furthest pin each round is out, and so is anyone still in who doesn't pin. Of two pins as far off as each other, the later one goes out. Staying in scores 1 point a round, and the game lasts until one player is left, however many places were asked for. Players who are out keep pinning for fun and score nothing. It needs at least 3 players.",
+      "Elimination takes the place of the other ways to score: closest wins, hints and the bonus for speed are off with it.",
+      "Hints over time: each place starts as a vague clue (which continent), then a narrower one a third of the way through the time (the country a place is in, the first letter of a country's name, a person's trade, an event's year), then the name for the last third. A pin on the first clue is worth 3 times its points, on the second 2 times. There is no bonus for speed. Hints can't be used with closest wins.",
+      "Country borders: switched off, the map shows coastlines only. The answer is still lit up.",
+    ],
+    option: "Every mode is off unless the host turns it on (borders are on)",
+    words: "modes closest wins elimination out knocked last standing hints clues time multiplier borders coastlines conflict locked vote",
+  },
+  {
+    game: "map",
     id: "map-answer",
     title: "The answer",
     text: [

@@ -753,6 +753,35 @@ roster in `roomUpdate`, and are dropped when the game starts or the room goes ba
 
 **Next:** the Pinpoint categories, modes, teams and zoom listed in the checklist.
 
+## Pinpoint: closest wins, elimination, hints, borders off (2026-10-13)
+
+Four modes, all voted on in setup and set by the host.
+
+**Closest wins** (`mapScoring`). Only the closest pin scores, 1 point a round; of two as close as each
+other (both inside the country, say) the earlier wins. So points are settled when the round ends, not when
+a pin comes in.
+
+**Elimination** (`mapElimination`). The furthest pin each round is out, with the later of two equal pins
+going first; anyone still in who doesn't pin is out too (all of them, unless that is everyone, in which
+case nobody is). Staying in scores 1 point a round, so the scoreboard is the order people went out in. The
+game deals one place fewer than there are players and ends when one is left; the number of places setting
+is not used. Those who are out stay in the round and can pin, but the round waits only for those still in.
+Someone who joins mid-game is not in. It needs 3 players (the first rule that counts players).
+
+**Hints over time** (`mapHints`). Three clues, each for a third of the time to pin; the pause before the
+map opens belongs to the first. They are generated (`lib/geo/clues.ts`): the continent, then something
+narrower (a spot's country, the first letter of a country's or a capital's name, the line that goes with a
+person, dish, animal or event), then the question as it is usually asked. The room sends each clue only
+when it is due, woken by a new `tickAt` time on the room, so the name can't be read early. A pin's distance
+points are multiplied by 3, 2 or 1 for the clue it was dropped on.
+
+**Borders off** (`mapBorders`). The client outlines each country in the land's own colour, which hides the
+seams and leaves the coast. No new map data was needed. The answer still lights up.
+
+**What switches what off** (`MODE_RULES`). Elimination replaces every other way to score: it holds scoring
+at "every pin", and switches hints and the speed bonus off, and it locks the number of places. Closest
+wins switches hints and the speed bonus off. Hints switch the speed bonus off. Each shows its reason.
+
 ## Pinpoint: capitals, nature, food and drink, animals (2026-10-13)
 
 Four more kinds (`lib/geo/categories.ts`), nine in all, each with at least 8 places on every continent.

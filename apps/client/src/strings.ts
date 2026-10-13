@@ -2,7 +2,7 @@
  * Every piece of UI text lives here, so translation can be added later (English only for now).
  * Functions are used where a string has a number or a name in it.
  */
-import { MAP, MAP_CONTINENTS, MAP_KINDS, MIND, PATCH, PROBE, patchGridSize, type GameId, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type ModeKey, type ModeLock, type ModeValue, type PatchGrid, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
+import { MAP, MAP_CONTINENTS, MAP_KINDS, MIND, PATCH, PROBE, patchGridSize, type GameId, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type MapScoring, type ModeKey, type ModeLock, type ModeValue, type PatchGrid, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
 import type { FatalCode } from "./room-state.js";
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
@@ -146,6 +146,10 @@ export const S = {
       needsGrid: "Off: there is only a guess to make with a word grid.",
       gridDeals: "Not used: with a word grid the room deals the words.",
       deckSets: "Not used: the deck has its own places.",
+      needsThree: `Off: elimination needs at least ${MAP.eliminationPlayers} players.`,
+      lastIn: "Not used in elimination: the last player in wins.",
+      closestOnly: "Off: only the closest pin scores.",
+      cluesReward: "Off: with hints, pinning on an earlier clue is the reward for speed.",
     } satisfies Record<ModeLock, string>,
   },
 
@@ -255,6 +259,22 @@ export const S = {
       science: "Where scientists and explorers were born, and where discoveries and disasters happened.",
       arts: "Where artists, writers and musicians were born, and a few famous stages.",
     } satisfies Record<MapDeck, string>,
+    mapScoringLabel: "Scoring",
+    mapScorings: { distance: "Every pin scores", closest: "Closest wins" } satisfies Record<MapScoring, string>,
+    mapScoringHint: {
+      distance: "Each pin scores for how close it is.",
+      closest: `Only the closest pin scores: ${plural(MAP.roundPoint, "point", "points")} a round. A tie goes to the earlier pin.`,
+    } satisfies Record<MapScoring, string>,
+    mapEliminationLabel: "Elimination",
+    mapEliminationHint: "The furthest pin each round is out, and so is anyone who doesn't pin. The last player in wins. Those who are out keep pinning for fun.",
+    mapHintsLabel: "Hints over time",
+    mapHintsHint: `Each place starts as a vague clue and gets two more as the clock runs. A pin on the first clue is worth ${MAP.clueWorth[0]} times as much, on the second ${MAP.clueWorth[1]} times.`,
+    mapBordersLabel: "Country borders",
+    mapBordersHint: (on: boolean) => (on ? "The map shows the borders between countries." : "The map shows coastlines only. Harder."),
+    mapClosest: "Closest wins",
+    mapElimination: "Elimination",
+    mapHints: "Hints over time",
+    mapNoBorders: "No borders",
     mapKindsLabel: "What to find",
     mapKinds: { country: "Countries", person: "Famous people", city: "Cities", event: "Events", building: "Buildings", capital: "Capitals", nature: "Nature", food: "Food and drink", animal: "Animals", flag: "Flags" } satisfies Record<MapKind, string>,
     mapKindsHint: "A game takes these in turn. For a famous person, a dish or an animal, the pin goes on a country: where they were born, where it comes from, or where it lives.",
@@ -855,8 +875,26 @@ export const S = {
     waitNext: (name: string) => `Waiting for ${name} to move on`,
     waitNextScreen: "Waiting for the big screen to move on",
     winner: (names: string[]) => (names.length === 1 ? `${names[0]} wins` : `${names.join(" & ")} tie`),
-    scoringNote: (speed: boolean) =>
-      `A pin on the spot scores ${MAP.points}, and less the further off it is. A country counts anywhere inside it.${speed ? ` Up to ${MAP.speedBonus} more for a quick pin, scaled by how close it was.` : " Speed didn't count."}`,
+    scoringNote: (s: Settings) =>
+      s.mapElimination
+        ? `The furthest pin each round went out. Staying in scored ${plural(MAP.roundPoint, "point", "points")} a round, and the last player in wins.`
+        : s.mapScoring === "closest"
+          ? `Only the closest pin scored: ${plural(MAP.roundPoint, "point", "points")} a round. A tie went to the earlier pin.`
+          : `A pin on the spot scores ${MAP.points}, and less the further off it is. A country counts anywhere inside it.${
+              s.mapHints
+                ? ` A pin on the first clue scored ${MAP.clueWorth[0]} times as much, on the second ${MAP.clueWorth[1]} times.`
+                : s.mapSpeedBonus
+                  ? ` Up to ${MAP.speedBonus} more for a quick pin, scaled by how close it was.`
+                  : " Speed didn't count."
+            }`,
+    clue: (stage: number, of: number, worth: number) => (worth > 1 ? `Clue ${stage} of ${of} · a pin now is worth ×${worth}` : `Clue ${stage} of ${of}`),
+    nextClue: (s: number) => `Next clue in ${s}`,
+    onClue: (stage: number) => `clue ${stage}`,
+    youAreOut: "You're out. Your pins are just for fun now.",
+    out: "Out",
+    outEarlier: "Already out",
+    wonRound: "Closest",
+    stillIn: (n: number) => plural(n, "player", "players") + " still in",
   },
 
   rules: {
@@ -937,8 +975,14 @@ export function settingsLabels(settings: Settings, game: GameId): string[] {
   } else if (game === "mind") {
     labels.push(S.settings.mindGrace(settings.mindGraceMs));
   } else if (game === "map") {
-    labels.push(S.settings.mapRounds(settings.mapRounds), S.settings.mapSeconds(settings.mapSeconds));
-    if (!settings.mapSpeedBonus) labels.push(S.settings.mapNoSpeed);
+    if (settings.mapElimination) labels.push(S.settings.mapElimination);
+    else labels.push(S.settings.mapRounds(settings.mapRounds));
+    labels.push(S.settings.mapSeconds(settings.mapSeconds));
+    if (settings.mapScoring === "closest") labels.push(S.settings.mapClosest);
+    if (settings.mapHints) labels.push(S.settings.mapHints);
+    if (!settings.mapBorders) labels.push(S.settings.mapNoBorders);
+    // Worth saying only when nothing else has switched the bonus off.
+    if (!settings.mapSpeedBonus && !settings.mapElimination && settings.mapScoring === "distance" && !settings.mapHints) labels.push(S.settings.mapNoSpeed);
     if (settings.mapDeck !== "none") {
       labels.push(S.settings.mapDecks[settings.mapDeck]);
     } else {
@@ -979,6 +1023,10 @@ export const MODE_TEXT: Record<ModeKey, { label: string; hint?: (value: ModeValu
   probeHideAsked: { label: S.settings.probeHideAskedLabel, hint: () => S.settings.probeHideAskedHint },
   mapDifficulty: { label: S.settings.mapDifficultyLabel, names: S.settings.mapDifficulties, hint: (v) => S.settings.mapDifficultyHint[v as MapDifficulty] ?? "" },
   mapDeck: { label: S.settings.mapDeckLabel, names: S.settings.mapDecks, hint: (v) => S.settings.mapDeckHint[v as MapDeck] ?? "" },
+  mapScoring: { label: S.settings.mapScoringLabel, names: S.settings.mapScorings, hint: (v) => S.settings.mapScoringHint[v as MapScoring] ?? "" },
+  mapElimination: { label: S.settings.mapEliminationLabel, hint: () => S.settings.mapEliminationHint },
+  mapHints: { label: S.settings.mapHintsLabel, hint: () => S.settings.mapHintsHint },
+  mapBorders: { label: S.settings.mapBordersLabel, hint: (v) => S.settings.mapBordersHint(v === true) },
   mapSpeedBonus: { label: S.settings.mapSpeedLabel, hint: (v) => S.settings.mapSpeedHint(v === true) },
 };
 

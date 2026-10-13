@@ -754,6 +754,10 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .map-prompt{display:flex;flex-direction:column;gap:2px;min-width:0}
 .map-title{font-size:clamp(22px,6vw,30px);font-weight:800;line-height:1.15;overflow-wrap:anywhere}
 .map-detail{font-size:15px}
+.map-clue{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;font-size:14px;color:var(--c-accent);margin-bottom:4px}
+.map-prompt.big .map-clue{justify-content:center;font-size:16px}
+.map-big .map-prompt.big .map-clue{justify-content:flex-start;font-size:clamp(16px,1.6vw,32px)}
+.map-out{margin:0;font-weight:600;text-align:center}
 .map-image{height:60px;width:auto;max-width:100%;object-fit:contain;align-self:flex-start;border-radius:4px;border:1px solid var(--c-line);background:var(--c-raised)}
 .map-prompt.big .map-image{height:min(28vh,200px);align-self:center}
 .map-big .map-prompt.big .map-image{height:clamp(120px,22vh,320px);align-self:flex-start}

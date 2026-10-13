@@ -137,6 +137,11 @@ describe("the rule book", () => {
     expect(text("map-scoring")).toContain(`a pin ${MAP.worldScaleKm} kilometres off scores about 370`);
     expect(text("map-scoring")).toContain(`in Europe, ${MAP.scaleKm.europe} kilometres off scores about 370`);
     expect(text("map-scoring")).toContain(`up to ${MAP.speedBonus} more points`);
+    expect(text("map-modes")).toContain(`only the closest pin scores, ${MAP.roundPoint} point a round`);
+    expect(text("map-modes")).toContain(`Staying in scores ${MAP.roundPoint} point a round`);
+    expect(text("map-modes")).toContain(`at least ${MAP.eliminationPlayers} players`);
+    expect(MAP.clueWorth).toHaveLength(3);
+    expect(text("map-modes")).toContain(`worth ${MAP.clueWorth[0]} times its points, on the second ${MAP.clueWorth[1]} times`);
   });
 
   it("states the numbers Patchwork actually uses", () => {
