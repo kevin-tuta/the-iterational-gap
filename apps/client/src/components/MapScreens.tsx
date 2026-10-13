@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { GeoBox, LatLon, PlayerId, ScoreLine } from "@dtg/protocol";
+import { MAP, type GeoBox, type LatLon, type PlayerId, type ScoreLine } from "@dtg/protocol";
 import { useDeadline, useTimeLeft } from "../game-hooks.js";
 import { mountWorldMap, preloadWorldMap, type MapMarker, type WorldMap } from "../map/world-map.js";
 import { hostOf, isHost, playerName, screenHosts, type MapView, type RoomView } from "../room-state.js";
@@ -18,6 +18,9 @@ import { RuleBookButton } from "./RuleBook.js";
 
 type Round = NonNullable<MapView["round"]>;
 type Reveal = NonNullable<MapView["reveal"]>;
+type Teams = Round["teams"];
+type TeamScores = Reveal["teamScores"];
+const VOTE_MS = MAP.teamVoteSeconds * 1000;
 
 const leaveLabel = (
   <>
@@ -48,6 +51,8 @@ function Board(props: {
   onPin?: (at: LatLon) => void;
   answer?: Reveal["answer"];
   markers?: readonly MapMarker[];
+  /** Pins to show with no answer: a team's own, while it votes on one. */
+  pins?: readonly MapMarker[];
   className?: string;
   /** Whether the map draws the borders between countries (the host's setting). */
   borders: boolean;
@@ -75,6 +80,9 @@ function Board(props: {
   useEffect(() => {
     if (props.answer) map.current?.showAnswer(props.answer, props.markers ?? []);
   }, [props.answer, props.markers]);
+  useEffect(() => {
+    if (props.pins && ready) map.current?.showPins(props.pins);
+  }, [props.pins, ready]);
 
   return (
     <div ref={host} className={`map-box ${props.className ?? ""}`}>
@@ -88,6 +96,22 @@ const markersOf = (view: RoomView, reveal: Reveal): MapMarker[] =>
     const { bg, fg } = swatchFor(x.player);
     return { lat: x.lat, lon: x.lon, bg, fg, label: initialOf(playerName(view, x.player)), to: x.to };
   });
+
+/** The pin of one player, as the map draws it: their colour and initial. */
+const markerOf = (view: RoomView, x: { player: PlayerId; lat: number; lon: number; to?: LatLon }): MapMarker => {
+  const { bg, fg } = swatchFor(x.player);
+  return { lat: x.lat, lon: x.lon, bg, fg, label: initialOf(playerName(view, x.player)), ...(x.to ? { to: x.to } : {}) };
+};
+
+/** The number of the team a player is on, or -1. */
+const teamOf = (teams: Teams, player: PlayerId | null): number => (player === null ? -1 : (teams ?? []).findIndex((t) => t.includes(player)));
+
+/** "Team 2: you and Ana, Bo", for a player on a team. */
+function TeamLine({ view, teams }: { view: RoomView; teams: Teams }) {
+  const mine = teamOf(teams, view.you);
+  if (!teams || mine < 0) return null;
+  return <p className="map-team muted">{S.map.yourTeam(mine, teams[mine]!.filter((p) => p !== view.you).map((p) => playerName(view, p)))}</p>;
+}
 
 /** The players a round waits for: everyone in it, or in elimination only those still in. */
 const waitedFor = (r: Round): PlayerId[] => (r.alive ? r.players.filter((p) => r.alive!.includes(p)) : r.players);
@@ -153,6 +177,7 @@ export function MapGuessScreen({ room, onLeave }: { room: UseRoom; onLeave: () =
       <GameHeader label={S.map.roundOf(r.round + 1, r.totalRounds)} deadline={waiting ? null : r.deadline} totalMs={totalMs} serverNow={room.serverNow} />
       <Prompt prompt={r.prompt} big={waiting} clueAt={r.clueAt} serverNow={room.serverNow} />
       {out ? <p className="map-out muted">{S.map.youAreOut}</p> : null}
+      <TeamLine view={view} teams={r.teams} />
       {waiting ? (
         <p className="map-opens muted" role="status">
           {S.map.opensIn(Math.ceil((untilOpen ?? 0) / 1000))}
@@ -184,6 +209,68 @@ export function MapGuessScreen({ room, onLeave }: { room: UseRoom; onLeave: () =
   );
 }
 
+/* ------------------------------------------------------------------ a team's vote on its pin */
+
+/** Teams that vote on a pin: this player's team's pins on the map, and a button for each. The answer isn't shown yet. */
+export function MapTeamVoteScreen({ room, onLeave }: { room: UseRoom; onLeave: () => void }) {
+  const { view } = room;
+  const v = view.map?.vote;
+  const pins = useMemo(() => (v ? v.pins.map((x) => markerOf(view, x)) : []), [v?.pins, view.players]);
+  if (!v) return <main className="page game" />;
+  const voting = view.you !== null && v.voters.includes(view.you);
+  return (
+    <main className="page game map-page open">
+      <GameHeader label={S.map.roundOf(v.round + 1, v.totalRounds)} deadline={v.deadline} totalMs={VOTE_MS} serverNow={room.serverNow} />
+      <Prompt prompt={v.prompt} />
+      <TeamLine view={view} teams={v.teams} />
+      {v.pins.length > 0 ? <Board borders={view.settings.mapBorders} box={v.view} interactive locked pins={pins} className="short" /> : null}
+      {voting ? (
+        <section className="map-foot" aria-labelledby="map-vote-title">
+          <h2 id="map-vote-title" className="lbl section-lbl">
+            {S.map.voteTitle}
+          </h2>
+          <p className="muted small">{S.map.voteBody}</p>
+          <div className="map-picks" role="radiogroup" aria-labelledby="map-vote-title">
+            {v.pins.map((x) => (
+              <button key={x.player} type="button" role="radio" aria-checked={v.mine === x.player} className={`btn ${v.mine === x.player ? "primary" : "ghost"} map-pick`} onClick={() => room.mapPick(v.round, x.player)}>
+                <Face view={view} id={x.player} size={28} />
+                {x.player === view.you ? S.map.voteYours : S.map.voteFor(playerName(view, x.player))}
+              </button>
+            ))}
+          </div>
+          <Progress done={v.voted.length} total={v.voters.length} />
+        </section>
+      ) : (
+        <div className="map-foot">
+          <p className="muted center-text">{teamOf(v.teams, view.you) >= 0 ? S.map.voteNothing : S.map.voteWatching}</p>
+          <Progress done={v.voted.length} total={v.voters.length} />
+        </div>
+      )}
+      <PageFoot onLeave={onLeave} />
+    </main>
+  );
+}
+
+/** The big screen while teams vote: no pins (they are each team's own business), only who has voted. */
+export function BigMapTeamVote({ view, serverNow }: { view: RoomView; serverNow: () => number }) {
+  const v = view.map?.vote;
+  if (!v) return <main className="big-game" />;
+  return (
+    <main className="big-game map-big">
+      <header className="big-head">
+        <span className="big-label">{S.map.roundOf(v.round + 1, v.totalRounds)}</span>
+        <Countdown deadline={v.deadline} totalMs={VOTE_MS} serverNow={serverNow} size={96} />
+      </header>
+      <Prompt prompt={v.prompt} big />
+      <Board borders={view.settings.mapBorders} box={v.view} interactive={false} />
+      <div className="map-big-foot">
+        <span className="big-status muted">{S.map.voteBig}</span>
+        <Progress done={v.voted.length} total={v.voters.length} big />
+      </div>
+    </main>
+  );
+}
+
 /* ------------------------------------------------------------------ the answer */
 
 function ScoreList({ view, scores, big }: { view: RoomView; scores: readonly ScoreLine[]; big?: boolean }) {
@@ -203,6 +290,43 @@ function ScoreList({ view, scores, big }: { view: RoomView; scores: readonly Sco
   );
 }
 
+/** Each team, best first: who is on it, what it scored this round (and whose pin that was), and its total. */
+function TeamScoreList({ view, teams, scores, round, big }: { view: RoomView; teams: NonNullable<Teams>; scores: NonNullable<TeamScores>; round?: Reveal["teamRound"]; big?: boolean }) {
+  const ranks: number[] = [];
+  scores.forEach((s, i) => ranks.push(i > 0 && s.points === scores[i - 1]!.points ? ranks[i - 1]! : i + 1));
+  const mine = teamOf(teams, view.you);
+  return (
+    <ol className="score-list">
+      {scores.map((s, i) => {
+        const now = round?.find((r) => r.team === s.team);
+        return (
+          <li key={s.team} className={`score-row team-row${ranks[i] === 1 && s.points > 0 ? " first" : ""}${s.team === mine ? " me" : ""}`}>
+            <span className="rank">{ranks[i]}</span>
+            <span className="grow team-main">
+              <span className="score-name">{S.map.team(s.team)}</span>
+              <span className="team-faces">
+                {(teams[s.team] ?? []).map((p) => (
+                  <span key={p} title={playerName(view, p)}>
+                    <Face view={view} id={p} size={big ? 32 : 24} />
+                  </span>
+                ))}
+              </span>
+              {now ? <span className="muted small">{S.map.teamRound(now.points, now.pin ? playerName(view, now.pin) : null)}</span> : null}
+            </span>
+            <strong>{S.game.pts(s.points)}</strong>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** The scores: by team when teams play, by player otherwise. */
+function Scores({ view, scores, teams, teamScores, round, big }: { view: RoomView; scores: readonly ScoreLine[]; teams: Teams; teamScores: TeamScores; round?: Reveal["teamRound"]; big?: boolean }) {
+  if (teams && teamScores) return <TeamScoreList view={view} teams={teams} scores={teamScores} round={round} big={big} />;
+  return <ScoreList view={view} scores={scores} big={big} />;
+}
+
 /** Every pin, closest first: who, how far off, and what it scored. */
 function GuessList({ view, reveal, big }: { view: RoomView; reveal: Reveal; big?: boolean }) {
   if (reveal.guesses.length === 0) return <p className="muted">{S.map.noPins}</p>;
@@ -213,7 +337,9 @@ function GuessList({ view, reveal, big }: { view: RoomView; reveal: Reveal; big?
           <Face view={view} id={x.player} size={big ? 40 : 28} />
           <span className="grow score-name">{playerName(view, x.player)}</span>
           {reveal.out.includes(x.player) ? <span className="tag imp-tag">{S.map.out}</span> : reveal.alive && !reveal.alive.includes(x.player) ? <span className="tag">{S.map.outEarlier}</span> : null}
-          {reveal.winner === x.player ? <span className="tag host">{S.map.wonRound}</span> : null}
+          {/* A phone's row has no room for the team as well: the scores below show who is on which. */}
+          {reveal.teams && big ? <span className="tag">{S.map.team(teamOf(reveal.teams, x.player))}</span> : null}
+          {reveal.winner === x.player ? <span className="tag host">{S.map.wonRound}</span> : reveal.teamRound?.some((r) => r.pin === x.player) ? <span className="tag host">{S.map.counts}</span> : null}
           <span className="muted">{x.clue !== null && reveal.scoring === "distance" ? `${offText(x.km)} · ${S.map.onClue(x.clue)}` : offText(x.km)}</span>
           <strong title={x.speed > 0 ? S.map.speed(x.speed) : undefined}>{S.game.points(x.points)}</strong>
         </li>
@@ -246,7 +372,7 @@ export function MapRevealScreen({ room, onLeave }: { room: UseRoom; onLeave: () 
         <h2 id="map-scores-title" className="lbl section-lbl">
           {S.map.scoresTitle}
         </h2>
-        <ScoreList view={view} scores={reveal.scores} />
+        <Scores view={view} scores={reveal.scores} teams={reveal.teams} teamScores={reveal.teamScores} round={reveal.teamRound} />
       </section>
       <footer className="story-foot">
         {isHost(view) ? (
@@ -265,6 +391,8 @@ export function MapRevealScreen({ room, onLeave }: { room: UseRoom; onLeave: () 
 /* ------------------------------------------------------------------ the end */
 
 function finalHeadline(view: RoomView, scores: readonly ScoreLine[]): string {
+  const teams = view.map?.results?.teamScores;
+  if (teams && teams.length > 0) return S.map.teamWinner(teams.filter((t) => t.points === teams[0]!.points).map((t) => t.team));
   const top = scores[0]?.points ?? 0;
   if (top <= 0) return S.game.resultsTitle;
   return S.map.winner(scores.filter((s) => s.points === top).map((s) => playerName(view, s.player)));
@@ -278,7 +406,7 @@ export function MapResultsScreen({ room, onLeave }: { room: UseRoom; onLeave: ()
   return (
     <main className="page game">
       <GameHeader label={S.game.gameOver} title={finalHeadline(view, scores)} serverNow={room.serverNow} />
-      <ScoreList view={view} scores={scores} />
+      <Scores view={view} scores={scores} teams={view.map?.results?.teams ?? null} teamScores={view.map?.results?.teamScores ?? null} />
       <p className="muted small scoring-note">{S.map.scoringNote(view.settings)}</p>
       <footer className="story-foot">
         {isHost(view) ? (
@@ -342,7 +470,7 @@ export function BigMapReveal({ view, onNext }: { view: RoomView; onNext: (() => 
           <h2 className="lbl section-lbl">{S.map.roundTitle}</h2>
           <GuessList view={view} reveal={reveal} big />
           <h2 className="lbl section-lbl">{S.map.scoresTitle}</h2>
-          <ScoreList view={view} scores={reveal.scores} big />
+          <Scores view={view} scores={reveal.scores} teams={reveal.teams} teamScores={reveal.teamScores} round={reveal.teamRound} big />
         </aside>
       </div>
     </main>
@@ -365,7 +493,7 @@ export function BigMapResults({ view, onPlayAgain }: { view: RoomView; onPlayAga
         )}
       </header>
       <div className="results big">
-        <ScoreList view={view} scores={scores} big />
+        <Scores view={view} scores={scores} teams={view.map?.results?.teams ?? null} teamScores={view.map?.results?.teamScores ?? null} big />
         <p className="muted scoring-note">{S.map.scoringNote(view.settings)}</p>
       </div>
     </main>

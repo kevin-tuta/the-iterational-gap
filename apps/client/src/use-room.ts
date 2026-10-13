@@ -51,6 +51,8 @@ export interface RoomActions {
   /** Pinpoint: drop this player's pin for the round, move on from an answer. */
   mapGuess(round: number, lat: number, lon: number): void;
   mapNext(): void;
+  /** Pinpoint, teams voting on a pin: the teammate whose pin should count. */
+  mapPick(round: number, player: PlayerId): void;
   /** In Sync: play your lowest card (timed from now), ask for a throwing star or take that back, deal the next level. */
   mindPlay(level: number): void;
   mindStar(on: boolean): void;
@@ -207,6 +209,7 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
   const patchNext = useCallback(() => void send({ type: "patchNext" }), [send]);
   const mapGuess = useCallback((round: number, lat: number, lon: number) => void send({ type: "mapGuess", round, lat, lon }), [send]);
   const mapNext = useCallback(() => void send({ type: "mapNext" }), [send]);
+  const mapPick = useCallback((round: number, player: PlayerId) => void send({ type: "mapPick", round, player }), [send]);
   const mindPlay = useCallback((level: number) => void send({ type: "mindPlay", level, at: Math.round(connRef.current?.clock.serverNow() ?? Date.now()) }), [send]);
   const mindStar = useCallback((on: boolean) => void send({ type: "mindStar", on }), [send]);
   const mindNext = useCallback(() => void send({ type: "mindNext" }), [send]);
@@ -278,6 +281,7 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
     patchNext,
     mapGuess,
     mapNext,
+    mapPick,
     mindPlay,
     mindStar,
     mindNext,

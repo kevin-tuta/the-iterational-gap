@@ -1,4 +1,4 @@
-import type { Avatar, Drawing, Emoji, GameId, GeoBox, LatLon, MapContinent, MapKind, MapLevel, MindEvent, ModeKey, ModeValue, Phase, PlayerId, ProbeEvent, Reaction, Settings, StepId, ThingsEvent, Tile, TileCell } from "@dtg/protocol";
+import type { Avatar, Drawing, Emoji, GameId, GeoBox, LatLon, MapContinent, MapKind, MapLevel, MapTeamMode, MindEvent, ModeKey, ModeValue, Phase, PlayerId, ProbeEvent, Reaction, Settings, StepId, ThingsEvent, Tile, TileCell } from "@dtg/protocol";
 
 /**
  * The whole room state. Plain JSON (no Maps, Sets or classes) so an adapter can persist it
@@ -151,6 +151,15 @@ export interface MapState {
   /** The round just scored: who won it (closest wins), and who went out (elimination). */
   winner: PlayerId | null;
   out: PlayerId[];
+  /** Teams: how a team's pins become its score ("off" without teams), who is on each, and each team's points. */
+  teamMode: MapTeamMode;
+  teams: PlayerId[][] | null;
+  teamScores: number[];
+  /** Teams voting on a pin: who has a vote this round, and whose pin each has voted for. */
+  voters: PlayerId[];
+  picks: Record<PlayerId, PlayerId>;
+  /** The round just scored, by team: its points, and whose pin counted when one pin does. */
+  teamRound: { team: number; points: number; pin: PlayerId | null }[] | null;
   /** How fast points fall away with distance, and the map every round opens on, for the continents in play. */
   scaleKm: number;
   view: GeoBox;

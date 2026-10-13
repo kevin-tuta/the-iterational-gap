@@ -1,4 +1,4 @@
-import { FLAG_CODES, FLAG_TWINS, MAP, MAP_CONTINENTS, MAP_DECKS, MAP_KINDS, MAP_VIEWS, distanceKm, insideCountry, mapPoints, nearestOnCountry, project, unproject, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type MapScoring } from "@dtg/protocol";
+import { FLAG_CODES, FLAG_TWINS, MAP, MAP_CONTINENTS, MAP_DECKS, MAP_KINDS, MAP_VIEWS, dealTeams, distanceKm, insideCountry, mapPoints, nearestOnCountry, project, unproject, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type MapScoring, type MapTeamMode } from "@dtg/protocol";
 import { describe, expect, it } from "vitest";
 import { COUNTRIES, countryOf, shapeOf } from "../lib/geo/countries.js";
 import { BUILDINGS, CITIES, EVENTS, PEOPLE } from "../lib/geo/places.js";
@@ -13,7 +13,7 @@ import { Harness } from "../testing/harness.js";
 const THREE = ["a", "b", "c"];
 
 /** A room that has voted for Pinpoint and started it: the first place is up. */
-function game(names: string[] = THREE, settings: { mapRounds?: number; mapKinds?: MapKind[]; mapContinents?: MapContinent[]; mapPauseSeconds?: number; mapSpeedBonus?: boolean; mapDifficulty?: MapDifficulty; mapDeck?: MapDeck; mapScoring?: MapScoring; mapElimination?: boolean; mapHints?: boolean } = {}, seed = 3): Harness {
+function game(names: string[] = THREE, settings: { mapRounds?: number; mapKinds?: MapKind[]; mapContinents?: MapContinent[]; mapPauseSeconds?: number; mapSpeedBonus?: boolean; mapDifficulty?: MapDifficulty; mapDeck?: MapDeck; mapScoring?: MapScoring; mapElimination?: boolean; mapHints?: boolean; mapTeams?: MapTeamMode; mapTeamCount?: number; mapTeamSeed?: number } = {}, seed = 3): Harness {
   const h = new Harness(seed);
   for (const n of names) h.join(n);
   h.send(names[0]!, { type: "updateSettings", settings: { mapRounds: 3, ...settings } });
@@ -606,4 +606,160 @@ describe("hints over time", () => {
     expect(byTitle("capital", "Canberra")).toEqual([{ title: "A country in Oceania", detail: "Pin the country", image: null }, { title: "A country in Oceania", detail: "Its name starts with A", image: null }]);
     expect(byTitle("animal", "Giant panda")).toEqual([{ title: "An animal that lives in Asia", detail: null, image: null }, { title: "An animal that lives in Asia", detail: "Bear", image: null }]);
   });
+});
+
+describe("teams", () => {
+  const SIX = ["a", "b", "c", "d", "e", "f"];
+  type TeamSettings = Parameters<typeof game>[1];
+  /** A team game with the pause off, and the two teams as lists of connection names. */
+  function teamGame(settings: TeamSettings, names = SIX): { h: Harness; teams: string[][] } {
+    const h = game(names, { mapKinds: ["city"], mapPauseSeconds: 0, ...settings });
+    const nameOf = new Map(names.map((n) => [id(h, n), n]));
+    return { h, teams: g(h).teams!.map((t) => t.map((p) => nameOf.get(p)!)) };
+  }
+  /** Pins `north` degrees north of the answer. */
+  const off = (h: Harness, n: string, north: number): void => pin(h, n, q(h).lat + north, q(h).lon);
+  const ptsAt = (h: Harness, north: number): number => mapPoints(distanceKm({ lat: q(h).lat + north, lon: q(h).lon }, q(h)), g(h).scaleKm, 0, 30_000).distance;
+
+  it("deals the same teams for the same players and seed, evenly, and differently for another seed", () => {
+    const ids = ["p1", "p2", "p3", "p4", "p5", "p6", "p7"];
+    expect(dealTeams(ids, 2, 5)).toEqual(dealTeams([...ids].reverse(), 2, 5));
+    expect(dealTeams(ids, 2, 5).map((t) => t.length).sort()).toEqual([3, 4]);
+    expect(dealTeams(ids, 3, 5).map((t) => t.length).sort()).toEqual([2, 2, 3]);
+    expect([...dealTeams(ids, 3, 5).flat()].sort()).toEqual(ids);
+    // Never a team of one: four players can't make three teams.
+    expect(dealTeams(ids.slice(0, 4), 4, 1).map((t) => t.length)).toEqual([2, 2]);
+    expect(new Set([0, 1, 2, 3, 4, 5].map((seed) => JSON.stringify(dealTeams(ids, 2, seed)))).size).toBeGreaterThan(1);
+  });
+
+  it("plays the teams the setup screen showed, and tells every device who is on which", () => {
+    const { h } = teamGame({ mapTeams: "nearest", mapTeamCount: 3, mapTeamSeed: 7 });
+    const dealt = dealTeams(SIX.map((n) => id(h, n)), 3, 7);
+    expect(g(h).teams).toEqual(dealt);
+    expect(h.last("f", "mapRound")!.teams).toEqual(dealt);
+  });
+
+  it("nearest: a team scores its closest pin, and every member has the team's score", () => {
+    const { h, teams } = teamGame({ mapTeams: "nearest", mapSpeedBonus: false });
+    const [red, blue] = teams as [string[], string[]];
+    off(h, red[0]!, 6);
+    off(h, red[1]!, 1);
+    off(h, red[2]!, 9);
+    off(h, blue[0]!, 3);
+    off(h, blue[1]!, 4);
+    off(h, blue[2]!, 12);
+    const reveal = h.last("a", "mapReveal")!;
+    expect(reveal.teamRound).toEqual([{ team: 0, points: ptsAt(h, 1), pin: id(h, red[1]!) }, { team: 1, points: ptsAt(h, 3), pin: id(h, blue[0]!) }]);
+    expect(reveal.teamScores).toEqual([{ team: 0, points: ptsAt(h, 1) }, { team: 1, points: ptsAt(h, 3) }]);
+    for (const n of red) expect(reveal.scores.find((s) => s.player === id(h, n))!.points).toBe(ptsAt(h, 1));
+    for (const n of blue) expect(reveal.scores.find((s) => s.player === id(h, n))!.points).toBe(ptsAt(h, 3));
+    // The totals add up over rounds.
+    h.send("a", { type: "mapNext" });
+    off(h, red[0]!, 20);
+    h.runToAlarm();
+    expect(h.last("a", "mapReveal")!.teamScores).toEqual([{ team: 0, points: ptsAt(h, 1) + ptsAt(h, 20) }, { team: 1, points: ptsAt(h, 3) }]);
+  });
+
+  it("average: a team scores the average of its members' points, counting a member with no pin as nothing", () => {
+    const { h, teams } = teamGame({ mapTeams: "average", mapSpeedBonus: false, mapScoring: "closest" });
+    // An average needs every pin to score, so closest wins is off with it.
+    expect(g(h).closest).toBe(false);
+    const [red, blue] = teams as [string[], string[]];
+    off(h, red[0]!, 0);
+    off(h, red[1]!, 0);
+    off(h, blue[0]!, 0);
+    off(h, blue[1]!, 5);
+    off(h, blue[2]!, 5);
+    h.runToAlarm();
+    const reveal = h.last("a", "mapReveal")!;
+    expect(reveal.teamRound).toEqual([{ team: 0, points: Math.round((2 * MAP.points) / 3), pin: null }, { team: 1, points: Math.round((MAP.points + 2 * ptsAt(h, 5)) / 3), pin: null }]);
+  });
+
+  it("vote: each team sees only its own pins, votes, and scores the pin with most votes", () => {
+    const { h, teams } = teamGame({ mapTeams: "vote" });
+    expect(g(h).speedBonus).toBe(false);
+    const [red, blue] = teams as [string[], string[]];
+    off(h, red[0]!, 1);
+    off(h, red[1]!, 8);
+    off(h, red[2]!, 9);
+    off(h, blue[0]!, 2);
+    off(h, blue[1]!, 7);
+    off(h, blue[2]!, 3);
+    expect(h.state.phase).toBe("mapTeamVote");
+    const vote = h.last(red[0]!, "mapTeamVote")!;
+    expect(vote.deadline).toBe(h.now + MAP.teamVoteSeconds * 1000);
+    expect(vote.pins.map((p) => p.player).sort()).toEqual(red.map((n) => id(h, n)).sort());
+    expect(h.last(blue[0]!, "mapTeamVote")!.pins.map((p) => p.player).sort()).toEqual(blue.map((n) => id(h, n)).sort());
+    expect(vote.voters).toHaveLength(6);
+    expect(JSON.stringify(vote)).not.toContain(`"answer"`);
+    // A vote for the other team's pin is refused.
+    h.send(red[0]!, { type: "mapPick", round: 0, player: id(h, blue[0]!) });
+    expect(h.last(red[0]!, "error")).toMatchObject({ code: "notAllowed" });
+    // Red talks itself out of its best pin; blue is split and its earliest pin of the level ones counts.
+    h.send(red[0]!, { type: "mapPick", round: 0, player: id(h, red[1]!) });
+    h.send(red[1]!, { type: "mapPick", round: 0, player: id(h, red[1]!) });
+    h.send(red[2]!, { type: "mapPick", round: 0, player: id(h, red[0]!) });
+    expect(h.last(blue[0]!, "mapTeamVote")).toMatchObject({ voted: red.map((n) => id(h, n)), mine: null });
+    h.send(blue[0]!, { type: "mapPick", round: 0, player: id(h, blue[1]!) });
+    h.send(blue[1]!, { type: "mapPick", round: 0, player: id(h, blue[2]!) });
+    expect(h.state.phase).toBe("mapTeamVote");
+    h.send(blue[2]!, { type: "mapPick", round: 0, player: id(h, blue[0]!) });
+    expect(h.state.phase).toBe("mapReveal");
+    expect(h.last("a", "mapReveal")!.teamRound).toEqual([{ team: 0, points: ptsAt(h, 8), pin: id(h, red[1]!) }, { team: 1, points: ptsAt(h, 2), pin: id(h, blue[0]!) }]);
+  });
+
+  it("vote: there is nothing to vote on with one pin a team, and the vote closes when time runs out", () => {
+    const { h, teams } = teamGame({ mapTeams: "vote" });
+    const [red, blue] = teams as [string[], string[]];
+    off(h, red[0]!, 1);
+    off(h, blue[0]!, 2);
+    h.runToAlarm();
+    expect(h.state.phase).toBe("mapReveal");
+    expect(h.last("a", "mapReveal")!.teamRound!.map((r) => r.pin)).toEqual([id(h, red[0]!), id(h, blue[0]!)]);
+    h.send("a", { type: "mapNext" });
+    // Only red has a choice to make; nobody votes, so its earliest pin counts.
+    off(h, red[1]!, 9);
+    h.tick(1000);
+    off(h, red[0]!, 1);
+    off(h, blue[0]!, 2);
+    h.runToAlarm();
+    expect(h.state.phase).toBe("mapTeamVote");
+    expect(h.last("a", "mapTeamVote")!.voters.sort()).toEqual(red.map((n) => id(h, n)).sort());
+    h.runToAlarm();
+    expect(h.state.phase).toBe("mapReveal");
+    expect(h.last("a", "mapReveal")!.teamRound![0]!.pin).toBe(id(h, red[1]!));
+  });
+
+  it("with closest wins, the team whose counting pin is closest takes the round", () => {
+    const { h, teams } = teamGame({ mapTeams: "nearest", mapScoring: "closest" });
+    const [red, blue] = teams as [string[], string[]];
+    off(h, red[0]!, 4);
+    off(h, blue[0]!, 2);
+    off(h, blue[1]!, 6);
+    h.runToAlarm();
+    const reveal = h.last("a", "mapReveal")!;
+    expect(reveal).toMatchObject({ scoring: "closest", winner: id(h, blue[0]!) });
+    expect(reveal.teamRound).toEqual([{ team: 0, points: 0, pin: id(h, red[0]!) }, { team: 1, points: 1, pin: id(h, blue[0]!) }]);
+    expect(reveal.teamScores).toEqual([{ team: 1, points: 1 }, { team: 0, points: 0 }]);
+  });
+
+  it("needs four players, switches elimination off, and puts a late joiner on the smaller team", () => {
+    const three = game(THREE, { mapTeams: "nearest" });
+    expect(g(three).teams).toBeNull();
+    expect(h3(three)).toBe("off");
+    const { h } = teamGame({ mapTeams: "nearest", mapElimination: true }, ["a", "b", "c", "d", "e"]);
+    expect(g(h).alive).toBeNull();
+    expect(g(h).teams!.map((t) => t.length).sort()).toEqual([2, 3]);
+    h.join("late", "Late");
+    h.runToAlarm();
+    h.send("a", { type: "mapNext" });
+    expect(g(h).teams!.map((t) => t.length)).toEqual([3, 3]);
+    expect(g(h).teams!.flat()).toContain(id(h, "late"));
+    // The results name the teams.
+    h.state.phase = "mapReveal";
+    g(h).round = g(h).deck.length - 1;
+    h.send("a", { type: "mapNext" });
+    expect(h.last("a", "mapResults")).toMatchObject({ teams: g(h).teams, teamScores: [{ team: 0, points: 0 }, { team: 1, points: 0 }] });
+  });
+  const h3 = (h: Harness): string => h.last("a", "roomUpdate")!.settings.mapTeams;
 });

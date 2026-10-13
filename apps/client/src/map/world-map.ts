@@ -148,6 +148,8 @@ export interface WorldMap {
   /** The answer and everyone's pins; the map then moves to show the answer and the nearer pins. */
   showAnswer(answer: { lat: number; lon: number; countries: readonly string[] }, markers: readonly MapMarker[], ms?: number): void;
   clearAnswer(): void;
+  /** Pins to show without an answer (a team's own, while it votes on one); the map moves to fit them. */
+  showPins(markers: readonly MapMarker[], ms?: number): void;
   destroy(): void;
 }
 
@@ -312,6 +314,8 @@ export function mountWorldMap(host: HTMLElement, opts: WorldMapOptions): WorldMa
         ctx.stroke();
         ctx.fill();
       }
+    }
+    if (markers.length > 0) {
       ctx.font = "700 12px Sora, system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -533,6 +537,15 @@ export function mountWorldMap(host: HTMLElement, opts: WorldMapOptions): WorldMa
       }
       const padX = Math.max(0.6, (box.east - box.west) * 0.18);
       const padY = Math.max(0.4, (box.north - box.south) * 0.18);
+      moveTo({ west: Math.max(-180, box.west - padX), east: Math.min(180, box.east + padX), south: Math.max(MAP_SOUTH, box.south - padY), north: Math.min(MAP_NORTH, box.north + padY) }, ms);
+    },
+    showPins(list, ms = 900) {
+      markers = list;
+      if (list.length === 0) return schedule();
+      const box: GeoBox = { west: Math.min(...list.map((m) => m.lon)), east: Math.max(...list.map((m) => m.lon)), south: Math.min(...list.map((m) => m.lat)), north: Math.max(...list.map((m) => m.lat)) };
+      // Room around the pins, and never closer than a small country's width.
+      const padX = Math.max(4, (box.east - box.west) * 0.25);
+      const padY = Math.max(3, (box.north - box.south) * 0.25);
       moveTo({ west: Math.max(-180, box.west - padX), east: Math.min(180, box.east + padX), south: Math.max(MAP_SOUTH, box.south - padY), north: Math.min(MAP_NORTH, box.north + padY) }, ms);
     },
     clearAnswer() {

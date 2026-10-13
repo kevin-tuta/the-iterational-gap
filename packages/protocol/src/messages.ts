@@ -28,7 +28,7 @@ import { THINGS, ThingsEventSchema } from "./things.js";
 import { TileSchema, TilesGridSchema, TilesRefusalSchema } from "./tiles.js";
 
 /** Bump on any incompatible change. A client on an older version is asked to refresh. */
-export const PROTOCOL_VERSION = 17;
+export const PROTOCOL_VERSION = 18;
 
 const v = z.literal(PROTOCOL_VERSION);
 const msg = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
@@ -131,6 +131,8 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   msg("mapGuess", { round: z.number().int().min(0), lat: LatLonSchema.shape.lat, lon: LatLonSchema.shape.lon }),
   /** Pinpoint: the host moves on from an answer to the next place, or to the final results. */
   msg("mapNext", {}),
+  /** Pinpoint, teams voting on a pin: the teammate whose pin this player wants to count. */
+  msg("mapPick", { round: z.number().int().min(0), player: PlayerIdSchema }),
   /** In Sync: play this player's lowest card. `at` is the server time it was tapped, by the device's synced clock. */
   msg("mindPlay", { level: z.number().int().min(1), at: z.number().optional() }),
   /** In Sync: this player wants to use a throwing star (or no longer does). It is used when everyone holding cards agrees. */
@@ -163,6 +165,10 @@ export const ERROR_CODES = [
 ] as const;
 export const ErrorCodeSchema = z.enum(ERROR_CODES);
 export type ErrorCode = z.infer<typeof ErrorCodeSchema>;
+
+/** Pinpoint's teams: the players on each, by the team's number (0-based), and each team's points, best first. */
+const MapTeamsSchema = z.array(z.array(PlayerIdSchema));
+const MapTeamScoresSchema = z.array(z.object({ team: z.number().int().min(0), points: z.number().int().min(0) }));
 
 export const ServerMessageSchema = z.discriminatedUnion("type", [
   msg("welcome", {
@@ -529,6 +535,23 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     clueAt: z.number().nullable(),
     /** In elimination: the players still in (null otherwise). Those who are out still pin, for nothing. */
     alive: z.array(PlayerIdSchema).nullable(),
+    /** With teams: who is on each (null otherwise). */
+    teams: MapTeamsSchema.nullable(),
+  }),
+  /** Pinpoint, teams voting on a pin: to each player, their own team's pins (the big screen gets none) and who has voted. */
+  msg("mapTeamVote", {
+    round: z.number().int().min(0),
+    totalRounds: z.number().int().min(1),
+    prompt: MapPromptSchema,
+    view: GeoBoxSchema,
+    deadline: z.number(),
+    teams: MapTeamsSchema,
+    pins: z.array(z.object({ player: PlayerIdSchema, lat: z.number(), lon: z.number() })),
+    /** Everyone with a vote to cast (a team with one pin, or none, has nothing to vote on), and those who have. */
+    voters: z.array(PlayerIdSchema),
+    voted: z.array(PlayerIdSchema),
+    /** Whose pin this player voted for. */
+    mine: PlayerIdSchema.nullable(),
   }),
   /** Pinpoint: the answer, and every pin with how far off it was and what it scored. */
   msg("mapReveal", {
@@ -569,9 +592,13 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     /** Elimination: who went out this round, and who is still in (null otherwise). */
     out: z.array(PlayerIdSchema),
     alive: z.array(PlayerIdSchema).nullable(),
+    /** With teams: who is on each, what each scored this round (and whose pin counted, when one pin does), and the totals. Null otherwise. */
+    teams: MapTeamsSchema.nullable(),
+    teamRound: z.array(z.object({ team: z.number().int().min(0), points: z.number().int().min(0), pin: PlayerIdSchema.nullable() })).nullable(),
+    teamScores: MapTeamScoresSchema.nullable(),
   }),
   /** Pinpoint: the game is over. */
-  msg("mapResults", { scores: z.array(ScoreLineSchema) }),
+  msg("mapResults", { scores: z.array(ScoreLineSchema), teams: MapTeamsSchema.nullable(), teamScores: MapTeamScoresSchema.nullable() }),
   /** In Sync, to one player: the cards in their hand, lowest first. */
   msg("mindHand", { level: z.number().int().min(1), cards: z.array(z.number().int()) }),
   /** In Sync, to everyone: the table. Nobody is told what anyone else holds, only how many. */

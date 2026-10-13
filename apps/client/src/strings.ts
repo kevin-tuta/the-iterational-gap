@@ -2,7 +2,7 @@
  * Every piece of UI text lives here, so translation can be added later (English only for now).
  * Functions are used where a string has a number or a name in it.
  */
-import { MAP, MAP_CONTINENTS, MAP_KINDS, MIND, PATCH, PROBE, patchGridSize, type GameId, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type MapScoring, type ModeKey, type ModeLock, type ModeValue, type PatchGrid, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
+import { MAP, MAP_CONTINENTS, MAP_KINDS, MIND, PATCH, PROBE, patchGridSize, type GameId, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type MapScoring, type MapTeamMode, type ModeKey, type ModeLock, type ModeValue, type PatchGrid, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
 import type { FatalCode } from "./room-state.js";
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
@@ -150,6 +150,10 @@ export const S = {
       lastIn: "Not used in elimination: the last player in wins.",
       closestOnly: "Off: only the closest pin scores.",
       cluesReward: "Off: with hints, pinning on an earlier clue is the reward for speed.",
+      needsFour: `Off: teams need at least ${MAP.teamPlayers} players.`,
+      teamsPlay: "Off: with teams, nobody is put out.",
+      averageNeeds: "Not used: a team's average needs every pin to score.",
+      teamVote: "Off: a team votes on its pin, so how soon a pin came in doesn't count.",
     } satisfies Record<ModeLock, string>,
   },
 
@@ -259,6 +263,19 @@ export const S = {
       science: "Where scientists and explorers were born, and where discoveries and disasters happened.",
       arts: "Where artists, writers and musicians were born, and a few famous stages.",
     } satisfies Record<MapDeck, string>,
+    mapTeamsLabel: "Teams",
+    mapTeamModes: { off: "No teams", nearest: "Nearest pin", average: "Average", vote: "Vote on a pin" } satisfies Record<MapTeamMode, string>,
+    mapTeamsHint: {
+      off: "Everyone plays for themselves.",
+      nearest: "Everyone pins. A team scores its closest pin.",
+      average: "Everyone pins. A team scores the average of its members' points, so one wild pin costs the team.",
+      vote: `Everyone pins, then each team sees its own pins and has ${MAP.teamVoteSeconds} seconds to vote on the one that counts.`,
+    } satisfies Record<MapTeamMode, string>,
+    mapTeamCountLabel: "Number of teams",
+    mapTeamCount: (n: number) => plural(n, "team", "teams"),
+    mapTeamsDealt: "The teams, as they stand. They are dealt again if someone joins or leaves.",
+    mapShuffleTeams: "Shuffle the teams",
+    mapTeamsChip: (mode: Exclude<MapTeamMode, "off">) => ({ nearest: "Teams: nearest pin", average: "Teams: average", vote: "Teams: vote on a pin" })[mode],
     mapScoringLabel: "Scoring",
     mapScorings: { distance: "Every pin scores", closest: "Closest wins" } satisfies Record<MapScoring, string>,
     mapScoringHint: {
@@ -355,6 +372,7 @@ export const S = {
       patchVote: "Rating the sheet",
       patchScore: "The sheet's score",
       mapGuess: "Dropping pins",
+      mapTeamVote: "Teams choosing a pin",
       mapReveal: "The answer",
       mind: "Playing cards",
       mindLevel: "Level complete",
@@ -875,8 +893,27 @@ export const S = {
     waitNext: (name: string) => `Waiting for ${name} to move on`,
     waitNextScreen: "Waiting for the big screen to move on",
     winner: (names: string[]) => (names.length === 1 ? `${names[0]} wins` : `${names.join(" & ")} tie`),
+    team: (n: number) => `Team ${n + 1}`,
+    yourTeam: (n: number, mates: string[]) => (mates.length === 0 ? `You are Team ${n + 1}` : `Team ${n + 1}: you and ${mates.join(", ")}`),
+    teamsTitle: "Teams",
+    teamRound: (points: number, who: string | null) => (who ? `+${points} · ${who}'s pin` : `+${points}`),
+    counts: "Counts",
+    voteTitle: "Which pin counts?",
+    voteBody: "These are your team's pins. Vote for the one to score. Most votes wins; if the vote is level, the earlier pin does.",
+    voteFor: (name: string) => `${name}'s pin`,
+    voteYours: "Your pin",
+    voteNothing: "Your team has one pin, so there is nothing to vote on.",
+    voteWatching: "The teams are choosing their pins.",
+    voteBig: "Each team is choosing which of its pins counts",
+    votedCount: (done: number, total: number) => `${done} of ${total} voted`,
+    teamWinner: (teams: number[]) => (teams.length === 1 ? `Team ${teams[0]! + 1} wins` : `${teams.map((t) => `Team ${t + 1}`).join(" & ")} tie`),
+    teamNote: {
+      nearest: " Each team scored its closest pin.",
+      average: " Each team scored the average of its members' points.",
+      vote: " Each team scored the pin it voted for.",
+    } satisfies Record<Exclude<MapTeamMode, "off">, string>,
     scoringNote: (s: Settings) =>
-      s.mapElimination
+      (s.mapElimination
         ? `The furthest pin each round went out. Staying in scored ${plural(MAP.roundPoint, "point", "points")} a round, and the last player in wins.`
         : s.mapScoring === "closest"
           ? `Only the closest pin scored: ${plural(MAP.roundPoint, "point", "points")} a round. A tie went to the earlier pin.`
@@ -886,7 +923,7 @@ export const S = {
                 : s.mapSpeedBonus
                   ? ` Up to ${MAP.speedBonus} more for a quick pin, scaled by how close it was.`
                   : " Speed didn't count."
-            }`,
+            }`) + (s.mapTeams === "off" ? "" : S.map.teamNote[s.mapTeams]),
     clue: (stage: number, of: number, worth: number) => (worth > 1 ? `Clue ${stage} of ${of} · a pin now is worth ×${worth}` : `Clue ${stage} of ${of}`),
     nextClue: (s: number) => `Next clue in ${s}`,
     onClue: (stage: number) => `clue ${stage}`,
@@ -978,11 +1015,12 @@ export function settingsLabels(settings: Settings, game: GameId): string[] {
     if (settings.mapElimination) labels.push(S.settings.mapElimination);
     else labels.push(S.settings.mapRounds(settings.mapRounds));
     labels.push(S.settings.mapSeconds(settings.mapSeconds));
+    if (settings.mapTeams !== "off") labels.push(S.settings.mapTeamsChip(settings.mapTeams));
     if (settings.mapScoring === "closest") labels.push(S.settings.mapClosest);
     if (settings.mapHints) labels.push(S.settings.mapHints);
     if (!settings.mapBorders) labels.push(S.settings.mapNoBorders);
     // Worth saying only when nothing else has switched the bonus off.
-    if (!settings.mapSpeedBonus && !settings.mapElimination && settings.mapScoring === "distance" && !settings.mapHints) labels.push(S.settings.mapNoSpeed);
+    if (!settings.mapSpeedBonus && !settings.mapElimination && settings.mapScoring === "distance" && !settings.mapHints && settings.mapTeams !== "vote") labels.push(S.settings.mapNoSpeed);
     if (settings.mapDeck !== "none") {
       labels.push(S.settings.mapDecks[settings.mapDeck]);
     } else {
@@ -1023,6 +1061,7 @@ export const MODE_TEXT: Record<ModeKey, { label: string; hint?: (value: ModeValu
   probeHideAsked: { label: S.settings.probeHideAskedLabel, hint: () => S.settings.probeHideAskedHint },
   mapDifficulty: { label: S.settings.mapDifficultyLabel, names: S.settings.mapDifficulties, hint: (v) => S.settings.mapDifficultyHint[v as MapDifficulty] ?? "" },
   mapDeck: { label: S.settings.mapDeckLabel, names: S.settings.mapDecks, hint: (v) => S.settings.mapDeckHint[v as MapDeck] ?? "" },
+  mapTeams: { label: S.settings.mapTeamsLabel, names: S.settings.mapTeamModes, hint: (v) => S.settings.mapTeamsHint[v as MapTeamMode] ?? "" },
   mapScoring: { label: S.settings.mapScoringLabel, names: S.settings.mapScorings, hint: (v) => S.settings.mapScoringHint[v as MapScoring] ?? "" },
   mapElimination: { label: S.settings.mapEliminationLabel, hint: () => S.settings.mapEliminationHint },
   mapHints: { label: S.settings.mapHintsLabel, hint: () => S.settings.mapHintsHint },

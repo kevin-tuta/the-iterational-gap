@@ -37,6 +37,14 @@ export const MAP_SCORINGS = ["distance", "closest"] as const;
 export const MapScoringSchema = z.enum(MAP_SCORINGS);
 export type MapScoring = z.infer<typeof MapScoringSchema>;
 
+/**
+ * Teams: off, or how a team's pins become its score for a round. "nearest": its closest pin counts.
+ * "average": the average of its members' points. "vote": the members pin, then vote on which pin counts.
+ */
+export const MAP_TEAM_MODES = ["off", "nearest", "average", "vote"] as const;
+export const MapTeamModeSchema = z.enum(MAP_TEAM_MODES);
+export type MapTeamMode = z.infer<typeof MapTeamModeSchema>;
+
 export const MAP_CONTINENTS = ["africa", "asia", "europe", "northAmerica", "southAmerica", "oceania"] as const;
 export const MapContinentSchema = z.enum(MAP_CONTINENTS);
 export type MapContinent = z.infer<typeof MapContinentSchema>;
@@ -64,6 +72,11 @@ export const MAP = {
   roundPoint: 1,
   /** Elimination needs this many players. */
   eliminationPlayers: 3,
+  /** Teams: how many there can be, the fewest players a team game needs, and how long a team has to vote on its pin. */
+  minTeams: 2,
+  maxTeams: 4,
+  teamPlayers: 4,
+  teamVoteSeconds: 20,
   /** A pin this close (to the spot, or to a country's border) counts as on it. */
   freeKm: 25,
   /** The distance at which a pin has lost about 63% of its points: with the whole world in play, and with one continent. */
@@ -118,3 +131,30 @@ export const MapPromptSchema = z.object({
   clue: z.object({ stage: z.number().int().min(1), of: z.number().int().min(1), worth: z.number().int().min(1) }).nullable(),
 });
 export type MapPrompt = z.infer<typeof MapPromptSchema>;
+
+/** How many teams a room of `players` can make when `wanted` are asked for: at least two, and no team of one. */
+export const teamCount = (players: number, wanted: number): number => Math.max(MAP.minTeams, Math.min(wanted, MAP.maxTeams, Math.floor(players / 2)));
+
+/**
+ * Deals players into teams, as evenly as they go. The deal depends only on who is playing, how many teams
+ * are wanted and `seed`, so the room and every device work out the same teams, and the host reshuffles by
+ * changing the seed.
+ */
+export function dealTeams(players: readonly string[], wanted: number, seed: number): string[][] {
+  const order = [...players].sort();
+  // A small seeded generator (mulberry32), so the shuffle is the same everywhere.
+  let t = (seed >>> 0) + 0x9e3779b9;
+  const next = (): number => {
+    t = (t + 0x6d2b79f5) >>> 0;
+    let x = Math.imul(t ^ (t >>> 15), t | 1);
+    x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(next() * (i + 1));
+    [order[i], order[j]] = [order[j]!, order[i]!];
+  }
+  const teams: string[][] = Array.from({ length: teamCount(order.length, wanted) }, () => []);
+  order.forEach((p, i) => teams[i % teams.length]!.push(p));
+  return teams;
+}

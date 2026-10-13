@@ -141,6 +141,9 @@ describe("the rule book", () => {
     expect(text("map-modes")).toContain(`Staying in scores ${MAP.roundPoint} point a round`);
     expect(text("map-modes")).toContain(`at least ${MAP.eliminationPlayers} players`);
     expect(MAP.clueWorth).toHaveLength(3);
+    expect(text("map-teams")).toContain(`${MAP.minTeams} to ${MAP.maxTeams} teams`);
+    expect(text("map-teams")).toContain(`at least ${MAP.teamPlayers} players`);
+    expect(text("map-teams")).toContain(`${MAP.teamVoteSeconds} seconds to vote`);
     expect(text("map-modes")).toContain(`worth ${MAP.clueWorth[0]} times its points, on the second ${MAP.clueWorth[1]} times`);
   });
 

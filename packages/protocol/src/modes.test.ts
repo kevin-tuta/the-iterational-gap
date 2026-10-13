@@ -19,10 +19,31 @@ describe("modes", () => {
 
   it("locks Pinpoint's kinds, continents and difficulty while a preset deck is chosen, without changing them", () => {
     const host = { ...DEFAULT_SETTINGS, mapDeck: "sport" as const, mapDifficulty: "hard" as const };
-    const { settings, locked } = resolveModes("map", host, 3);
+    const { settings, locked } = resolveModes("map", host, 4);
     expect(locked).toEqual({ mapKinds: "deckSets", mapContinents: "deckSets", mapDifficulty: "deckSets" });
     expect(settings).toEqual(host);
-    expect(resolveModes("map", { ...host, mapDeck: "none" }, 3).locked).toEqual({});
+    expect(resolveModes("map", { ...host, mapDeck: "none" }, 4).locked).toEqual({});
+  });
+
+  it("works through Pinpoint's modes that clash, and gives each back when what locked it goes", () => {
+    const all = { ...DEFAULT_SETTINGS, mapTeams: "vote" as const, mapElimination: true, mapScoring: "closest" as const, mapHints: true, mapSpeedBonus: true };
+    // Teams play: elimination is off, so nothing it would lock is locked. Closest wins switches hints off, and the team vote the speed bonus.
+    expect(resolveModes("map", all, 6)).toMatchObject({
+      settings: { mapTeams: "vote", mapElimination: false, mapScoring: "closest", mapHints: false, mapSpeedBonus: false },
+      locked: { mapElimination: "teamsPlay", mapHints: "closestOnly", mapSpeedBonus: "teamVote" },
+    });
+    // Three players can't make teams: elimination is back, and takes over the scoring.
+    expect(resolveModes("map", all, 3)).toMatchObject({
+      settings: { mapTeams: "off", mapElimination: true, mapScoring: "distance", mapHints: false, mapSpeedBonus: false },
+      locked: { mapTeams: "needsFour", mapScoring: "lastIn", mapRounds: "lastIn", mapHints: "lastIn", mapSpeedBonus: "lastIn" },
+    });
+    // Two players can do neither, so the host's own scoring stands.
+    expect(resolveModes("map", all, 2)).toMatchObject({
+      settings: { mapTeams: "off", mapElimination: false, mapScoring: "closest", mapHints: false },
+      locked: { mapTeams: "needsFour", mapElimination: "needsThree", mapHints: "closestOnly", mapSpeedBonus: "closestOnly" },
+    });
+    expect(resolveModes("map", { ...all, mapTeams: "average", mapElimination: false }, 6)).toMatchObject({ settings: { mapScoring: "distance", mapHints: true, mapSpeedBonus: false }, locked: { mapScoring: "averageNeeds", mapSpeedBonus: "cluesReward" } });
+    expect(resolveModes("map", { ...DEFAULT_SETTINGS, mapTeams: "vote" }, 6).locked).toEqual({ mapElimination: "teamsPlay", mapSpeedBonus: "teamVote" });
   });
 
   it("holds a locked mode at the rule's value and leaves the host's settings alone", () => {

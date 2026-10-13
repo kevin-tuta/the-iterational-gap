@@ -16,7 +16,7 @@ import { BigFavourite, BigResults, BigRound, BigStory } from "./RevealScreens.js
 import { FatalScreen, Splash } from "./Screens.js";
 import { GameVote, startNote } from "./GameVote.js";
 import { BigImposterResult, BigImposterResults, BigImposterRound, BigImposterWords } from "./ImposterScreens.js";
-import { BigMapGuess, BigMapResults, BigMapReveal } from "./MapScreens.js";
+import { BigMapGuess, BigMapResults, BigMapReveal, BigMapTeamVote } from "./MapScreens.js";
 import { BigMind, BigMindLevel, BigMindResults } from "./MindScreens.js";
 import { BigPatchDraw, BigPatchPrompts, BigPatchResults, BigPatchSheet } from "./PatchScreens.js";
 import { BigProbe, BigProbeResults, BigProbeWords } from "./ProbeScreens.js";
@@ -215,6 +215,8 @@ function ScreenInGame({ room }: { room: UseRoom }) {
       return <BigThingsReveal view={view} onNext={isScreenHost(view) ? room.thingsNext : null} />;
     case "mapGuess":
       return <BigMapGuess key={`map-${view.map?.round?.round ?? 0}`} view={view} serverNow={serverNow} />;
+    case "mapTeamVote":
+      return <BigMapTeamVote view={view} serverNow={serverNow} />;
     case "mapReveal":
       return <BigMapReveal key={`map-reveal-${view.map?.reveal?.round ?? 0}`} view={view} onNext={isScreenHost(view) ? room.mapNext : null} />;
     case "mind":

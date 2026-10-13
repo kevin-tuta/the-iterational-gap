@@ -955,6 +955,21 @@ export const RULES: readonly Rule[] = [
   },
   {
     game: "map",
+    id: "map-teams",
+    title: "Teams",
+    text: [
+      "The host can split the room into 2 to 4 teams, with at least two players on each, so teams need at least 4 players. The room deals the teams at random; setup shows who is on each, and the host can shuffle them. Someone who joins after the game starts goes on the smallest team.",
+      "Everyone still drops their own pin. A round's points go to the team, and everyone on a team has the team's score. There are three ways a team's pins become its points.",
+      "Nearest pin: the team scores its closest pin.",
+      "Average: the team scores the average of its members' points. A member who doesn't pin counts as nothing, so it pays for everyone to pin.",
+      "Vote on a pin: once the pins are in, each team sees its own pins on the map (not the answer, and not the other teams' pins) and has 20 seconds to vote on the one that counts. The pin with the most votes scores; if the vote is level, the earlier pin does. A team with only one pin has nothing to vote on.",
+      "With teams there is no elimination. With closest wins, the team whose counting pin is closest takes the round; an average can't be used with closest wins. When teams vote on a pin there is no bonus for speed.",
+    ],
+    option: "Teams are off unless the host turns them on",
+    words: "teams team sides split shuffle nearest average vote pick choose counts",
+  },
+  {
+    game: "map",
     id: "map-answer",
     title: "The answer",
     text: [

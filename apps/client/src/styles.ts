@@ -758,6 +758,12 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .map-prompt.big .map-clue{justify-content:center;font-size:16px}
 .map-big .map-prompt.big .map-clue{justify-content:flex-start;font-size:clamp(16px,1.6vw,32px)}
 .map-out{margin:0;font-weight:600;text-align:center}
+.map-team{margin:0;font-size:14px}
+.team-row .team-main{display:flex;flex-direction:column;gap:4px;min-width:0}
+.team-faces{display:flex;flex-wrap:wrap;gap:4px}
+.team-preview{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.map-picks{display:flex;flex-direction:column;gap:8px}
+.map-pick{display:flex;align-items:center;gap:10px;justify-content:flex-start;min-height:52px}
 .map-image{height:60px;width:auto;max-width:100%;object-fit:contain;align-self:flex-start;border-radius:4px;border:1px solid var(--c-line);background:var(--c-raised)}
 .map-prompt.big .map-image{height:min(28vh,200px);align-self:center}
 .map-big .map-prompt.big .map-image{height:clamp(120px,22vh,320px);align-self:flex-start}

@@ -267,7 +267,7 @@ Client pass:
 - [x] Pinpoint category: flags, shown with no name, for about 190 countries (pictures from the flag-icons package, MIT); look-alike flags are one question
 - [ ] You review the new lists (`packages/core/src/lib/geo/categories.ts`), the animals' countries above all
 - [x] Pinpoint modes: closest wins, elimination (3 or more players, lasts until one is left), hints over time (three clues, worth ×3, ×2, ×1), borders off; the ones that clash switch each other off and say why
-- [ ] Pinpoint teams: nearest pin, average, vote on a pin
+- [x] Pinpoint teams (4 or more players, 2 to 4 teams): nearest pin, average, or a vote on which pin counts; dealt at random, shown in setup, and the host can shuffle them
 - [ ] Pinpoint zoom: United States, Europe, China, Africa, Russia, Canada, Australia
 
 ## Milestone 6 — Extras

@@ -753,6 +753,28 @@ roster in `roomUpdate`, and are dropped when the game starts or the room goes ba
 
 **Next:** the Pinpoint categories, modes, teams and zoom listed in the checklist.
 
+## Pinpoint: teams (2026-10-13)
+
+`mapTeams` is a mode with four values: off, nearest pin, average, vote on a pin. Everyone still drops their
+own pin; a round's points go to the team, and every member's score is the team's.
+
+**Dealing.** `dealTeams(players, count, seed)` in the protocol package is a seeded shuffle of the sorted
+player ids, dealt round the teams. The setup screen and the room both call it, so what setup shows is what
+plays, with no team state to keep in step. The host reshuffles by bumping `mapTeamSeed`. There are 2 to 4
+teams and never a team of one, so teams need 4 players; the count is capped by the room's size. A change in
+who is playing deals everyone again, which setup says. A late joiner goes on the smallest team.
+
+**Scoring.** Nearest: the team's closest pin counts (the earlier of two equal ones). Average: the sum of its
+members' points over the number of members, so a member who doesn't pin drags it down. Vote: when the pins
+are in and some team has more than one, a `mapTeamVote` phase of 20 seconds; each player is sent only
+their own team's pins (the big screen none, and nobody the answer) and votes for one. Most votes counts,
+the earlier pin on a level vote. A team with one pin has nothing to vote on.
+
+**With the other modes.** Teams switch elimination off. Average holds scoring at "every pin", since an
+average needs every pin's points. With closest wins, the team whose counting pin is closest takes the
+round. The vote switches the speed bonus off. Hints work as they do alone: the counting pin carries its
+own clue's multiplier.
+
 ## Pinpoint: closest wins, elimination, hints, borders off (2026-10-13)
 
 Four modes, all voted on in setup and set by the host.

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { GameId } from "./games.js";
-import { MAP, MAP_DECKS, MAP_DIFFICULTIES, MAP_SCORINGS } from "./map.js";
+import { MAP, MAP_DECKS, MAP_DIFFICULTIES, MAP_SCORINGS, MAP_TEAM_MODES } from "./map.js";
 import type { Settings } from "./settings.js";
 
 /**
@@ -9,7 +9,7 @@ import type { Settings } from "./settings.js";
  * are the host's alone. A game's modes are declared here once; the setup screen, the vote and the rules for
  * modes that don't go together all read this list.
  */
-export const MODE_KEYS = ["promptSource", "voting", "tilesScrabble", "tilesShowBoards", "imposterSource", "imposterCategories", "imposterGuess", "imposterShowVotes", "probeHideAsked", "mapDifficulty", "mapDeck", "mapScoring", "mapElimination", "mapHints", "mapBorders", "mapSpeedBonus"] as const satisfies readonly (keyof Settings)[];
+export const MODE_KEYS = ["promptSource", "voting", "tilesScrabble", "tilesShowBoards", "imposterSource", "imposterCategories", "imposterGuess", "imposterShowVotes", "probeHideAsked", "mapDifficulty", "mapDeck", "mapTeams", "mapScoring", "mapElimination", "mapHints", "mapBorders", "mapSpeedBonus"] as const satisfies readonly (keyof Settings)[];
 export const ModeKeySchema = z.enum(MODE_KEYS);
 export type ModeKey = z.infer<typeof ModeKeySchema>;
 export type ModeValue = boolean | string;
@@ -46,6 +46,7 @@ export const GAME_MODES: Record<GameId, readonly Mode[]> = {
   map: [
     { key: "mapDifficulty", values: MAP_DIFFICULTIES },
     { key: "mapDeck", values: MAP_DECKS },
+    { key: "mapTeams", values: MAP_TEAM_MODES },
     { key: "mapScoring", values: MAP_SCORINGS },
     { key: "mapElimination", values: SWITCH },
     { key: "mapHints", values: SWITCH },
@@ -59,7 +60,7 @@ export const isSwitch = (mode: Mode): boolean => typeof mode.values[0] === "bool
 export const modeOf = (game: GameId, key: ModeKey): Mode | undefined => GAME_MODES[game].find((m) => m.key === key);
 
 /** Why a setting can't be changed just now. */
-export const MODE_LOCKS = ["needsGrid", "gridDeals", "deckSets", "needsThree", "lastIn", "closestOnly", "cluesReward"] as const;
+export const MODE_LOCKS = ["needsGrid", "gridDeals", "deckSets", "needsThree", "lastIn", "closestOnly", "cluesReward", "needsFour", "teamsPlay", "averageNeeds", "teamVote"] as const;
 export type ModeLock = (typeof MODE_LOCKS)[number];
 
 /**
@@ -82,8 +83,15 @@ export const MODE_RULES: readonly ModeRule[] = [
   { game: "imposter", key: "imposterCategories", when: (s) => s.imposterSource === "grid", reason: "gridDeals" },
   // A preset deck is its own set of places: the host's kinds, continents and difficulty don't apply to it.
   ...(["mapKinds", "mapContinents", "mapDifficulty"] as const).map((key): ModeRule => ({ game: "map", key, when: (s) => s.mapDeck !== "none", reason: "deckSets" })),
-  // Elimination needs someone to put out and someone to beat.
+  // Teams need two a side.
+  { game: "map", key: "mapTeams", when: (_, players) => players < MAP.teamPlayers, value: "off", reason: "needsFour" },
+  // Elimination needs someone to put out and someone to beat, and it is every player for themselves.
   { game: "map", key: "mapElimination", when: (_, players) => players < MAP.eliminationPlayers, value: false, reason: "needsThree" },
+  { game: "map", key: "mapElimination", when: (s) => s.mapTeams !== "off", value: false, reason: "teamsPlay" },
+  // A team's average is an average of points, so every pin has to score.
+  { game: "map", key: "mapScoring", when: (s) => s.mapTeams === "average", value: "distance", reason: "averageNeeds" },
+  // When a team votes on its pin, how soon each pin came in means nothing.
+  { game: "map", key: "mapSpeedBonus", when: (s) => s.mapTeams === "vote", value: false, reason: "teamVote" },
   // In elimination the last player in wins: points for distance, the closest pin, clues or speed have nothing to count towards,
   // and the game lasts until one player is left, however many places were asked for.
   { game: "map", key: "mapScoring", when: (s) => s.mapElimination, value: "distance", reason: "lastIn" },

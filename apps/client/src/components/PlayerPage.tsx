@@ -18,7 +18,7 @@ import { TilesResultsScreen, TilesScreen } from "./TilesScreens.js";
 import { BluffResultsScreen, BluffRevealScreen, BluffVoteScreen, BluffWriteScreen } from "./BluffScreens.js";
 import { ReconnectBanner, Toast } from "./Feedback.js";
 import { ThingsGuessScreen, ThingsResultsScreen, ThingsRevealScreen, ThingsWriteScreen } from "./ThingsScreens.js";
-import { MapGuessScreen, MapResultsScreen, MapRevealScreen } from "./MapScreens.js";
+import { MapGuessScreen, MapResultsScreen, MapRevealScreen, MapTeamVoteScreen } from "./MapScreens.js";
 import { MindLevelScreen, MindResultsScreen, MindScreen } from "./MindScreens.js";
 import { PatchDrawScreen, PatchPromptScreen, PatchResultsScreen, PatchSheetScreen } from "./PatchScreens.js";
 import { usePhoneSounds } from "./SoundControl.js";
@@ -272,6 +272,8 @@ function GameScreen({ room, onLeave }: { room: UseRoom; onLeave: () => void }) {
       return <ThingsRevealScreen room={room} onLeave={onLeave} />;
     case "mapGuess":
       return <MapGuessScreen key={`map-${view.map?.round?.round ?? 0}`} room={room} onLeave={onLeave} />;
+    case "mapTeamVote":
+      return <MapTeamVoteScreen key={`map-vote-${view.map?.vote?.round ?? 0}`} room={room} onLeave={onLeave} />;
     case "mapReveal":
       return <MapRevealScreen key={`map-reveal-${view.map?.reveal?.round ?? 0}`} room={room} onLeave={onLeave} />;
     case "mind":

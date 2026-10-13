@@ -2,7 +2,7 @@ import { z } from "zod";
 import { BLUFF } from "./bluff.js";
 import { IMPOSTER, IMPOSTER_CATEGORY_MODES, IMPOSTER_SOURCES } from "./imposter.js";
 import { LIMITS } from "./limits.js";
-import { MAP, MAP_CONTINENTS, MAP_KINDS, MapContinentSchema, MapDeckSchema, MapDifficultySchema, MapKindSchema, MapScoringSchema } from "./map.js";
+import { MAP, MAP_CONTINENTS, MAP_KINDS, MapContinentSchema, MapDeckSchema, MapDifficultySchema, MapKindSchema, MapScoringSchema, MapTeamModeSchema } from "./map.js";
 import { PATCH, PATCH_GRIDS } from "./patch.js";
 import { THINGS } from "./things.js";
 
@@ -63,6 +63,10 @@ export const SettingsSchema = z.object({
   mapDifficulty: MapDifficultySchema,
   /** Pinpoint: a preset deck to play instead of the kinds, continents and difficulty above. */
   mapDeck: MapDeckSchema,
+  /** Pinpoint: teams, and how a team's pins become its score. How many teams, and a number the host changes to deal them again. */
+  mapTeams: MapTeamModeSchema,
+  mapTeamCount: z.number().int().min(MAP.minTeams).max(MAP.maxTeams),
+  mapTeamSeed: z.number().int().min(0).max(1_000_000),
   /** Pinpoint: every pin scores for how close it is, or only the closest pin scores. */
   mapScoring: MapScoringSchema,
   /** Pinpoint: the furthest pin each round is out, and the last player in wins. */
@@ -110,6 +114,9 @@ export const DEFAULT_SETTINGS: Settings = {
   mapContinents: [...MAP_CONTINENTS],
   mapDifficulty: "mixed",
   mapDeck: "none",
+  mapTeams: "off",
+  mapTeamCount: 2,
+  mapTeamSeed: 0,
   mapScoring: "distance",
   mapElimination: false,
   mapHints: false,

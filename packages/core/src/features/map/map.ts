@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, MAP, MAP_CONTINENTS, MAP_VIEWS, distanceKm, insideCountry, mapPoints, mapRegion, mapScaleKm, nearestOnCountry, type LatLon, type PlayerId, type ScoreLine, type ServerMessageBody } from "@dtg/protocol";
+import { DEFAULT_SETTINGS, MAP, MAP_CONTINENTS, MAP_VIEWS, dealTeams, distanceKm, insideCountry, mapPoints, mapRegion, mapScaleKm, nearestOnCountry, type LatLon, type PlayerId, type ScoreLine, type ServerMessageBody } from "@dtg/protocol";
 import { shapeOf } from "../../lib/geo/countries.js";
 import { cluesOf } from "../../lib/geo/clues.js";
 import { dealQuestions } from "../../lib/geo/questions.js";
@@ -18,6 +18,10 @@ import { canHost, playingPlayers, roomUpdate, setPhase } from "../../shared/view
  * scores a point, and the game lasts until one player is left; those who are out still pin, for nothing.
  * Hints over time: the prompt starts vague and adds two clues as the clock runs, and a pin's points are
  * multiplied by what the clue it was dropped on is worth.
+ *
+ * With teams, a round's score belongs to the team, three ways. Nearest: the team's closest pin counts.
+ * Average: the average of its members' points (a member who doesn't pin counts as nothing). Vote: once the
+ * pins are in, each team sees its own and votes on the one to count. Everyone on a team has the team's score.
  */
 export const map: Feature = {
   name: "map",
@@ -32,6 +36,18 @@ export const map: Feature = {
       g.guesses[id] = score(g, { lat: msg.lat, lon: msg.lon }, ctx.now);
       if (needed(g).every((p) => p in g.guesses)) endRound(ctx, g);
       else sendRound(ctx);
+    },
+
+    mapPick(ctx, from, msg) {
+      const s = ctx.state;
+      const g = s.map;
+      if (!g || s.phase !== "mapTeamVote" || msg.round !== g.round) return ctx.error(from.conn, "wrongPhase", "There is no vote on");
+      const id = from.player?.id;
+      if (!id || !g.voters.includes(id)) return ctx.error(from.conn, "notAllowed", "Your team has nothing to vote on");
+      if (teamOf(g, msg.player) !== teamOf(g, id) || !(msg.player in g.guesses)) return ctx.error(from.conn, "notAllowed", "That isn't one of your team's pins");
+      g.picks[id] = msg.player;
+      if (g.voters.every((p) => p in g.picks)) settle(ctx, g);
+      else sendVote(ctx);
     },
 
     mapNext(ctx, from) {
@@ -63,6 +79,12 @@ export const map: Feature = {
         alive: st.mapElimination ? playing : null,
         winner: null,
         out: [],
+        teamMode: st.mapTeams,
+        teams: st.mapTeams === "off" ? null : dealTeams(playing, st.mapTeamCount, st.mapTeamSeed),
+        teamScores: [],
+        voters: [],
+        picks: {},
+        teamRound: null,
         scaleKm: mapScaleKm(continents),
         view: MAP_VIEWS[mapRegion(continents)],
         deck: dealQuestions(rounds, { kinds: st.mapKinds, continents, difficulty: st.mapDifficulty, deck: st.mapDeck }, ctx.rng),
@@ -79,6 +101,7 @@ export const map: Feature = {
     deadline(ctx) {
       const g = ctx.state.map;
       if (g && ctx.state.phase === "mapGuess") endRound(ctx, g);
+      else if (g && ctx.state.phase === "mapTeamVote") settle(ctx, g);
     },
 
     tick(ctx) {
@@ -109,6 +132,14 @@ export const map: Feature = {
       if (!g || !g.players.includes(e.player)) return;
       g.players = g.players.filter((p) => p !== e.player);
       if (g.alive) g.alive = g.alive.filter((p) => p !== e.player);
+      if (g.teams) g.teams = g.teams.map((t) => t.filter((p) => p !== e.player));
+      if (s.phase === "mapTeamVote") {
+        g.voters = g.voters.filter((p) => p !== e.player);
+        delete g.picks[e.player];
+        if (g.voters.every((p) => p in g.picks)) settle(ctx, g);
+        else sendVote(ctx);
+        return;
+      }
       if (s.phase !== "mapGuess") return;
       if (g.players.length === 0) return finish(ctx, g);
       if (needed(g).every((p) => p in g.guesses)) endRound(ctx, g);
@@ -160,6 +191,9 @@ function score(g: MapState, pin: LatLon, now: number): MapGuess {
   return { ...base, points: (earned.distance + speed) * worth, speed };
 }
 
+/** The number of the team a player is on, or -1. */
+const teamOf = (g: MapState, player: PlayerId): number => (g.teams ?? []).findIndex((t) => t.includes(player));
+
 /** Pins in order of merit: the closest first, and of two as close as each other, the earlier. */
 const byMerit = (a: MapGuess, b: MapGuess): number => a.km - b.km || a.ms - b.ms;
 
@@ -170,7 +204,15 @@ function startRound(ctx: Ctx, g: MapState, round: number): void {
   if (late.length > 0) ctx.broadcast(roomUpdate(s));
   g.players = playingPlayers(s).map((p) => p.id);
   if (g.players.length === 0) return finish(ctx, g);
+  if (g.teams) {
+    // Someone who joined mid-game goes on the smallest team, and has its score.
+    for (const p of g.players) if (teamOf(g, p) < 0) [...g.teams].sort((a, b) => a.length - b.length)[0]!.push(p);
+    for (const p of g.players) g.scores[p] = g.teamScores[teamOf(g, p)] ?? 0;
+  }
   for (const p of g.players) g.scores[p] ??= 0;
+  g.voters = [];
+  g.picks = {};
+  g.teamRound = null;
   g.round = round;
   g.guesses = {};
   g.winner = null;
@@ -183,9 +225,51 @@ function startRound(ctx: Ctx, g: MapState, round: number): void {
   sendRound(ctx);
 }
 
+/** The pins are in. Teams that vote on their pin do that next (when any has more than one to choose from); otherwise the round is scored. */
 function endRound(ctx: Ctx, g: MapState): void {
   ctx.state.tickAt = null;
+  if (g.teams && g.teamMode === "vote") {
+    const choosing = g.teams.filter((t) => t.filter((p) => p in g.guesses).length > 1);
+    g.voters = choosing.flat().filter((p) => g.players.includes(p));
+    if (g.voters.length > 0) {
+      setPhase(ctx, "mapTeamVote", MAP.teamVoteSeconds);
+      return sendVote(ctx);
+    }
+  }
+  settle(ctx, g);
+}
+
+/** The pin that counts for a team, when one pin does: its closest, or the one its members voted for (the earlier pin, when the vote is level). */
+function countingPin(g: MapState, team: PlayerId[]): PlayerId | null {
+  const pinned = team.filter((p) => p in g.guesses);
+  if (pinned.length === 0 || g.teamMode === "average") return null;
+  if (g.teamMode === "nearest") return [...pinned].sort((a, b) => byMerit(g.guesses[a]!, g.guesses[b]!))[0]!;
+  const votes = (p: PlayerId): number => Object.entries(g.picks).filter(([voter, pick]) => pick === p && team.includes(voter)).length;
+  return [...pinned].sort((a, b) => votes(b) - votes(a) || g.guesses[a]!.ms - g.guesses[b]!.ms)[0]!;
+}
+
+/** Scores the round and shows the answer. */
+function settle(ctx: Ctx, g: MapState): void {
   const pins = Object.entries(g.guesses);
+  if (g.teams) {
+    const counting = g.teams.map((t) => countingPin(g, t));
+    if (g.closest) {
+      // The team whose counting pin is closest takes the round.
+      g.winner = counting.filter((p): p is PlayerId => p !== null).sort((a, b) => byMerit(g.guesses[a]!, g.guesses[b]!))[0] ?? null;
+      if (g.winner !== null) g.guesses[g.winner]!.points = MAP.roundPoint;
+    }
+    g.teamRound = g.teams.map((t, team) => {
+      const pin = counting[team]!;
+      const total = t.reduce((sum, p) => sum + (g.guesses[p]?.points ?? 0), 0);
+      const points = g.teamMode === "average" ? (t.length === 0 ? 0 : Math.round(total / t.length)) : pin === null ? 0 : g.guesses[pin]!.points;
+      return { team, points, pin };
+    });
+    for (const r of g.teamRound) g.teamScores[r.team] = (g.teamScores[r.team] ?? 0) + r.points;
+    // Everyone on a team has the team's score.
+    for (const [team, t] of g.teams.entries()) for (const p of t) g.scores[p] = g.teamScores[team]!;
+    setPhase(ctx, "mapReveal", null);
+    return ctx.broadcast(revealMessage(g));
+  }
   if (g.alive) {
     const inPlay = needed(g);
     const pinned = inPlay.filter((p) => p in g.guesses);
@@ -208,6 +292,10 @@ function finish(ctx: Ctx, g: MapState): void {
   setPhase(ctx, "results", null);
   ctx.broadcast(resultsMessage(g));
 }
+
+/** Each team's points, best first (null without teams). */
+const teamScoreLines = (g: MapState): { team: number; points: number }[] | null =>
+  g.teams ? g.teams.map((_, team) => ({ team, points: g.teamScores[team] ?? 0 })).sort((a, b) => b.points - a.points) : null;
 
 const scoreLines = (g: MapState): ScoreLine[] => Object.entries(g.scores).map(([player, points]) => ({ player, points })).sort((a, b) => b.points - a.points);
 
@@ -234,6 +322,7 @@ function roundMessage(ctx: Ctx, g: MapState, player: PlayerId | null): ServerMes
     mine: mine ? { lat: mine.lat, lon: mine.lon } : null,
     clueAt: clueAt(g),
     alive: g.alive,
+    teams: g.teams,
   };
 }
 
@@ -255,10 +344,36 @@ function revealMessage(g: MapState): ServerMessageBody {
     winner: g.winner,
     out: g.out,
     alive: g.alive,
+    teams: g.teams,
+    teamRound: g.teamRound,
+    teamScores: teamScoreLines(g),
   };
 }
 
-const resultsMessage = (g: MapState): ServerMessageBody => ({ type: "mapResults", scores: scoreLines(g) });
+const resultsMessage = (g: MapState): ServerMessageBody => ({ type: "mapResults", scores: scoreLines(g), teams: g.teams, teamScores: teamScoreLines(g) });
+
+/** The vote on a team's pin, for one connection: a player sees only their own team's pins, a big screen none. */
+function voteMessage(ctx: Ctx, g: MapState, player: PlayerId | null): ServerMessageBody {
+  const team = player === null ? -1 : teamOf(g, player);
+  const mates = team < 0 ? [] : g.teams![team]!;
+  return {
+    type: "mapTeamVote",
+    round: g.round,
+    totalRounds: g.deck.length,
+    prompt: promptOf(g, true),
+    view: g.view,
+    deadline: ctx.state.deadline ?? ctx.now,
+    teams: g.teams ?? [],
+    pins: mates.flatMap((p) => (p in g.guesses ? [{ player: p, lat: g.guesses[p]!.lat, lon: g.guesses[p]!.lon }] : [])),
+    voters: g.voters,
+    voted: g.voters.filter((p) => p in g.picks),
+    mine: player === null ? null : (g.picks[player] ?? null),
+  };
+}
+
+function sendVote(ctx: Ctx): void {
+  for (const [conn, player] of Object.entries(ctx.state.conns)) ctx.send(conn, voteMessage(ctx, ctx.state.map!, player));
+}
 
 function sendRound(ctx: Ctx): void {
   for (const [conn, player] of Object.entries(ctx.state.conns)) ctx.send(conn, roundMessage(ctx, ctx.state.map!, player));
@@ -271,5 +386,6 @@ function sendTo(ctx: Ctx, conn: string, player: PlayerId | null): void {
   if (!g) return;
   if (s.phase === "results") ctx.send(conn, resultsMessage(g));
   else if (s.phase === "mapGuess") ctx.send(conn, roundMessage(ctx, g, player));
+  else if (s.phase === "mapTeamVote") ctx.send(conn, voteMessage(ctx, g, player));
   else if (s.phase === "mapReveal") ctx.send(conn, revealMessage(g));
 }

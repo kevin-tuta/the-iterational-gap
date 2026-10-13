@@ -5,13 +5,20 @@ import type { PlayerState, RoomState } from "../shared/types.js";
 /** Testing bots in Pinpoint: a bot drops a pin somewhere around the answer, sometimes close and sometimes a long way off. */
 export function mapBotTask(state: RoomState, bot: PlayerState): { key: string; min: number; max: number } | null {
   const g = state.map;
+  // A bot with a vote on its team's pin casts it.
+  if (g && state.phase === "mapTeamVote") return g.voters.includes(bot.id) && !(bot.id in g.picks) ? { key: `mv${g.round}`, min: 1500, max: 5000 } : null;
   if (!g || state.phase !== "mapGuess" || !g.players.includes(bot.id) || bot.id in g.guesses) return null;
   // Not before the map has opened.
   return { key: `mg${g.round}`, min: g.pauseMs + 2000, max: g.pauseMs + 9000 };
 }
 
-export function mapBotMove(state: RoomState, _bot: PlayerState, rng: Rng): ClientMessageBody | null {
+export function mapBotMove(state: RoomState, bot: PlayerState, rng: Rng): ClientMessageBody | null {
   const g = state.map;
+  if (g && state.phase === "mapTeamVote") {
+    // Any of its team's pins, at random.
+    const pins = (g.teams?.find((t) => t.includes(bot.id)) ?? []).filter((p) => p in g.guesses);
+    return pins.length === 0 ? null : { type: "mapPick", round: g.round, player: pins[rng.int(pins.length)]! };
+  }
   const q = g?.deck[g.round];
   if (!g || !q) return null;
   // Degrees off: usually a few, now and then a wild miss.

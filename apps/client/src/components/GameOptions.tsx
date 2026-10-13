@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { BLUFF, GAME_MODES, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, isSwitch, mindLevels, mindLives, PATCH, PATCH_GRIDS, THINGS, IMPOSTER, IMPOSTER_CATEGORIES, LIMITS, PROMPT_PACKS, imposterWordsEach, resolveModes, type GameId, type Mode, type ModeKey, type ModeLock, type ModeValue, type Settings } from "@dtg/protocol";
+import { BLUFF, GAME_MODES, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, dealTeams, isSwitch, teamCount, mindLevels, mindLives, PATCH, PATCH_GRIDS, THINGS, IMPOSTER, IMPOSTER_CATEGORIES, LIMITS, PROMPT_PACKS, imposterWordsEach, resolveModes, type GameId, type Mode, type ModeKey, type ModeLock, type ModeValue, type Settings } from "@dtg/protocol";
 import { botCount, playingPlayers, presentPlayers, type RoomView } from "../room-state.js";
 import { MODE_TEXT, S, modeValueName } from "../strings.js";
 import { Icon } from "./Icon.js";
@@ -199,6 +199,36 @@ function ModeRow(props: { view: RoomView; mode: Mode; value: ModeValue; lock: Mo
   );
 }
 
+/** Pinpoint with teams: how many, who is on each as things stand, and the host's reshuffle. */
+function TeamsSection({ view, s, onChange }: { view: RoomView; s: Settings; onChange: (s: Partial<Settings>) => void }) {
+  const players = playingPlayers(view);
+  const teams = dealTeams(players.map((p) => p.id), s.mapTeamCount, s.mapTeamSeed);
+  const most = teamCount(players.length, MAP.maxTeams);
+  const name = (id: string): string => players.find((p) => p.id === id)?.name ?? "";
+  return (
+    <Section title={S.settings.mapTeamsLabel}>
+      <Stepper
+        label={S.settings.mapTeamCountLabel}
+        what={S.settings.mapTeamCountLabel.toLowerCase()}
+        value={String(teams.length)}
+        onLess={teams.length > MAP.minTeams ? () => onChange({ mapTeamCount: teams.length - 1 }) : null}
+        onMore={teams.length < most ? () => onChange({ mapTeamCount: teams.length + 1 }) : null}
+      />
+      <ul className="team-preview">
+        {teams.map((t, i) => (
+          <li key={i}>
+            <strong>{S.map.team(i)}</strong> <span className="muted">{t.map(name).join(", ")}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="muted small">{S.settings.mapTeamsDealt}</p>
+      <button type="button" className="btn ghost compact" onClick={() => onChange({ mapTeamSeed: (s.mapTeamSeed + 1) % 1_000_000 })}>
+        {S.settings.mapShuffleTeams}
+      </button>
+    </Section>
+  );
+}
+
 /**
  * One game's options as the setup screen shows them: its modes (which the players vote on), its other
  * settings, then the room's own. Everyone sees the same thing; `onChange` is the host's, so without it the
@@ -316,6 +346,7 @@ export function GameOptions(props: { view: RoomView; game: GameId; onChange: ((s
               />
               {locked.mapRounds ? <p className="muted small">{S.setup.locked[locked.mapRounds]}</p> : null}
             </Section>
+            {s.mapTeams !== "off" ? <TeamsSection view={view} s={s} onChange={onChange} /> : null}
             <Toggles label={S.settings.mapKindsLabel} options={MAP_KINDS} names={S.settings.mapKinds} value={s.mapKinds} locked={locked.mapKinds !== undefined} onChange={(mapKinds) => onChange({ mapKinds })} />
             <p className="muted small">{locked.mapKinds ? S.setup.locked[locked.mapKinds] : S.settings.mapKindsHint}</p>
             <Toggles label={S.settings.mapContinentsLabel} options={MAP_CONTINENTS} names={S.settings.mapContinents} value={s.mapContinents} locked={locked.mapContinents !== undefined} onChange={(mapContinents) => onChange({ mapContinents })} />
