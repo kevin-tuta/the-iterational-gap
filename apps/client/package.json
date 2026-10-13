@@ -15,8 +15,8 @@
     "e2e:mind": "tsx e2e/mind.e2e.ts"
   },
   "dependencies": {
-    "@dtg/protocol": "workspace:*",
     "@dtg/drawing": "workspace:*",
+    "@dtg/protocol": "workspace:*",
     "@dtg/ui": "workspace:*",
     "qrcode": "^1.5.4",
     "react": "^19.1.0",
@@ -28,6 +28,7 @@
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "esbuild": "^0.25.0",
+    "flag-icons": "^7.5.0",
     "playwright": "^1.50.0",
     "tsx": "^4.20.0"
   }

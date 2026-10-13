@@ -80,6 +80,9 @@ function emit(result) {
   writeFileSync(join(out, "icon.svg"), iconSvg);
   // Files served as they are: the country outlines for the map game (see scripts/build-map-data.mjs for where they come from).
   if (existsSync(join(here, "public"))) cpSync(join(here, "public"), out, { recursive: true });
+  // The flags Pinpoint asks about, from the flag-icons package (MIT): served at /map/flags/<code>.svg.
+  cpSync(join(here, "node_modules/flag-icons/flags/4x3"), join(out, "map/flags"), { recursive: true });
+  cpSync(join(here, "node_modules/flag-icons/LICENSE"), join(out, "map/flags/LICENSE"));
   const file = Object.keys(result.metafile.outputs).map((f) => basename(f)).find((f) => f.endsWith(".js"));
   if (!file) throw new Error("esbuild produced no script");
   writeFileSync(join(out, "index.html"), page(file));

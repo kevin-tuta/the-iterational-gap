@@ -6,6 +6,7 @@ export * from "./things.js";
 export * from "./patch.js";
 export * from "./geo.js";
 export * from "./map.js";
+export * from "./flags.js";
 export * from "./mind.js";
 export * from "./games.js";
 export * from "./tiles.js";

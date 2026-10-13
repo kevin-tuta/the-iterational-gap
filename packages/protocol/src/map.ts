@@ -4,9 +4,9 @@ import type { GeoBox } from "./geo.js";
 /**
  * What a round asks for: a country, the country a famous person was born in, a city, where an event happened,
  * a building, a capital (the city, or the country it is the capital of), a natural feature, the country a
- * dish or drink comes from, and a country an animal lives in.
+ * dish or drink comes from, a country an animal lives in, and the country a flag belongs to.
  */
-export const MAP_KINDS = ["country", "person", "city", "event", "building", "capital", "nature", "food", "animal"] as const;
+export const MAP_KINDS = ["country", "person", "city", "event", "building", "capital", "nature", "food", "animal", "flag"] as const;
 export const MapKindSchema = z.enum(MAP_KINDS);
 export type MapKind = z.infer<typeof MapKindSchema>;
 
@@ -94,8 +94,9 @@ export const LatLonSchema = z.object({ lat: z.number().min(-90).max(90), lon: z.
 export const GeoBoxSchema = z.object({ west: z.number(), south: z.number(), east: z.number(), north: z.number() });
 
 /**
- * What the room shows for a round: the name to find, a line about it (a person's trade, an event's year),
- * and a picture when the question has one (a path on this site, such as a flag).
+ * What the room shows for a round: the name to find (empty when the picture is the whole question, as with
+ * a flag), a line about it (a person's trade, an event's year), and a picture when the question has one (a
+ * path on this site).
  */
 export const MapPromptSchema = z.object({ kind: MapKindSchema, title: z.string(), detail: z.string().nullable(), image: z.string().regex(/^\/[\w./-]{1,120}$/).nullable() });
 export type MapPrompt = z.infer<typeof MapPromptSchema>;

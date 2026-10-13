@@ -97,6 +97,8 @@ export interface MapQuestion {
   answer: string;
   /** Names in the outline data. A pin inside any of them is on the answer; empty when the answer is the spot below. */
   countries: readonly string[];
+  /** What the prompt shows in place of `title`, when the title would give the answer away (a flag's country). */
+  shown?: string;
   /** A picture to show with the prompt (a path on the site), if it has one. */
   image: string | null;
   /** How hard it is to find. */

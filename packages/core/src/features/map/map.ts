@@ -150,7 +150,7 @@ const scoreLines = (g: MapState): ScoreLine[] => Object.entries(g.scores).map(([
 
 const promptOf = (g: MapState) => {
   const q = g.deck[g.round]!;
-  return { kind: q.kind, title: q.title, detail: q.detail, image: q.image };
+  return { kind: q.kind, title: q.shown ?? q.title, detail: q.detail, image: q.image };
 };
 
 function roundMessage(ctx: Ctx, g: MapState, player: PlayerId | null): ServerMessageBody {

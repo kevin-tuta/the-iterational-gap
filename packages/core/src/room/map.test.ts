@@ -1,4 +1,4 @@
-import { MAP, MAP_CONTINENTS, MAP_DECKS, MAP_KINDS, MAP_VIEWS, distanceKm, insideCountry, mapPoints, nearestOnCountry, project, unproject, type MapContinent, type MapDeck, type MapDifficulty, type MapKind } from "@dtg/protocol";
+import { FLAG_CODES, FLAG_TWINS, MAP, MAP_CONTINENTS, MAP_DECKS, MAP_KINDS, MAP_VIEWS, distanceKm, insideCountry, mapPoints, nearestOnCountry, project, unproject, type MapContinent, type MapDeck, type MapDifficulty, type MapKind } from "@dtg/protocol";
 import { describe, expect, it } from "vitest";
 import { COUNTRIES, countryOf, shapeOf } from "../lib/geo/countries.js";
 import { BUILDINGS, CITIES, EVENTS, PEOPLE } from "../lib/geo/places.js";
@@ -154,6 +154,22 @@ describe("the places", () => {
     expect(questionsOf("animal").find((x) => x.title === "Giant panda")!).toMatchObject({ answer: "China", countries: ["China"] });
   });
 
+  it("asks for a flag by its picture alone, for countries the game knows, with look-alikes as one question", () => {
+    const all = questionsOf("flag");
+    for (const c of Object.keys(FLAG_CODES)) expect(countryOf(c)?.place, c).toBe(false);
+    expect(all.length).toBe(Object.keys(FLAG_CODES).length - FLAG_TWINS.length);
+    const france = all.find((x) => x.title === "France")!;
+    expect(france).toMatchObject({ shown: "", image: "/map/flags/fr.svg", countries: ["France"], answer: "France", level: 1 });
+    const twins = all.find((x) => x.countries.includes("Chad"))!;
+    expect(twins).toMatchObject({ title: "Chad / Romania", answer: "Chad or Romania", countries: ["Chad", "Romania"], image: "/map/flags/td.svg", continents: ["africa", "europe"] });
+    expect(all.filter((x) => x.countries.includes("Romania"))).toHaveLength(1);
+    // The room never sends the country's name with the flag.
+    const h = game(THREE, { mapKinds: ["flag"] });
+    const sent = h.last("a", "mapRound")!.prompt;
+    expect(sent).toEqual({ kind: "flag", title: "", detail: null, image: q(h).image });
+    expect(JSON.stringify(h.inbox.get("a"))).not.toContain(q(h).answer);
+  });
+
   it("every kind has enough places on every continent for the longest game", () => {
     for (const kind of MAP_KINDS) {
       for (const c of MAP_CONTINENTS) {
@@ -165,9 +181,9 @@ describe("the places", () => {
   });
 
   it("deals a mix of kinds from the continents asked for, none twice", () => {
-    const deck = dealQuestions(18, { kinds: MAP_KINDS, continents: ["africa", "oceania"] }, createRng(7));
-    expect(deck).toHaveLength(18);
-    expect(new Set(deck.map((x) => `${x.kind}:${x.title}`)).size).toBe(18);
+    const deck = dealQuestions(20, { kinds: MAP_KINDS, continents: ["africa", "oceania"] }, createRng(7));
+    expect(deck).toHaveLength(20);
+    expect(new Set(deck.map((x) => `${x.kind}:${x.title}`)).size).toBe(20);
     for (const kind of MAP_KINDS) expect(deck.filter((x) => x.kind === kind)).toHaveLength(2);
     for (const x of deck) expect(x.continents.some((c) => c === "africa" || c === "oceania"), x.title).toBe(true);
     // Every answer sits on the map its continent opens on.

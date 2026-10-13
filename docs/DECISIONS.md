@@ -773,7 +773,15 @@ are left out (hummus, baklava, borscht), and two that two countries claim list b
 Animals are wild species with a range small enough to list; the countries are a simplification of where
 each lives today and are the part of this most in need of review.
 
-**Not yet: flags.** They need a bundled set of flag pictures, which means adding an outside source.
+**Flags** (`protocol/flags.ts`). The prompt is the flag alone: the question keeps the country's name for
+the answer and the difficulty, but the room sends an empty title with the picture, so nothing names it
+before the reveal. Scored like a country, and as hard as its country. The pictures are the 4:3 SVGs from
+the `flag-icons` package (MIT), copied whole into `dist/map/flags` at build time with its licence; a test
+checks every code has a file. Each is fetched only when its question comes up. Chad and Romania, and
+Indonesia and Monaco, have flags that can't be told apart, so each pair is one question and a pin in
+either country counts. Afghanistan and Syria are left out: which flag is theirs is disputed or has just
+changed. Some real flags carry small lettering in their arms, the country's name included (Nicaragua, El
+Salvador, Paraguay); at the size shown it is not readable on a phone.
 
 ## Pinpoint: difficulty, decks, and the question's shape (2026-10-13)
 

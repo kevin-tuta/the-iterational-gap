@@ -217,7 +217,7 @@ async function play(phone: (typeof PHONES)[number], errors: string[]): Promise<v
   check(who, (await p.locator(".player-name").allInnerTexts()).includes("Kevin"), "Pinpoint: the player has the name this device used last");
   await p.getByRole("button", { name: "Next: game options" }).click();
   await p.getByRole("button", { name: "Start game" }).click();
-  check(who, await eventually(async () => (await p.locator(".map-prompt.big .map-title").count()) === 1, 4000), "Pinpoint: the place to find shows on its own first");
+  check(who, await eventually(async () => (await p.locator(".map-prompt.big .map-title, .map-prompt.big .map-image").count()) === 1, 4000), "Pinpoint: the place to find (its name, or a flag) shows on its own first");
   await shot("8-map-prompt");
   check(who, await eventually(async () => (await p.locator(".map-box canvas").count()) === 1 && (await p.locator(".map-loading").count()) === 0, 10_000), "Pinpoint: the map opens with the outlines drawn");
   check(who, await fitsWidth(p), "Pinpoint: the map screen is no wider than the screen");

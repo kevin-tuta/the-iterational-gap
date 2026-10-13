@@ -4,8 +4,8 @@ import type { MapKind, MapLevel } from "@dtg/protocol";
  * How hard each of Pinpoint's places is to find: 1 easy, 2 medium, 3 hard. Only the easy and the hard ones
  * are listed, by the name the question shows; everything else is medium. A judgement call throughout, made
  * for a mixed room of adults: review it as you review the places. For a famous person it is how well known
- * the country they were born in is, not how famous they are. A capital is as hard as its country (see
- * questions.ts), so none are listed here.
+ * the country they were born in is, not how famous they are. A capital, and a flag, is as hard as its country
+ * (see questions.ts), so none are listed here.
  */
 const EASY: Record<MapKind, readonly string[]> = {
   country: [
@@ -41,6 +41,7 @@ const EASY: Record<MapKind, readonly string[]> = {
     "Usain Bolt", "Pelé", "Neymar", "Diego Maradona", "Lionel Messi", "Steve Irwin",
   ],
   capital: [],
+  flag: [],
   nature: [
     "Mount Kilimanjaro", "Victoria Falls", "Table Mountain", "Mount Everest", "Mount Fuji", "Mont Blanc", "The Matterhorn", "Mount Etna", "Mount Vesuvius",
     "Loch Ness", "Mount Olympus", "The Black Forest", "The White Cliffs of Dover", "The Grand Canyon", "Niagara Falls", "Old Faithful geyser", "Death Valley",
@@ -104,6 +105,7 @@ const HARD: Record<MapKind, readonly string[]> = {
     "Ernest Rutherford", "Jonah Lomu", "Russell Crowe",
   ],
   capital: [],
+  flag: [],
   nature: [
     "Mount Nyiragongo", "The Avenue of the Baobabs", "Erta Ale lava lake", "Fish River Canyon", "Mount Toubkal", "Lake Assal", "Lake Nakuru", "Mount Bromo",
     "The stone pillars of Zhangjiajie", "Mount Kinabalu", "The Chocolate Hills", "The Valley of Geysers in Kamchatka", "Wadi Rum", "Sigiriya rock",

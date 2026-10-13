@@ -264,7 +264,7 @@ Client pass:
 - [x] Pinpoint groundwork: an answer can be any of several countries; a prompt can carry a picture
 - [ ] You review the difficulty marks (`packages/core/src/lib/geo/difficulty.ts`) and the decks (`decks.ts`)
 - [x] Pinpoint categories: capitals (asked either way round), natural features, food and drink, animals; about 160 capitals, 100 features, 115 dishes and 85 animals, each tested against the outlines
-- [ ] Pinpoint category: flags (needs a bundled flag set: your call on which)
+- [x] Pinpoint category: flags, shown with no name, for about 190 countries (pictures from the flag-icons package, MIT); look-alike flags are one question
 - [ ] You review the new lists (`packages/core/src/lib/geo/categories.ts`), the animals' countries above all
 - [ ] Pinpoint modes: closest wins, elimination, borders off, hints over time
 - [ ] Pinpoint teams: nearest pin, average, vote on a pin

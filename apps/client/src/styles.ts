@@ -754,7 +754,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .map-prompt{display:flex;flex-direction:column;gap:2px;min-width:0}
 .map-title{font-size:clamp(22px,6vw,30px);font-weight:800;line-height:1.15;overflow-wrap:anywhere}
 .map-detail{font-size:15px}
-.map-image{height:44px;width:auto;max-width:100%;object-fit:contain;align-self:flex-start;border-radius:4px;border:1px solid var(--c-line);background:var(--c-raised)}
+.map-image{height:60px;width:auto;max-width:100%;object-fit:contain;align-self:flex-start;border-radius:4px;border:1px solid var(--c-line);background:var(--c-raised)}
 .map-prompt.big .map-image{height:min(28vh,200px);align-self:center}
 .map-big .map-prompt.big .map-image{height:clamp(120px,22vh,320px);align-self:flex-start}
 .map-prompt.big{flex:1;align-items:center;justify-content:center;text-align:center;gap:10px}

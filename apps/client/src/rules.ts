@@ -899,8 +899,9 @@ export const RULES: readonly Rule[] = [
     title: "Players and places",
     text: [
       "1 to 25 players: it can be played alone. The host sets 3 to 20 places; a game is 8 places unless they change it.",
-      "There are nine kinds of thing to find: a country, a city, a capital, a famous building or landmark, a natural feature, where a historic event happened, the country a famous person was born in, the country a dish or drink comes from, and a country an animal lives in. A game takes the kinds in turn, and never asks for the same thing twice.",
+      "There are ten kinds of thing to find: a country, a city, a capital, a famous building or landmark, a natural feature, where a historic event happened, the country a famous person was born in, the country a dish or drink comes from, a country an animal lives in, and the country a flag belongs to. A game takes the kinds in turn, and never asks for the same thing twice.",
       "A capital is asked for one of two ways: the city is named and you pin its country, or the country is named and you pin the city. The line under the name says which.",
+      "A flag is shown with no name. Two pairs of flags look alike (Chad and Romania, Indonesia and Monaco): each pair is one question, and a pin in either country is on the spot.",
       "A dish or an animal can belong to several countries. A pin in any of them is on the spot, and a miss is measured to the nearest of them.",
       "The host can switch kinds off, and choose which continents the places come from.",
       "Every place is marked easy, medium or hard. The host can ask for one of those, or leave it mixed. If the kinds and continents chosen don't hold enough places of that difficulty for the game, the next nearest difficulty is let in.",

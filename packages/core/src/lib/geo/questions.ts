@@ -1,4 +1,4 @@
-import { MAP_KINDS, MAP_LEVELS, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, mainBox } from "@dtg/protocol";
+import { FLAG_CODES, FLAG_TWINS, MAP_KINDS, MAP_LEVELS, flagPath, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, mainBox } from "@dtg/protocol";
 import type { Rng } from "../../shared/rng.js";
 import type { MapQuestion } from "../../shared/types.js";
 import { COUNTRIES, countryOf, shapeOf } from "./countries.js";
@@ -67,8 +67,31 @@ const thing = (kind: MapKind, t: Thing): MapQuestion => ({
   weight: 1,
 });
 
+/** A flag for every country that has one here; flags that look alike are one question, and either country counts. */
+function flags(): MapQuestion[] {
+  const twin = new Map(FLAG_TWINS.flatMap(([a, b]) => [[a, [a, b]], [b, [a, b]]] as const));
+  return COUNTRIES.filter((c) => !c.place && FLAG_CODES[c.atlas] !== undefined && (twin.get(c.atlas)?.[0] ?? c.atlas) === c.atlas).map((c) => {
+    const countries = twin.get(c.atlas) ?? [c.atlas];
+    return {
+      kind: "flag" as const,
+      // The name is for the game's own use (the answer, the difficulty lists); the prompt shows only the flag.
+      title: countries.map(display).join(" / "),
+      shown: "",
+      detail: null,
+      answer: namesOf(countries),
+      countries,
+      image: flagPath(FLAG_CODES[c.atlas]!),
+      level: c.minor ? (3 as const) : levelOf("country", c.name),
+      ...centreOf(c.atlas),
+      continents: [...new Set(countries.flatMap((x) => countryOf(x)?.continents ?? []))],
+      weight: c.minor ? 0.25 : 1,
+    };
+  });
+}
+
 /** Every question of one kind. */
 export function questionsOf(kind: MapKind): MapQuestion[] {
+  if (kind === "flag") return flags();
   if (kind === "city") return CITIES.map((s) => ({ ...spot("city", s), group: `place:${s[0]}` }));
   if (kind === "capital") return CAPITALS.flatMap(capital);
   if (kind === "nature") return NATURE.map((s) => spot("nature", s));

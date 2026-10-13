@@ -6,7 +6,7 @@ played out loud; the app deals the cards, takes the vote and keeps score), **Let
 take turns asking each other for letters) **Fake Definitions** (make up a meaning for an obscure word, then
 spot the real one), **Who Wrote That?** (answer a prompt unsigned, then work out who wrote what), **Patchwork**
 (one picture drawn a square at a time by different people, then rated), **Pinpoint** (drop a pin on a blank
-world map for a country, a city, a capital, a building, a natural feature, an event, or the country of a famous person, a dish or an animal) and **In Sync** (The Mind:
+world map for a country, a city, a capital, a building, a natural feature, an event, or the country of a famous person, a dish, an animal or a flag) and **In Sync** (The Mind:
 play numbered cards in rising order together, without a word). See `docs/DECISIONS.md`.
 
 Drawing Telephone is a party game where prompts mutate as they pass between players as drawings and guesses,

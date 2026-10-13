@@ -256,7 +256,7 @@ export const S = {
       arts: "Where artists, writers and musicians were born, and a few famous stages.",
     } satisfies Record<MapDeck, string>,
     mapKindsLabel: "What to find",
-    mapKinds: { country: "Countries", person: "Famous people", city: "Cities", event: "Events", building: "Buildings", capital: "Capitals", nature: "Nature", food: "Food and drink", animal: "Animals" } satisfies Record<MapKind, string>,
+    mapKinds: { country: "Countries", person: "Famous people", city: "Cities", event: "Events", building: "Buildings", capital: "Capitals", nature: "Nature", food: "Food and drink", animal: "Animals", flag: "Flags" } satisfies Record<MapKind, string>,
     mapKindsHint: "A game takes these in turn. For a famous person, a dish or an animal, the pin goes on a country: where they were born, where it comes from, or where it lives.",
     mapContinentsLabel: "Continents",
     mapContinents: { africa: "Africa", asia: "Asia", europe: "Europe", northAmerica: "North America", southAmerica: "South America", oceania: "Oceania" } satisfies Record<MapContinent, string>,
@@ -817,6 +817,8 @@ export const S = {
 
   map: {
     roundOf: (r: number, total: number) => `Pinpoint · Place ${r} of ${total}`,
+    /** The line above an answer: the round, and what was asked for when it had a name. */
+    answerLabel: (r: number, total: number, title: string) => (title === "" ? `Pinpoint · Place ${r} of ${total}` : `Pinpoint · Place ${r} of ${total} · ${title}`),
     ask: {
       country: "Where is this country?",
       person: "Which country were they born in?",
@@ -827,6 +829,7 @@ export const S = {
       nature: "Where is this?",
       food: "Which country does this come from?",
       animal: "Which country does it live in?",
+      flag: "Which country's flag is this?",
     } satisfies Record<MapKind, string>,
     opensIn: (s: number) => `The map opens in ${s}`,
     tapHint: "Tap the map to drop your pin. Drag to move it around, pinch to zoom.",

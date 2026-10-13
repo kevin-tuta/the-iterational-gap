@@ -95,7 +95,7 @@ function Prompt({ prompt, big }: { prompt: Round["prompt"]; big?: boolean }) {
     <div className={`map-prompt${big ? " big" : ""}`}>
       <span className="lbl">{S.map.ask[prompt.kind]}</span>
       {prompt.image ? <img className="map-image" src={prompt.image} alt="" /> : null}
-      <strong className="map-title">{prompt.title}</strong>
+      {prompt.title ? <strong className="map-title">{prompt.title}</strong> : null}
       {prompt.detail ? <span className="map-detail muted">{prompt.detail}</span> : null}
     </div>
   );
@@ -210,7 +210,7 @@ export function MapRevealScreen({ room, onLeave }: { room: UseRoom; onLeave: () 
   const played = view.you !== null && reveal.scores.some((s) => s.player === view.you);
   return (
     <main className="page game">
-      <GameHeader label={`${S.map.roundOf(reveal.round + 1, reveal.totalRounds)} · ${reveal.prompt.title}`} title={reveal.answer.name} serverNow={room.serverNow} />
+      <GameHeader label={S.map.answerLabel(reveal.round + 1, reveal.totalRounds, reveal.prompt.title)} title={reveal.answer.name} serverNow={room.serverNow} />
       <Board box={reveal.view} interactive locked answer={reveal.answer} markers={markers} className="short" />
       {played ? <p className="map-mine">{mine ? S.map.yourPin(offText(mine.km), mine.points) : S.map.noPin}</p> : null}
       <section aria-labelledby="map-round-title">
@@ -303,7 +303,7 @@ export function BigMapReveal({ view, onNext }: { view: RoomView; onNext: (() => 
   return (
     <main className="big-game map-big">
       <header className="big-head">
-        <span className="big-label">{`${S.map.roundOf(reveal.round + 1, reveal.totalRounds)} · ${reveal.prompt.title}`}</span>
+        <span className="big-label">{S.map.answerLabel(reveal.round + 1, reveal.totalRounds, reveal.prompt.title)}</span>
         {onNext ? (
           <button type="button" className="btn primary big-next" onClick={onNext}>
             {reveal.last ? S.map.toResults : S.map.next}
