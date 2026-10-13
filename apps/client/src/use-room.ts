@@ -43,6 +43,12 @@ export interface RoomActions {
   /** Pinpoint: drop this player's pin for the round, move on from an answer. */
   mapGuess(round: number, lat: number, lon: number): void;
   mapNext(): void;
+  /** In Sync: play your lowest card (timed from now), ask for a throwing star or take that back, deal the next level. */
+  mindPlay(level: number): void;
+  mindStar(on: boolean): void;
+  mindNext(): void;
+  /** Checks this device's clock against the room's again. */
+  resyncClock(): void;
   updateSettings(settings: Partial<Settings>): void;
   addBot(): void;
   removeBots(): void;
@@ -186,6 +192,10 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
   const patchNext = useCallback(() => void send({ type: "patchNext" }), [send]);
   const mapGuess = useCallback((round: number, lat: number, lon: number) => void send({ type: "mapGuess", round, lat, lon }), [send]);
   const mapNext = useCallback(() => void send({ type: "mapNext" }), [send]);
+  const mindPlay = useCallback((level: number) => void send({ type: "mindPlay", level, at: Math.round(connRef.current?.clock.serverNow() ?? Date.now()) }), [send]);
+  const mindStar = useCallback((on: boolean) => void send({ type: "mindStar", on }), [send]);
+  const mindNext = useCallback(() => void send({ type: "mindNext" }), [send]);
+  const resyncClock = useCallback(() => connRef.current?.resync(), []);
   const updateSettings = useCallback((settings: Partial<Settings>) => void send({ type: "updateSettings", settings }), [send]);
   const addBot = useCallback(() => void send({ type: "addBot" }), [send]);
   const removeBots = useCallback(() => void send({ type: "removeBots" }), [send]);
@@ -248,6 +258,10 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
     patchNext,
     mapGuess,
     mapNext,
+    mindPlay,
+    mindStar,
+    mindNext,
+    resyncClock,
     updateSettings,
     addBot,
     removeBots,

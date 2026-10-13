@@ -966,6 +966,97 @@ export const RULES: readonly Rule[] = [
     words: "late disconnect reconnect quit refresh leave",
   },
 
+  /* ------------------------------------------------------------------ In Sync */
+  {
+    game: "mind",
+    id: "mind-goal",
+    title: "The aim",
+    text: [
+      "Everyone holds cards numbered from 1 to 100, and nobody shows theirs. Together you must play every card onto one pile in rising order, lowest first.",
+      "You may not say or signal anything about your numbers. All you have is timing: the longer everyone waits, the higher the next card must be.",
+      "Everyone wins or loses together.",
+    ],
+    words: "objective how to play the mind cooperative coop silent telepathy",
+  },
+  {
+    game: "mind",
+    id: "mind-players",
+    title: "Players, levels and the big screen",
+    text: [
+      "2 to 8 players. Level 1 deals everyone 1 card, level 2 deals 2, and so on, from a fresh shuffle each level.",
+      "The more players, the fewer levels: 12 levels with 2 players, 10 with 3, 8 with 4, 6 with 5, 5 with 6, and 4 with 7 or 8.",
+      "The game is made for a big screen: it is the table, showing the cards just played, the lives and stars, and who holds how many cards. Phones show only your own hand.",
+    ],
+    house: "The card game is for 2 to 4 players. Here it stretches to 8 with shorter games, so the pile still runs from 1 to 100.",
+    words: "minimum maximum how many length deal tv",
+  },
+  {
+    game: "mind",
+    id: "mind-play",
+    title: "Playing a card",
+    text: [
+      "There are no turns. Whenever you think your lowest card is the lowest one anyone holds, tap it. You can only ever play your lowest card.",
+      "After a level is dealt, play opens after 3 seconds, so everyone can look at their cards.",
+      "A level ends when every hand is empty. The host then deals the next one.",
+    ],
+    words: "turn order tap lowest pause deal",
+  },
+  {
+    game: "mind",
+    id: "mind-mistake",
+    title: "Mistakes and lives",
+    text: [
+      "If a card is played while someone else holds a lower one, that is a mistake. The room loses a life, every card lower than the one played is thrown out face up, and the big screen says who was holding them.",
+      "Play stops for a few seconds after a mistake, then carries on from the card that was played.",
+      "You start with one life for each player, up to 5. When the last life goes, the game is lost.",
+    ],
+    words: "wrong order life lost caught discard penalty lose",
+  },
+  {
+    game: "mind",
+    id: "mind-timing",
+    title: "Close calls and slow connections",
+    text: [
+      "A card is timed from the moment you tapped it, not from when it reached the room, so a slow connection doesn't cost you a close call. A tap is trusted up to a fifth of a second back.",
+      "Two cards tapped almost together are forgiven: if the lower card was tapped within 0.15 seconds after the higher one, they go down in the right order and no life is lost. The host can make this stricter (no forgiveness) or more generous (0.3 seconds).",
+      "Because of this, a card that looks wrong is not called a mistake at once: the room waits a fraction of a second for a lower card that may be on its way.",
+    ],
+    option: "The host sets how forgiving close calls are",
+    house: "At a table the players judge a near-tie themselves. Here the room does, by the clock.",
+    words: "lag ping latency sync tie simultaneous grace forgiving strict fair",
+  },
+  {
+    game: "mind",
+    id: "mind-stars",
+    title: "Throwing stars",
+    text: [
+      "You start with 1 throwing star. Any player can ask to use one. If every player who still holds cards agrees, each of them throws out their lowest card, face up, and play carries on.",
+      "You can take your request back until everyone has agreed.",
+    ],
+    words: "shuriken star discard agree vote help",
+  },
+  {
+    game: "mind",
+    id: "mind-rewards",
+    title: "Rewards, and winning",
+    text: [
+      "Finishing level 2, 5 or 8 earns a throwing star (3 at most). Finishing level 3, 6 or 9 earns a life (5 at most).",
+      "Finish the last level and the game is won.",
+    ],
+    words: "bonus earn extra win final level",
+  },
+  {
+    game: "mind",
+    id: "mind-joining",
+    title: "Joining late, leaving, and dropped connections",
+    text: [
+      "Someone who joins during a level watches it and is dealt in at the next one.",
+      "A player who leaves has their cards thrown out face up, and the level carries on. With fewer than 2 players left, the game ends.",
+      "A player who only loses their connection keeps their cards, and the room has to wait for them or the host can remove them.",
+    ],
+    words: "late disconnect reconnect quit refresh leave stuck waiting kick",
+  },
+
   /* ------------------------------------------------------------------ both */
   {
     game: "telephone",
@@ -1026,6 +1117,16 @@ export const RULES: readonly Rule[] = [
       "In the lobby each player has one vote for the next game. Start plays the game with the most votes. A tie is settled at random between the tied games that suit the number of players, and with no votes at all the room plays Drawing Telephone.",
     ],
     words: "vote game choose pick kick remove big screen tie random lobby next prompt",
+  },
+  {
+    game: "mind",
+    id: "room-host-mind",
+    title: "The host, and choosing the game",
+    text: [
+      "The big screen is the host whenever one is connected; otherwise the first player to join is. The host changes settings, starts games, deals each level and can remove players.",
+      "In the lobby each player has one vote for the next game. Start plays the game with the most votes. A tie is settled at random between the tied games that suit the number of players, and with no votes at all the room plays Drawing Telephone.",
+    ],
+    words: "vote game choose pick kick remove big screen tie random lobby next level deal",
   },
   {
     game: "map",

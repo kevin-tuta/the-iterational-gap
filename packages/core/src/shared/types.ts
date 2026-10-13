@@ -1,4 +1,4 @@
-import type { Avatar, Drawing, Emoji, GameId, GeoBox, LatLon, MapContinent, MapKind, Phase, PlayerId, ProbeEvent, Reaction, Settings, StepId, ThingsEvent, Tile, TileCell } from "@dtg/protocol";
+import type { Avatar, Drawing, Emoji, GameId, GeoBox, LatLon, MapContinent, MapKind, MindEvent, Phase, PlayerId, ProbeEvent, Reaction, Settings, StepId, ThingsEvent, Tile, TileCell } from "@dtg/protocol";
 
 /**
  * The whole room state. Plain JSON (no Maps, Sets or classes) so an adapter can persist it
@@ -49,8 +49,39 @@ export interface RoomState {
   patch?: PatchState | null;
   /** Pinpoint's state while a game of it is being played or its results are showing. */
   map?: MapState | null;
+  /** In Sync's state while a game of it is being played or its results are showing. */
+  mind?: MindState | null;
   /** Testing bots: what each bot will do next and when (absent in rooms saved before bots existed). */
   bots?: BotsState;
+}
+
+/** In Sync: hands of numbered cards, played in rising order one level at a time. */
+export interface MindState {
+  level: number;
+  levels: number;
+  lives: number;
+  stars: number;
+  /** How long after a higher card a lower one can still go under it (the host's setting when the game started). */
+  graceMs: number;
+  /** Players dealt into the current level (those who leave are taken out). */
+  players: PlayerId[];
+  /** Each player's cards, lowest first. */
+  hands: Record<PlayerId, number[]>;
+  /** Cards played this level, in order. */
+  pile: { card: number; player: PlayerId }[];
+  /** Plays that have arrived and are waiting to be settled: the card, and the server time it was tapped. */
+  pending: { player: PlayerId; card: number; stamp: number }[];
+  /** Players who want to use a throwing star. */
+  starVotes: PlayerId[];
+  /** Nobody can play until this server time (after a deal or a mistake). */
+  pausedUntil: number;
+  /** Counts events. */
+  seq: number;
+  last: MindEvent | null;
+  mistakes: number;
+  /** What the level just finished earned. */
+  reward?: "star" | "life" | null;
+  over: { won: boolean } | null;
 }
 
 /** One thing to find. `country` is set when the answer is a whole country rather than a spot. */

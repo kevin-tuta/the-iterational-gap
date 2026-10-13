@@ -173,6 +173,13 @@ export class RoomConnection {
     this.opts.onMessage(message);
   }
 
+  /** Runs the clock sync again (a game that times taps does this at the start of each level). The best sample so far is kept. */
+  resync(): void {
+    if (this.syncLeft > 0) return;
+    this.syncLeft = this.opts.timeSyncRounds ?? 5;
+    this.syncStep();
+  }
+
   private syncStep(): void {
     if (this.syncLeft <= 0) return;
     this.syncLeft -= 1;

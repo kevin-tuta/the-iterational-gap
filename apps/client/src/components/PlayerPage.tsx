@@ -18,6 +18,7 @@ import { BluffResultsScreen, BluffRevealScreen, BluffVoteScreen, BluffWriteScree
 import { ReconnectBanner, Toast } from "./Feedback.js";
 import { ThingsGuessScreen, ThingsResultsScreen, ThingsRevealScreen, ThingsWriteScreen } from "./ThingsScreens.js";
 import { MapGuessScreen, MapResultsScreen, MapRevealScreen } from "./MapScreens.js";
+import { MindLevelScreen, MindResultsScreen, MindScreen } from "./MindScreens.js";
 import { PatchDrawScreen, PatchPromptScreen, PatchResultsScreen, PatchSheetScreen } from "./PatchScreens.js";
 import { usePhoneSounds } from "./SoundControl.js";
 import { FatalScreen, Message, Page, Splash, goHome } from "./Screens.js";
@@ -253,6 +254,10 @@ function GameScreen({ room, onLeave }: { room: UseRoom; onLeave: () => void }) {
       return <MapGuessScreen key={`map-${view.map?.round?.round ?? 0}`} room={room} onLeave={onLeave} />;
     case "mapReveal":
       return <MapRevealScreen key={`map-reveal-${view.map?.reveal?.round ?? 0}`} room={room} onLeave={onLeave} />;
+    case "mind":
+      return <MindScreen room={room} onLeave={onLeave} />;
+    case "mindLevel":
+      return <MindLevelScreen room={room} onLeave={onLeave} />;
     case "patchPrompts":
       return <PatchPromptScreen key={`patch-${view.patch?.prompts?.game ?? 0}`} room={room} onLeave={onLeave} />;
     case "patchDraw":
@@ -278,6 +283,7 @@ function GameScreen({ room, onLeave }: { room: UseRoom; onLeave: () => void }) {
       if (view.game === "things") return <ThingsResultsScreen room={room} onLeave={onLeave} />;
       if (view.game === "patch") return <PatchResultsScreen room={room} onLeave={onLeave} />;
       if (view.game === "map") return <MapResultsScreen room={room} onLeave={onLeave} />;
+      if (view.game === "mind") return <MindResultsScreen room={room} onLeave={onLeave} />;
       return <ResultsScreen room={room} onLeave={onLeave} />;
   }
 }

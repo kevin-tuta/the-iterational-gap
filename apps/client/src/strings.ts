@@ -2,7 +2,7 @@
  * Every piece of UI text lives here, so translation can be added later (English only for now).
  * Functions are used where a string has a number or a name in it.
  */
-import { MAP, MAP_CONTINENTS, MAP_KINDS, PATCH, PROBE, patchGridSize, type GameId, type MapContinent, type MapKind, type PatchGrid, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
+import { MAP, MAP_CONTINENTS, MAP_KINDS, MIND, PATCH, PROBE, patchGridSize, type GameId, type MapContinent, type MapKind, type PatchGrid, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
 import type { FatalCode } from "./room-state.js";
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
@@ -13,7 +13,7 @@ export const S = {
 
   games: {
     title: "Games",
-    names: { telephone: "Drawing Telephone", tiles: "Word Tiles", imposter: "Imposter", probe: "Letter Probe", bluff: "Fake Definitions", things: "Who Wrote That?", patch: "Patchwork", map: "Pinpoint" } satisfies Record<GameId, string>,
+    names: { telephone: "Drawing Telephone", tiles: "Word Tiles", imposter: "Imposter", probe: "Letter Probe", bluff: "Fake Definitions", things: "Who Wrote That?", patch: "Patchwork", map: "Pinpoint", mind: "In Sync" } satisfies Record<GameId, string>,
     blurbs: {
       telephone: "Draw what you're told. Guess what you see. Watch the story fall apart.",
       tiles: "Race to fit all your letter tiles into your own crossword grid. Peel, dump, and be first to go out.",
@@ -23,6 +23,7 @@ export const S = {
       things: "Everyone answers the same prompt without signing it. Then work out who wrote what before someone works out yours.",
       patch: "One picture, drawn a square at a time by different people who can only see the edges next door. Then rate how it turned out.",
       map: "A country, a city, a famous building, a moment in history. Drop a pin on a map with no names on it: closest and quickest wins.",
+      mind: "Everyone holds numbered cards. Play them all in rising order, together, without a word about what you hold. Needs the big screen.",
     } satisfies Record<GameId, string>,
     players: (min: number, max: number | null = null) => (max !== null ? `${min} to ${max} players` : min <= 1 ? "Any number of players" : `${min} or more players`),
     tooMany: (name: string, max: number) => `${name} takes no more than ${max} players`,
@@ -215,6 +216,14 @@ export const S = {
     mapSomeKinds: (n: number) => `${n} of ${MAP_KINDS.length} kinds`,
     mapSomeContinents: (n: number) => plural(n, "continent", "continents"),
     mapKeepOne: "At least one stays on.",
+    mindGraceLabel: "Close calls",
+    mindGraces: { "0": "Strict", "150": "Forgiving", "300": "Very forgiving" } as Record<string, string>,
+    mindGraceHint: (ms: number) =>
+      ms === 0
+        ? "A higher card tapped any sooner than a lower one costs a life."
+        : `Two cards tapped within ${(ms / 1000).toFixed(2).replace(/0$/, "")} of a second of each other count as played in the right order.`,
+    mindGrace: (ms: number) => (ms === 0 ? "Close calls: strict" : ms >= 300 ? "Close calls: very forgiving" : "Close calls: forgiving"),
+    mindLevels: (levels: number, lives: number) => `${plural(levels, "level", "levels")}, ${plural(lives, "life", "lives")}`,
     testingLabel: "Testing",
     testingHint: "Bots join as players and play whichever game starts, so you can play a whole game on your own.",
     addBot: "Add a bot",
@@ -281,6 +290,8 @@ export const S = {
       patchScore: "The sheet's score",
       mapGuess: "Dropping pins",
       mapReveal: "The answer",
+      mind: "Playing cards",
+      mindLevel: "Level complete",
       results: "Results",
     } satisfies Record<Phase, string>,
   },
@@ -711,6 +722,53 @@ export const S = {
     scoringNote: `Everyone who drew on a sheet scores ${PATCH.points.perStar} points for each star of its average rating. Its prompt's writer scores ${PATCH.points.authorPerStar} more per star.`,
   },
 
+  mind: {
+    levelOf: (l: number, total: number) => `In Sync · Level ${l} of ${total}`,
+    lives: (n: number) => plural(n, "life", "lives"),
+    stars: (n: number) => plural(n, "throwing star", "throwing stars"),
+    // playing
+    pileTop: "On the pile",
+    pileEmpty: "Nothing yet",
+    playedBy: (name: string) => `played by ${name}`,
+    yourHand: "Your cards",
+    play: (card: number) => `Play ${card}`,
+    playHint: "Tap your lowest card when the time feels right. No talking about numbers.",
+    sending: "On its way…",
+    handEmpty: "You're out of cards. Watch the others.",
+    watching: "You're watching this level. You'll be dealt in at the next one.",
+    getReady: (s: number) => `Look at your cards. Play opens in ${s}`,
+    carryOn: (s: number) => `Carry on in ${s}`,
+    cardsLeft: (n: number) => plural(n, "card", "cards"),
+    bigHint: "Lowest card first. No talking about numbers.",
+    // throwing star
+    starAsk: "Ask to use a throwing star",
+    starTakeBack: "Take back the star",
+    starHint: "If everyone agrees, each player throws out their lowest card.",
+    starVotes: (n: number, of: number) => `${n} of ${of} want to use a throwing star`,
+    starUsed: "Throwing star! Everyone's lowest card is out:",
+    // a mistake
+    lifeLost: "A life is lost",
+    tooSoon: (name: string, card: number) => `${name} played ${card} too soon`,
+    youTooSoon: (card: number) => `You played ${card} too soon`,
+    caughtYou: (cards: string) => `You were still holding ${cards}`,
+    caught: (name: string, cards: string) => `${name} was still holding ${cards}`,
+    callouts: ["Caught holding!", "Not so fast!", "Somebody blinked!", "Sitting on it!", "Hands up!", "Busted!"],
+    left: (name: string) => `${name} left: their cards are out`,
+    // between levels
+    levelDone: (l: number) => `Level ${l} complete`,
+    reward: { star: "You earned a throwing star", life: "You earned a life" } as const,
+    next: (l: number) => `Deal level ${l}`,
+    nextHint: (l: number, cards: number) => `Level ${l}: ${plural(cards, "card", "cards")} each`,
+    waitNext: (name: string) => `Waiting for ${name} to deal`,
+    waitNextScreen: "Waiting for the big screen to deal",
+    // the end
+    won: "You did it: every level, in sync",
+    lost: (l: number) => `Out of lives on level ${l}`,
+    ended: "The game ended: too few players",
+    summary: (level: number, levels: number, mistakes: number) => `Reached level ${level} of ${levels} · ${plural(mistakes, "mistake", "mistakes")}`,
+    scoringNote: `Everyone wins or loses together. A mistake costs a life; lives and throwing stars are earned by finishing levels, up to ${MIND.maxLives} lives and ${MIND.maxStars} stars.`,
+  },
+
   map: {
     roundOf: (r: number, total: number) => `Pinpoint · Place ${r} of ${total}`,
     ask: {
@@ -822,6 +880,8 @@ export function settingsLabels(settings: Settings, game: GameId): string[] {
     if (settings.tilesShowBoards) labels.push(S.settings.tilesShowBoards);
   } else if (game === "things") {
     labels.push(S.settings.thingsRounds(settings.thingsRounds));
+  } else if (game === "mind") {
+    labels.push(S.settings.mindGrace(settings.mindGraceMs));
   } else if (game === "map") {
     labels.push(S.settings.mapRounds(settings.mapRounds), S.settings.mapSeconds(settings.mapSeconds));
     if (settings.mapContinents.length === 1) labels.push(S.settings.mapContinents[settings.mapContinents[0]!]);

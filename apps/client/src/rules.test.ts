@@ -1,4 +1,4 @@
-import { BLUFF, DEFAULT_SETTINGS, GAMES, GAME_MAX_PLAYERS, GAME_MIN_PLAYERS, IMPOSTER, MAP, mapPoints, PATCH, PATCH_GRIDS, PROBE, THINGS, TILES, TILE_VALUES, tilesHandSize, type GameId } from "@dtg/protocol";
+import { BLUFF, DEFAULT_SETTINGS, GAMES, GAME_MAX_PLAYERS, GAME_MIN_PLAYERS, IMPOSTER, MAP, mapPoints, MIND, mindLevels, mindLives, PATCH, PATCH_GRIDS, PROBE, THINGS, TILES, TILE_VALUES, tilesHandSize, type GameId } from "@dtg/protocol";
 import { describe, expect, it } from "vitest";
 import { RULES, findRules, searchTerms } from "./rules.js";
 
@@ -99,6 +99,25 @@ describe("the rule book", () => {
     expect(text("things-turn")).toContain(`score ${THINGS.points.match} point`);
     expect(text("things-turn")).toContain(`${THINGS.turnSeconds} seconds`);
     expect(text("things-end")).toContain(`scores ${THINGS.points.last} points`);
+  });
+
+  it("states the numbers In Sync actually uses", () => {
+    const text = (id: string) => RULES.find((r) => r.id === id)!.text.join(" ");
+    expect(text("mind-goal")).toContain(`from 1 to ${MIND.cards}`);
+    expect(text("mind-players")).toContain(`${GAME_MIN_PLAYERS.mind} to ${GAME_MAX_PLAYERS.mind} players`);
+    expect(text("mind-players")).toContain(`${mindLevels(2)} levels with 2 players, ${mindLevels(3)} with 3, ${mindLevels(4)} with 4, ${mindLevels(5)} with 5, ${mindLevels(6)} with 6, and ${mindLevels(7)} with 7 or 8`);
+    expect(mindLevels(8)).toBe(mindLevels(7));
+    expect(text("mind-play")).toContain(`after ${MIND.dealPauseMs / 1000} seconds`);
+    expect(text("mind-mistake")).toContain(`up to ${MIND.maxLives}.`);
+    expect(mindLives(8)).toBe(MIND.maxLives);
+    expect(MIND.backMs).toBe(200); // "a fifth of a second"
+    expect(text("mind-timing")).toContain(`within ${DEFAULT_SETTINGS.mindGraceMs / 1000} seconds`);
+    expect(text("mind-timing")).toContain(`(${MIND.graceOptions[2] / 1000} seconds)`);
+    expect(MIND.graceOptions[0]).toBe(0);
+    expect(text("mind-stars")).toContain(`start with ${MIND.startStars} throwing star`);
+    expect(text("mind-rewards")).toContain(`level ${MIND.starLevels.slice(0, -1).join(", ")} or ${MIND.starLevels.at(-1)} earns a throwing star (${MIND.maxStars} at most)`);
+    expect(text("mind-rewards")).toContain(`level ${MIND.lifeLevels.slice(0, -1).join(", ")} or ${MIND.lifeLevels.at(-1)} earns a life (${MIND.maxLives} at most)`);
+    expect(text("mind-joining")).toContain(`fewer than ${MIND.minPlayers} players`);
   });
 
   it("states the numbers Pinpoint actually uses", () => {

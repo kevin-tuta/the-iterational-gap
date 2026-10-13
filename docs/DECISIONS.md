@@ -716,3 +716,54 @@ wrong. They want a read-through.
 
 **Not yet:** sounds, labels on the answer map (a city's name beside its star), wrapping the map round the
 date line, and a check of how the most detailed outlines perform on an old phone.
+
+## In Sync
+
+**The game is The Mind under a working name** (`mind` in the code; "In Sync" on screen is a placeholder).
+Cards 1 to 100, a card more each level, played onto one pile in rising order with no talk of numbers. The
+protocol went to version 13.
+
+**2 to 8 players, with shorter games as the room grows.** The card game stops at 4 players (12, 10 and 8 levels
+for 2, 3 and 4). It carries on here: 6 levels with 5 players, 5 with 6, and 4 with 7 or 8, so the last level
+never needs more than a third of the deck. Lives start at one a player, capped at 5 (which is also the most
+the room can hold), and stars at 1 (3 at most). Levels 2, 5 and 8 earn a star and 3, 6 and 9 a life, as in the
+card game.
+
+**The big screen is the table.** It shows the last six cards thrown down (the newest largest, each with who
+threw it), the lives as heart cards, the stars, and a seat for each player with a card back for every card
+they hold. Phones show only their own hand. The game runs without a big screen, but it is not made to.
+
+**A mistake is called out.** A card played while someone else holds a lower one costs a life and throws every
+lower card out. The big screen flashes, takes one of six headlines ("Sitting on it!", "Busted!"…), says who
+jumped the gun, and points out each player who was caught with the cards they held, one after another. A life
+card falls away. Play stops for 3.5 seconds. A phone buzzes, and says what its owner was still holding.
+
+**Timing is the game, so the room times plays by the tap, not the arrival** (`settle` in `features/mind`):
+- A play carries the device's synced clock time, trusted up to 200 ms back. Clocks are synced on joining and
+  again at the start of every level.
+- A play with nothing lower out there is right whatever the timing, and goes down the moment it arrives. That
+  is every correct play, so the usual case has no added delay.
+- A play with something lower out there waits. If the lower card was tapped within the grace (150 ms by
+  default; the host can set none, or 300 ms), the two go down in the right order and nothing is lost. If it
+  was tapped later than that, or not at all by the time every earlier tap could have arrived (grace + 200 ms),
+  it is a mistake. So a mistake shows about a third of a second after the wrong tap.
+The grace exists because the game is co-operative (forgiving a near-tie cheats nobody) and because clock sync
+is only good to a few tens of milliseconds, so closer calls can't be judged honestly anyway.
+
+**The room has no countdown in this game**, so its one alarm (`closeAt`) is used to wake it when a waiting
+play runs out of time.
+
+**You can only play your lowest card**, so a tap is "play my lowest", and the phone shows the card leaving at
+once. Taps during a pause do nothing.
+
+**A throwing star** is used when every player still holding cards has asked for it; each of them throws out
+their lowest card. A request can be taken back until then, and requests are cleared by a mistake.
+
+**Leaving.** A leaver's cards are thrown out face up and the level carries on; below 2 players the game ends.
+A player who only drops their connection keeps their cards, so the room waits for them (or the host removes
+them): nothing times a hand out.
+
+**Bots count**, as people do: each waits about 0.45 s for every number between the top of the pile and its
+lowest card, give or take a fifth, so they are sometimes early. They agree to any throwing star.
+
+**Not yet:** sounds, a ready-up before each level (the host deals), and a look at how it feels on mobile data.

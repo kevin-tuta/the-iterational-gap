@@ -6,6 +6,7 @@ import { IMPOSTER } from "./imposter.js";
 import { PROBE, ProbeAskSchema, ProbeEventSchema } from "./probe.js";
 import { LIMITS } from "./limits.js";
 import { GeoBoxSchema, LatLonSchema, MapPromptSchema } from "./map.js";
+import { MindEventSchema } from "./mind.js";
 import { PATCH, PatchSideSchema } from "./patch.js";
 import { SettingsSchema } from "./settings.js";
 import {
@@ -26,7 +27,7 @@ import { THINGS, ThingsEventSchema } from "./things.js";
 import { TileSchema, TilesGridSchema, TilesRefusalSchema } from "./tiles.js";
 
 /** Bump on any incompatible change. A client on an older version is asked to refresh. */
-export const PROTOCOL_VERSION = 12;
+export const PROTOCOL_VERSION = 13;
 
 const v = z.literal(PROTOCOL_VERSION);
 const msg = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
@@ -120,6 +121,12 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   msg("mapGuess", { round: z.number().int().min(0), lat: LatLonSchema.shape.lat, lon: LatLonSchema.shape.lon }),
   /** Pinpoint: the host moves on from an answer to the next place, or to the final results. */
   msg("mapNext", {}),
+  /** In Sync: play this player's lowest card. `at` is the server time it was tapped, by the device's synced clock. */
+  msg("mindPlay", { level: z.number().int().min(1), at: z.number().optional() }),
+  /** In Sync: this player wants to use a throwing star (or no longer does). It is used when everyone holding cards agrees. */
+  msg("mindStar", { on: z.boolean() }),
+  /** In Sync: the host deals the next level. */
+  msg("mindNext", {}),
   /** Testing: the host adds a computer player to the lobby (it prompts, draws, guesses and votes by itself). */
   msg("addBot", {}),
   /** Testing: the host removes every computer player from the lobby. */
@@ -541,6 +548,43 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
   }),
   /** Pinpoint: the game is over. */
   msg("mapResults", { scores: z.array(ScoreLineSchema) }),
+  /** In Sync, to one player: the cards in their hand, lowest first. */
+  msg("mindHand", { level: z.number().int().min(1), cards: z.array(z.number().int()) }),
+  /** In Sync, to everyone: the table. Nobody is told what anyone else holds, only how many. */
+  msg("mindState", {
+    level: z.number().int().min(1),
+    levels: z.number().int().min(1),
+    lives: z.number().int().min(0),
+    stars: z.number().int().min(0),
+    players: z.array(z.object({ player: PlayerIdSchema, cards: z.number().int().min(0) })),
+    /** The last few cards played this level, newest last, and how many have been played in all. */
+    pile: z.array(z.object({ card: z.number().int(), player: PlayerIdSchema })),
+    played: z.number().int().min(0),
+    /** Players who want to use a throwing star. */
+    starVotes: z.array(PlayerIdSchema),
+    /** Server time until which nobody can play (after a deal or a mistake). */
+    pausedUntil: z.number(),
+    last: MindEventSchema.nullable(),
+  }),
+  /** In Sync: a level is done. `reward` is what it earned; the host deals the next one. */
+  msg("mindLevel", {
+    level: z.number().int().min(1),
+    levels: z.number().int().min(1),
+    lives: z.number().int().min(0),
+    stars: z.number().int().min(0),
+    reward: z.enum(["star", "life"]).nullable(),
+  }),
+  /** In Sync: the game is over, won (every level done) or lost (no lives left, or too few players). */
+  msg("mindResults", {
+    won: z.boolean(),
+    /** The level reached, and how many there were. */
+    level: z.number().int().min(1),
+    levels: z.number().int().min(1),
+    lives: z.number().int().min(0),
+    stars: z.number().int().min(0),
+    mistakes: z.number().int().min(0),
+    last: MindEventSchema.nullable(),
+  }),
   msg("commentPosted", { from: PlayerIdSchema, name: z.string(), text: z.string(), at: z.number() }),
   msg("reactionsPosted", { counts: z.record(EmojiSchema, z.number().int()) }),
   msg("error", { code: ErrorCodeSchema, message: z.string() }),

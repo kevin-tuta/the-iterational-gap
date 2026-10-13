@@ -237,6 +237,19 @@ Client pass:
 - [ ] A final name (Pinpoint is a placeholder)
 - [ ] **Gate:** you play it with a few people
 
+## In Sync (requested 2026-10-12)
+
+- [x] In the game menu, for 2 to 8 players: cards 1 to 100, a card more each level, fewer levels with more players (12 with 2 down to 4 with 7 or 8)
+- [x] Phones hold the hand and play the lowest card with a tap; the big screen is the table, with the last cards thrown down and who threw them
+- [x] A mistake (a card played while someone holds a lower one) costs a life, throws the lower cards out, and is called out on the big screen with who was holding what
+- [x] Plays are timed from the tap, not the arrival, and near-ties are forgiven (host setting: strict, 0.15 s, 0.3 s)
+- [x] Throwing stars (by agreement), lives and stars earned by finishing levels, a win at the last level
+- [x] Clocks re-synced at every level; a pause after each deal and each mistake
+- [x] Testing bots that count, rule book entries with a numbers test, room tests, a browser check with fixed hands
+- [ ] A final name (In Sync is a placeholder for The Mind)
+- [ ] Sounds for a card landing and for a mistake
+- [ ] **Gate:** you play it with a few people, some of them on mobile data
+
 ## Milestone 6 — Extras
 
 - [ ] Late-joiner and host hand-off screens

@@ -57,6 +57,8 @@ export const SettingsSchema = z.object({
   /** Pinpoint: the kinds of place asked for, and the continents they come from. */
   mapKinds: z.array(MapKindSchema).min(1).max(MAP_KINDS.length),
   mapContinents: z.array(MapContinentSchema).min(1).max(MAP_CONTINENTS.length),
+  /** In Sync: a higher card played up to this many milliseconds before a lower one still counts as in order. */
+  mindGraceMs: z.number().int().min(0).max(500),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export type PromptSource = Settings["promptSource"];
@@ -91,6 +93,7 @@ export const DEFAULT_SETTINGS: Settings = {
   mapPauseSeconds: 2,
   mapKinds: [...MAP_KINDS],
   mapContinents: [...MAP_CONTINENTS],
+  mindGraceMs: 150,
 };
 
 /** Steps in each story (the opening prompt, then a drawing and a guess per generation). */

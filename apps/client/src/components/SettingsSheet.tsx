@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { BLUFF, MAP, MAP_CONTINENTS, MAP_KINDS, PATCH, PATCH_GRIDS, THINGS, IMPOSTER, IMPOSTER_CATEGORIES, IMPOSTER_CATEGORY_MODES, IMPOSTER_SOURCES, LIMITS, PROMPT_PACKS, imposterWordsEach, type GameId, type PromptSource, type Settings, type VotingMode } from "@dtg/protocol";
+import { BLUFF, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, mindLevels, mindLives, PATCH, PATCH_GRIDS, THINGS, IMPOSTER, IMPOSTER_CATEGORIES, IMPOSTER_CATEGORY_MODES, IMPOSTER_SOURCES, LIMITS, PROMPT_PACKS, imposterWordsEach, type GameId, type PromptSource, type Settings, type VotingMode } from "@dtg/protocol";
 import { botCount, leadingGamesOf, playingPlayers, presentPlayers, type RoomView } from "../room-state.js";
 import { S } from "../strings.js";
 import { Icon } from "./Icon.js";
@@ -293,6 +293,18 @@ export function SettingsSheet(props: { view: RoomView; onChange: (s: Partial<Set
             />
             <p className="muted small">{S.settings.thingsRoundsHint}</p>
           </Section>
+        ) : game === "mind" ? (
+          <>
+            <Segmented
+              label={S.settings.mindGraceLabel}
+              options={MIND.graceOptions.map(String)}
+              names={S.settings.mindGraces}
+              value={String(MIND.graceOptions.reduce((best, o) => (Math.abs(o - s.mindGraceMs) < Math.abs(best - s.mindGraceMs) ? o : best), MIND.graceOptions[0]))}
+              onPick={(v) => onChange({ mindGraceMs: Number(v) })}
+            />
+            <p className="muted small">{S.settings.mindGraceHint(s.mindGraceMs)}</p>
+            <p className="muted small">{S.settings.mindLevels(mindLevels(playing), mindLives(playing))}</p>
+          </>
         ) : game === "map" ? (
           <>
             <Section title={S.settings.mapRoundsLabel}>
