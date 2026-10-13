@@ -1,7 +1,9 @@
-import { type MapContinent, type MapKind, mainBox } from "@dtg/protocol";
+import { MAP_KINDS, MAP_LEVELS, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, mainBox } from "@dtg/protocol";
 import type { Rng } from "../../shared/rng.js";
 import type { MapQuestion } from "../../shared/types.js";
 import { COUNTRIES, countryOf, shapeOf } from "./countries.js";
+import { DECKS } from "./decks.js";
+import { levelOf } from "./difficulty.js";
 import { BUILDINGS, CITIES, EVENTS, PEOPLE, type Spot } from "./places.js";
 
 const display = (atlas: string): string => countryOf(atlas)?.name ?? atlas;
@@ -20,7 +22,9 @@ const spot = (kind: MapKind, s: Spot): MapQuestion => ({
   title: s[0],
   detail: null,
   answer: s[0] === display(s[1]) ? s[0] : `${s[0]}, ${display(s[1])}`,
-  country: null,
+  countries: [],
+  image: null,
+  level: levelOf(kind, s[0]),
   lat: s[2],
   lon: s[3],
   continents: continentsOf(s[1], s[4]),
@@ -32,26 +36,68 @@ export function questionsOf(kind: MapKind): MapQuestion[] {
   if (kind === "city") return CITIES.map((s) => spot("city", s));
   if (kind === "building") return BUILDINGS.map((s) => spot("building", s));
   if (kind === "event") {
-    return EVENTS.map((e) => ({ kind, title: e[0], detail: e[1], answer: display(e[2]), country: null, lat: e[3], lon: e[4], continents: continentsOf(e[2], e[5]), weight: 1 }));
+    return EVENTS.map((e) => ({ kind, title: e[0], detail: e[1], answer: display(e[2]), countries: [], image: null, level: levelOf(kind, e[0]), lat: e[3], lon: e[4], continents: continentsOf(e[2], e[5]), weight: 1 }));
   }
   if (kind === "person") {
-    return PEOPLE.map((p) => ({ kind, title: p[0], detail: p[1], answer: display(p[2]), country: p[2], ...centreOf(p[2]), continents: countryOf(p[2])?.continents ?? [], weight: 1 }));
+    return PEOPLE.map((p) => ({ kind, title: p[0], detail: p[1], answer: display(p[2]), countries: [p[2]], image: null, level: levelOf(kind, p[0]), ...centreOf(p[2]), continents: countryOf(p[2])?.continents ?? [], weight: 1 }));
   }
-  return COUNTRIES.filter((c) => !c.place).map((c) => ({ kind, title: c.name, detail: null, answer: c.name, country: c.atlas, ...centreOf(c.atlas), continents: c.continents, weight: c.minor ? 0.25 : 1 }));
+  return COUNTRIES.filter((c) => !c.place).map((c) => ({
+    kind,
+    title: c.name,
+    detail: null,
+    answer: c.name,
+    countries: [c.atlas],
+    image: null,
+    // The very small states and island nations are hard to find whatever else is said of them.
+    level: c.minor ? 3 : levelOf(kind, c.name),
+    ...centreOf(c.atlas),
+    continents: c.continents,
+    weight: c.minor ? 0.25 : 1,
+  }));
+}
+
+/** Every question there is, of every kind. */
+export const allQuestions = (): MapQuestion[] => MAP_KINDS.flatMap(questionsOf);
+
+/** The places in a preset deck. */
+export function deckQuestions(deck: Exclude<MapDeck, "none">): MapQuestion[] {
+  const titles = new Set(DECKS[deck]);
+  return allQuestions().filter((q) => titles.has(q.title));
+}
+
+export interface DealOptions {
+  kinds: readonly MapKind[];
+  continents: readonly MapContinent[];
+  difficulty?: MapDifficulty;
+  deck?: MapDeck;
 }
 
 /**
- * The places for a game: `count` of them, the kinds taken in turn (in a shuffled order) so a game has a mix,
- * each from the continents in play, none twice. Fewer come back only if the kinds and continents chosen
- * don't hold that many.
+ * The places for a game: `count` of them, none twice. From a preset deck they are drawn from the whole
+ * deck. Otherwise the kinds are taken in turn (in a shuffled order) so a game has a mix, each from the
+ * continents in play and of the difficulty asked for; when those don't hold `count` places, harder or easier
+ * ones are let in. Fewer come back only if the kinds and continents chosen don't hold that many at all.
  */
-export function dealQuestions(count: number, kinds: readonly MapKind[], continents: readonly MapContinent[], rng: Rng): MapQuestion[] {
-  const pools = new Map(kinds.map((k) => [k, questionsOf(k).filter((q) => q.continents.some((c) => continents.includes(c)))]));
+export function dealQuestions(count: number, opts: DealOptions, rng: Rng): MapQuestion[] {
+  const deck = opts.deck ?? "none";
+  if (deck !== "none") return deal(count, new Map([["deck", deckQuestions(deck)]]), rng);
+  const inPlay = new Map(opts.kinds.map((k) => [k, questionsOf(k).filter((q) => q.continents.some((c) => opts.continents.includes(c)))]));
+  const widenings = MAP_LEVELS[opts.difficulty ?? "mixed"];
+  for (const levels of widenings) {
+    const pools = new Map([...inPlay].map(([k, qs]) => [k, qs.filter((q) => levels.includes(q.level))]));
+    const enough = [...pools.values()].reduce((sum, qs) => sum + qs.length, 0) >= count;
+    if (enough || levels === widenings[widenings.length - 1]) return deal(count, pools, rng);
+  }
+  return [];
+}
+
+/** Draws `count` questions from the pools, taking the pools in turn (in a shuffled order, reshuffled each time round) and weighing each pool's questions. */
+function deal<K>(count: number, pools: Map<K, MapQuestion[]>, rng: Rng): MapQuestion[] {
   const out: MapQuestion[] = [];
-  let order: MapKind[] = [];
+  let order: K[] = [];
   while (out.length < count) {
     if (order.length === 0) {
-      order = kinds.filter((k) => (pools.get(k)?.length ?? 0) > 0);
+      order = [...pools.keys()].filter((k) => (pools.get(k)?.length ?? 0) > 0);
       if (order.length === 0) break;
       for (let i = order.length - 1; i > 0; i--) {
         const j = rng.int(i + 1);

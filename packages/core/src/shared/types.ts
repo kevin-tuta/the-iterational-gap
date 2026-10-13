@@ -1,4 +1,4 @@
-import type { Avatar, Drawing, Emoji, GameId, GeoBox, LatLon, MapContinent, MapKind, MindEvent, ModeKey, ModeValue, Phase, PlayerId, ProbeEvent, Reaction, Settings, StepId, ThingsEvent, Tile, TileCell } from "@dtg/protocol";
+import type { Avatar, Drawing, Emoji, GameId, GeoBox, LatLon, MapContinent, MapKind, MapLevel, MindEvent, ModeKey, ModeValue, Phase, PlayerId, ProbeEvent, Reaction, Settings, StepId, ThingsEvent, Tile, TileCell } from "@dtg/protocol";
 
 /**
  * The whole room state. Plain JSON (no Maps, Sets or classes) so an adapter can persist it
@@ -88,14 +88,20 @@ export interface MindState {
   over: { won: boolean } | null;
 }
 
-/** One thing to find. `country` is set when the answer is a whole country rather than a spot. */
+/** One thing to find. `countries` is set when the answer is a whole country (or any one of several) rather than a spot. */
 export interface MapQuestion {
   kind: MapKind;
   title: string;
   detail: string | null;
   /** The answer as shown afterwards, e.g. "Nairobi, Kenya". */
   answer: string;
-  country: string | null;
+  /** Names in the outline data. A pin inside any of them is on the answer; empty when the answer is the spot below. */
+  countries: readonly string[];
+  /** A picture to show with the prompt (a path on the site), if it has one. */
+  image: string | null;
+  /** How hard it is to find. */
+  level: MapLevel;
+  /** The spot itself, or the middle of the (first) country, for the map to centre on. */
   lat: number;
   lon: number;
   continents: readonly MapContinent[];

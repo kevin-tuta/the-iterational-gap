@@ -53,11 +53,11 @@ function Segmented<T extends string>(props: { label: string; options: readonly T
 }
 
 /** Several of a list can be on at once; the last one on can't be turned off. */
-function Toggles<T extends string>(props: { label: string; options: readonly T[]; names: Record<T, string>; value: readonly T[]; onChange: (v: T[]) => void }) {
+function Toggles<T extends string>(props: { label: string; options: readonly T[]; names: Record<T, string>; value: readonly T[]; locked?: boolean; onChange: (v: T[]) => void }) {
   return (
     <fieldset className="field">
       <legend className="lbl">{props.label}</legend>
-      <div className="segmented" role="group" aria-label={props.label}>
+      <div className={`segmented${props.locked ? " locked" : ""}`} role="group" aria-label={props.label}>
         {props.options.map((o) => {
           const on = props.value.includes(o);
           return (
@@ -67,7 +67,7 @@ function Toggles<T extends string>(props: { label: string; options: readonly T[]
               role="checkbox"
               aria-checked={on}
               className="seg-opt"
-              disabled={on && props.value.length === 1}
+              disabled={props.locked || (on && props.value.length === 1)}
               title={on && props.value.length === 1 ? S.settings.mapKeepOne : undefined}
               // Kept in the list's own order, whatever order they were tapped in.
               onClick={() => props.onChange(props.options.filter((x) => (x === o ? !on : props.value.includes(x))))}
@@ -315,10 +315,10 @@ export function GameOptions(props: { view: RoomView; game: GameId; onChange: ((s
                 onMore={s.mapRounds < MAP.maxRounds ? () => onChange({ mapRounds: s.mapRounds + 1 }) : null}
               />
             </Section>
-            <Toggles label={S.settings.mapKindsLabel} options={MAP_KINDS} names={S.settings.mapKinds} value={s.mapKinds} onChange={(mapKinds) => onChange({ mapKinds })} />
-            <p className="muted small">{S.settings.mapKindsHint}</p>
-            <Toggles label={S.settings.mapContinentsLabel} options={MAP_CONTINENTS} names={S.settings.mapContinents} value={s.mapContinents} onChange={(mapContinents) => onChange({ mapContinents })} />
-            <p className="muted small">{S.settings.mapContinentsHint}</p>
+            <Toggles label={S.settings.mapKindsLabel} options={MAP_KINDS} names={S.settings.mapKinds} value={s.mapKinds} locked={locked.mapKinds !== undefined} onChange={(mapKinds) => onChange({ mapKinds })} />
+            <p className="muted small">{locked.mapKinds ? S.setup.locked[locked.mapKinds] : S.settings.mapKindsHint}</p>
+            <Toggles label={S.settings.mapContinentsLabel} options={MAP_CONTINENTS} names={S.settings.mapContinents} value={s.mapContinents} locked={locked.mapContinents !== undefined} onChange={(mapContinents) => onChange({ mapContinents })} />
+            <p className="muted small">{locked.mapContinents ? S.setup.locked[locked.mapContinents] : S.settings.mapContinentsHint}</p>
             <Section title={S.settings.timersLabel}>
               <Stepper
                 label={S.settings.mapSecondsLabel}

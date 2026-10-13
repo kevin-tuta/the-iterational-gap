@@ -28,7 +28,7 @@ import { THINGS, ThingsEventSchema } from "./things.js";
 import { TileSchema, TilesGridSchema, TilesRefusalSchema } from "./tiles.js";
 
 /** Bump on any incompatible change. A client on an older version is asked to refresh. */
-export const PROTOCOL_VERSION = 15;
+export const PROTOCOL_VERSION = 16;
 
 const v = z.literal(PROTOCOL_VERSION);
 const msg = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
@@ -537,8 +537,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
       name: z.string(),
       lat: z.number(),
       lon: z.number(),
-      /** For a country (or a person's country): its name in the outline data, to light it up. */
-      country: z.string().nullable(),
+      /** When the answer is a country, or any of several: their names in the outline data, to light them up. Empty for a spot. */
+      countries: z.array(z.string()),
     }),
     guesses: z.array(
       z.object({

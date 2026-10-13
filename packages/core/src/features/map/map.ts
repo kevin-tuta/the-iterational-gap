@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, MAP, MAP_VIEWS, distanceKm, insideCountry, mapPoints, mapRegion, mapScaleKm, nearestOnCountry, type LatLon, type PlayerId, type ScoreLine, type ServerMessageBody } from "@dtg/protocol";
+import { DEFAULT_SETTINGS, MAP, MAP_CONTINENTS, MAP_VIEWS, distanceKm, insideCountry, mapPoints, mapRegion, mapScaleKm, nearestOnCountry, type LatLon, type PlayerId, type ScoreLine, type ServerMessageBody } from "@dtg/protocol";
 import { shapeOf } from "../../lib/geo/countries.js";
 import { dealQuestions } from "../../lib/geo/questions.js";
 import type { Ctx, Feature } from "../../shared/context.js";
@@ -41,14 +41,16 @@ export const map: Feature = {
     gameStarting(ctx, e) {
       if (e.game !== "map") return;
       const st = { ...DEFAULT_SETTINGS, ...ctx.state.settings };
+      // A preset deck plays on the whole world, whatever continents the host had picked.
+      const continents = st.mapDeck === "none" ? st.mapContinents : MAP_CONTINENTS;
       const g: MapState = {
         round: 0,
         seconds: st.mapSeconds,
         pauseMs: st.mapPauseSeconds * 1000,
         speedBonus: st.mapSpeedBonus,
-        scaleKm: mapScaleKm(st.mapContinents),
-        view: MAP_VIEWS[mapRegion(st.mapContinents)],
-        deck: dealQuestions(st.mapRounds, st.mapKinds, st.mapContinents, ctx.rng),
+        scaleKm: mapScaleKm(continents),
+        view: MAP_VIEWS[mapRegion(continents)],
+        deck: dealQuestions(st.mapRounds, { kinds: st.mapKinds, continents, difficulty: st.mapDifficulty, deck: st.mapDeck }, ctx.rng),
         players: [],
         openAt: 0,
         guesses: {},
@@ -97,12 +99,14 @@ export const map: Feature = {
 /** How far a pin is from the round's answer, and what it earns. */
 function score(g: MapState, pin: LatLon, now: number): MapGuess {
   const q = g.deck[g.round]!;
-  const shape = q.country === null ? undefined : shapeOf(q.country);
+  const shapes = q.countries.flatMap((c) => shapeOf(c) ?? []);
   let km: number;
   let to: LatLon;
-  if (shape) {
-    // Anywhere inside the country is on it; outside, it is the distance to the nearest border.
-    const edge = insideCountry(shape, pin) ? { km: 0, at: pin } : nearestOnCountry(shape, pin);
+  if (shapes.length > 0) {
+    // Anywhere inside the country (or any of them) is on it; outside, it is the distance to the nearest border.
+    const edge = shapes.some((shape) => insideCountry(shape, pin))
+      ? { km: 0, at: pin }
+      : shapes.map((shape) => nearestOnCountry(shape, pin)).reduce((best, e) => (e.km < best.km ? e : best));
     km = edge.km;
     to = edge.at;
   } else {
@@ -146,7 +150,7 @@ const scoreLines = (g: MapState): ScoreLine[] => Object.entries(g.scores).map(([
 
 const promptOf = (g: MapState) => {
   const q = g.deck[g.round]!;
-  return { kind: q.kind, title: q.title, detail: q.detail };
+  return { kind: q.kind, title: q.title, detail: q.detail, image: q.image };
 };
 
 function roundMessage(ctx: Ctx, g: MapState, player: PlayerId | null): ServerMessageBody {
@@ -173,7 +177,7 @@ function revealMessage(g: MapState): ServerMessageBody {
     totalRounds: g.deck.length,
     prompt: promptOf(g),
     view: g.view,
-    answer: { name: q.answer, lat: q.lat, lon: q.lon, country: q.country },
+    answer: { name: q.answer, lat: q.lat, lon: q.lon, countries: [...q.countries] },
     guesses: Object.entries(g.guesses)
       .map(([player, x]) => ({ player, lat: x.lat, lon: x.lon, km: x.km, to: x.to, points: x.points, speed: x.speed }))
       .sort((a, b) => b.points - a.points),

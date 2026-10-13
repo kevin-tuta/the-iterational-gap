@@ -13,8 +13,16 @@ describe("modes", () => {
     }
   });
 
-  it("only makes rules about a game's own modes", () => {
-    for (const r of MODE_RULES) expect(GAME_MODES[r.game].map((m) => m.key)).toContain(r.key);
+  it("only makes rules about settings there are", () => {
+    for (const r of MODE_RULES) expect(Object.keys(DEFAULT_SETTINGS)).toContain(r.key);
+  });
+
+  it("locks Pinpoint's kinds, continents and difficulty while a preset deck is chosen, without changing them", () => {
+    const host = { ...DEFAULT_SETTINGS, mapDeck: "sport" as const, mapDifficulty: "hard" as const };
+    const { settings, locked } = resolveModes("map", host, 3);
+    expect(locked).toEqual({ mapKinds: "deckSets", mapContinents: "deckSets", mapDifficulty: "deckSets" });
+    expect(settings).toEqual(host);
+    expect(resolveModes("map", { ...host, mapDeck: "none" }, 3).locked).toEqual({});
   });
 
   it("holds a locked mode at the rule's value and leaves the host's settings alone", () => {
@@ -41,7 +49,7 @@ describe("modes", () => {
   });
 
   it("names the value most players want, or nothing on a shared lead", () => {
-    const mode = GAME_MODES.map[0]!;
+    const mode = GAME_MODES.map.find((m) => m.key === "mapSpeedBonus")!;
     expect(isSwitch(mode)).toBe(true);
     expect(modeWinner(mode, [])).toBeNull();
     expect(modeWinner(mode, [{ key: "mapSpeedBonus", value: false, players: ["a", "b"] }, { key: "mapSpeedBonus", value: true, players: ["c"] }])).toBe(false);

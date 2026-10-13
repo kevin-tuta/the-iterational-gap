@@ -6,6 +6,28 @@ export const MAP_KINDS = ["country", "person", "city", "event", "building"] as c
 export const MapKindSchema = z.enum(MAP_KINDS);
 export type MapKind = z.infer<typeof MapKindSchema>;
 
+/** How hard a place is to find: 1 easy, 2 medium, 3 hard. */
+export type MapLevel = 1 | 2 | 3;
+/** Which places a game draws on, by how hard they are. "mixed" is all of them. */
+export const MAP_DIFFICULTIES = ["mixed", "easy", "medium", "hard"] as const;
+export const MapDifficultySchema = z.enum(MAP_DIFFICULTIES);
+export type MapDifficulty = z.infer<typeof MapDifficultySchema>;
+/**
+ * The levels a difficulty draws on, and the ones it widens to, in order, when the kinds and continents
+ * chosen don't hold enough places for the game.
+ */
+export const MAP_LEVELS: Record<MapDifficulty, readonly (readonly MapLevel[])[]> = {
+  mixed: [[1, 2, 3]],
+  easy: [[1], [1, 2], [1, 2, 3]],
+  medium: [[2], [1, 2, 3]],
+  hard: [[3], [2, 3], [1, 2, 3]],
+};
+
+/** Preset decks: a themed set of places that takes the place of the host's kinds, continents and difficulty. */
+export const MAP_DECKS = ["none", "ancient", "battles", "sport", "science", "arts"] as const;
+export const MapDeckSchema = z.enum(MAP_DECKS);
+export type MapDeck = z.infer<typeof MapDeckSchema>;
+
 export const MAP_CONTINENTS = ["africa", "asia", "europe", "northAmerica", "southAmerica", "oceania"] as const;
 export const MapContinentSchema = z.enum(MAP_CONTINENTS);
 export type MapContinent = z.infer<typeof MapContinentSchema>;
@@ -67,6 +89,9 @@ export function mapPoints(km: number, scaleKm: number, elapsedMs: number, limitM
 export const LatLonSchema = z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) });
 export const GeoBoxSchema = z.object({ west: z.number(), south: z.number(), east: z.number(), north: z.number() });
 
-/** What the room shows for a round: the name to find, and a line about it (a person's trade, an event's year). */
-export const MapPromptSchema = z.object({ kind: MapKindSchema, title: z.string(), detail: z.string().nullable() });
+/**
+ * What the room shows for a round: the name to find, a line about it (a person's trade, an event's year),
+ * and a picture when the question has one (a path on this site, such as a flag).
+ */
+export const MapPromptSchema = z.object({ kind: MapKindSchema, title: z.string(), detail: z.string().nullable(), image: z.string().regex(/^\/[\w./-]{1,120}$/).nullable() });
 export type MapPrompt = z.infer<typeof MapPromptSchema>;

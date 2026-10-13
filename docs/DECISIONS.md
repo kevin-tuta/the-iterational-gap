@@ -753,6 +753,25 @@ roster in `roomUpdate`, and are dropped when the game starts or the room goes ba
 
 **Next:** the Pinpoint categories, modes, teams and zoom listed in the checklist.
 
+## Pinpoint: difficulty, decks, and the question's shape (2026-10-13)
+
+**Difficulty** (`lib/geo/difficulty.ts`). Every place is easy, medium or hard. Only the easy and the hard
+ones are listed, by name; the rest are medium, and the very small states are always hard. The marks are a
+judgement and need a review. `mapDifficulty` is a mode (mixed by default, which deals exactly as before).
+A level that can't fill the game with the kinds and continents chosen widens to its neighbours
+(`MAP_LEVELS`) rather than deal a short game. Difficulty does not change the scoring.
+
+**Preset decks** (`lib/geo/decks.ts`, `mapDeck`). A deck is a list of places by name, drawn from every
+kind, at least 20 so any game length fits. It plays on the whole world. While one is chosen a rule locks
+kinds, continents and difficulty (rules can now lock any setting, not only modes); the host's picks are
+kept and come back when the deck is switched off. The five decks are made only of places already in the
+lists.
+
+**The question's shape.** `countries` replaces `country`: a pin inside any of them is on the answer and a
+miss is measured to the nearest border, which is what animals and food will need. The reveal lights up all
+of them and fits them in view. A prompt has an optional `image` (a path on this site), shown with the name
+on phones and the big screen; nothing sets one yet, flags will.
+
 **Agreed for those steps (2026-10-13).** Players vote only on modes; numbers such as timers and round
 counts are the host's. Conflicts: a preset deck locks categories, region and difficulty; country zoom
 switches off countries, capitals, flags, people and the continent picker; hints over time, closest wins and

@@ -901,9 +901,11 @@ export const RULES: readonly Rule[] = [
       "1 to 25 players: it can be played alone. The host sets 3 to 20 places; a game is 8 places unless they change it.",
       "There are five kinds of thing to find: a country, a city, a famous building or landmark, where a historic event happened, and the country a famous person was born in. A game takes the kinds in turn, and never asks for the same thing twice.",
       "The host can switch kinds off, and choose which continents the places come from.",
+      "Every place is marked easy, medium or hard. The host can ask for one of those, or leave it mixed. If the kinds and continents chosen don't hold enough places of that difficulty for the game, the next nearest difficulty is let in.",
+      "The host can choose a preset deck instead: Ancient world, Battles and wars, Sport, Science and discovery, or Arts and music. A deck has its own places from all over the world, so the kinds, the continents and the difficulty are not used.",
     ],
-    option: "The host sets the number of places, the kinds and the continents",
-    words: "minimum maximum how many solo modes categories rounds",
+    option: "The host sets the number of places, the kinds, the continents, the difficulty, or a preset deck",
+    words: "minimum maximum how many solo modes categories rounds difficulty easy medium hard mixed deck preset theme ancient battles wars sport science arts music",
   },
   {
     game: "map",

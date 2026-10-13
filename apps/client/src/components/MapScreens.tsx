@@ -94,6 +94,7 @@ function Prompt({ prompt, big }: { prompt: Round["prompt"]; big?: boolean }) {
   return (
     <div className={`map-prompt${big ? " big" : ""}`}>
       <span className="lbl">{S.map.ask[prompt.kind]}</span>
+      {prompt.image ? <img className="map-image" src={prompt.image} alt="" /> : null}
       <strong className="map-title">{prompt.title}</strong>
       {prompt.detail ? <span className="map-detail muted">{prompt.detail}</span> : null}
     </div>

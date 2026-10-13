@@ -2,7 +2,7 @@
  * Every piece of UI text lives here, so translation can be added later (English only for now).
  * Functions are used where a string has a number or a name in it.
  */
-import { MAP, MAP_CONTINENTS, MAP_KINDS, MIND, PATCH, PROBE, patchGridSize, type GameId, type MapContinent, type MapKind, type ModeKey, type ModeLock, type ModeValue, type PatchGrid, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
+import { MAP, MAP_CONTINENTS, MAP_KINDS, MIND, PATCH, PROBE, patchGridSize, type GameId, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type ModeKey, type ModeLock, type ModeValue, type PatchGrid, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
 import type { FatalCode } from "./room-state.js";
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
@@ -145,6 +145,7 @@ export const S = {
     locked: {
       needsGrid: "Off: there is only a guess to make with a word grid.",
       gridDeals: "Not used: with a word grid the room deals the words.",
+      deckSets: "Not used: the deck has its own places.",
     } satisfies Record<ModeLock, string>,
   },
 
@@ -236,6 +237,24 @@ export const S = {
     mapSpeedLabel: "Quick pins score more",
     mapSpeedHint: (on: boolean) => (on ? `Up to ${MAP.speedBonus} more points for a quick pin.` : "Only how close the pin is counts. The clock still runs."),
     mapNoSpeed: "No speed bonus",
+    mapDifficultyLabel: "Difficulty",
+    mapDifficulties: { mixed: "Mixed", easy: "Easy", medium: "Medium", hard: "Hard" } satisfies Record<MapDifficulty, string>,
+    mapDifficultyHint: {
+      mixed: "Well-known places and obscure ones, as they come.",
+      easy: "Places most people could find.",
+      medium: "Neither the famous ones nor the obscure ones.",
+      hard: "Small countries, lesser-known cities and the like.",
+    } satisfies Record<MapDifficulty, string>,
+    mapDeckLabel: "Deck",
+    mapDecks: { none: "No deck", ancient: "Ancient world", battles: "Battles and wars", sport: "Sport", science: "Science and discovery", arts: "Arts and music" } satisfies Record<MapDeck, string>,
+    mapDeckHint: {
+      none: "Places come from the kinds, continents and difficulty chosen here.",
+      ancient: "Ruins, wonders and people of the ancient world, wherever they are.",
+      battles: "Where battles were fought, and where wars began and ended.",
+      sport: "Where sporting greats were born, and where great matches and games were held.",
+      science: "Where scientists and explorers were born, and where discoveries and disasters happened.",
+      arts: "Where artists, writers and musicians were born, and a few famous stages.",
+    } satisfies Record<MapDeck, string>,
     mapKindsLabel: "What to find",
     mapKinds: { country: "Countries", person: "Famous people", city: "Cities", event: "Events", building: "Buildings" } satisfies Record<MapKind, string>,
     mapKindsHint: "A game takes these in turn. For a famous person, the pin goes on the country they were born in.",
@@ -913,10 +932,15 @@ export function settingsLabels(settings: Settings, game: GameId): string[] {
   } else if (game === "map") {
     labels.push(S.settings.mapRounds(settings.mapRounds), S.settings.mapSeconds(settings.mapSeconds));
     if (!settings.mapSpeedBonus) labels.push(S.settings.mapNoSpeed);
-    if (settings.mapContinents.length === 1) labels.push(S.settings.mapContinents[settings.mapContinents[0]!]);
-    else if (settings.mapContinents.length < MAP_CONTINENTS.length) labels.push(S.settings.mapSomeContinents(settings.mapContinents.length));
-    if (settings.mapKinds.length === 1) labels.push(S.settings.mapKinds[settings.mapKinds[0]!]);
-    else if (settings.mapKinds.length < MAP_KINDS.length) labels.push(S.settings.mapSomeKinds(settings.mapKinds.length));
+    if (settings.mapDeck !== "none") {
+      labels.push(S.settings.mapDecks[settings.mapDeck]);
+    } else {
+      if (settings.mapDifficulty !== "mixed") labels.push(S.settings.mapDifficulties[settings.mapDifficulty]);
+      if (settings.mapContinents.length === 1) labels.push(S.settings.mapContinents[settings.mapContinents[0]!]);
+      else if (settings.mapContinents.length < MAP_CONTINENTS.length) labels.push(S.settings.mapSomeContinents(settings.mapContinents.length));
+      if (settings.mapKinds.length === 1) labels.push(S.settings.mapKinds[settings.mapKinds[0]!]);
+      else if (settings.mapKinds.length < MAP_KINDS.length) labels.push(S.settings.mapSomeKinds(settings.mapKinds.length));
+    }
   } else if (game === "patch") {
     labels.push(S.settings.patchSquares(settings.patchGrid), S.settings.patchDraw(settings.patchDrawSeconds));
     if (settings.patchGames > 1) labels.push(S.settings.patchGames(settings.patchGames));
@@ -946,6 +970,8 @@ export const MODE_TEXT: Record<ModeKey, { label: string; hint?: (value: ModeValu
   imposterGuess: { label: S.settings.imposterGuessLabel, hint: () => S.settings.imposterGuessHint },
   imposterShowVotes: { label: S.settings.imposterShowVotesLabel, hint: () => S.settings.imposterShowVotesHint },
   probeHideAsked: { label: S.settings.probeHideAskedLabel, hint: () => S.settings.probeHideAskedHint },
+  mapDifficulty: { label: S.settings.mapDifficultyLabel, names: S.settings.mapDifficulties, hint: (v) => S.settings.mapDifficultyHint[v as MapDifficulty] ?? "" },
+  mapDeck: { label: S.settings.mapDeckLabel, names: S.settings.mapDecks, hint: (v) => S.settings.mapDeckHint[v as MapDeck] ?? "" },
   mapSpeedBonus: { label: S.settings.mapSpeedLabel, hint: (v) => S.settings.mapSpeedHint(v === true) },
 };
 

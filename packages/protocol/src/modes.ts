@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { GameId } from "./games.js";
+import { MAP_DECKS, MAP_DIFFICULTIES } from "./map.js";
 import type { Settings } from "./settings.js";
 
 /**
@@ -8,7 +9,7 @@ import type { Settings } from "./settings.js";
  * are the host's alone. A game's modes are declared here once; the setup screen, the vote and the rules for
  * modes that don't go together all read this list.
  */
-export const MODE_KEYS = ["promptSource", "voting", "tilesScrabble", "tilesShowBoards", "imposterSource", "imposterCategories", "imposterGuess", "imposterShowVotes", "probeHideAsked", "mapSpeedBonus"] as const satisfies readonly (keyof Settings)[];
+export const MODE_KEYS = ["promptSource", "voting", "tilesScrabble", "tilesShowBoards", "imposterSource", "imposterCategories", "imposterGuess", "imposterShowVotes", "probeHideAsked", "mapDifficulty", "mapDeck", "mapSpeedBonus"] as const satisfies readonly (keyof Settings)[];
 export const ModeKeySchema = z.enum(MODE_KEYS);
 export type ModeKey = z.infer<typeof ModeKeySchema>;
 export type ModeValue = boolean | string;
@@ -42,24 +43,29 @@ export const GAME_MODES: Record<GameId, readonly Mode[]> = {
   bluff: [],
   things: [],
   patch: [],
-  map: [{ key: "mapSpeedBonus", values: SWITCH }],
+  map: [
+    { key: "mapDifficulty", values: MAP_DIFFICULTIES },
+    { key: "mapDeck", values: MAP_DECKS },
+    { key: "mapSpeedBonus", values: SWITCH },
+  ],
   mind: [],
 };
 
 export const isSwitch = (mode: Mode): boolean => typeof mode.values[0] === "boolean";
 export const modeOf = (game: GameId, key: ModeKey): Mode | undefined => GAME_MODES[game].find((m) => m.key === key);
 
-/** Why a mode can't be changed just now. */
-export const MODE_LOCKS = ["needsGrid", "gridDeals"] as const;
+/** Why a setting can't be changed just now. */
+export const MODE_LOCKS = ["needsGrid", "gridDeals", "deckSets"] as const;
 export type ModeLock = (typeof MODE_LOCKS)[number];
 
 /**
- * A rule for modes that don't go together: while `when` holds (for the settings as resolved so far, and
- * the number of players), `key` is locked, and held at `value` if the rule gives one.
+ * A rule for settings that don't go together: while `when` holds (for the settings as resolved so far, and
+ * the number of players), `key` is locked, and held at `value` if the rule gives one. The key is usually a
+ * mode, but a rule can lock any of the game's settings (a list the host picks from, say).
  */
 export interface ModeRule {
   game: GameId;
-  key: ModeKey;
+  key: keyof Settings;
   when: (settings: Settings, players: number) => boolean;
   value?: ModeValue;
   reason: ModeLock;
@@ -70,6 +76,8 @@ export const MODE_RULES: readonly ModeRule[] = [
   { game: "imposter", key: "imposterGuess", when: (s) => s.imposterSource !== "grid", value: false, reason: "needsGrid" },
   // With a grid the room deals the words: nobody picks a category.
   { game: "imposter", key: "imposterCategories", when: (s) => s.imposterSource === "grid", reason: "gridDeals" },
+  // A preset deck is its own set of places: the host's kinds, continents and difficulty don't apply to it.
+  ...(["mapKinds", "mapContinents", "mapDifficulty"] as const).map((key): ModeRule => ({ game: "map", key, when: (s) => s.mapDeck !== "none", reason: "deckSets" })),
 ];
 
 /**
@@ -77,14 +85,14 @@ export const MODE_RULES: readonly ModeRule[] = [
  * locked and why. The host's own choices are left as they were wherever no rule holds, so a mode comes back
  * as it was set once whatever locked it is changed.
  */
-export function resolveModes(game: GameId, settings: Settings, players: number, rules: readonly ModeRule[] = MODE_RULES): { settings: Settings; locked: Partial<Record<ModeKey, ModeLock>> } {
+export function resolveModes(game: GameId, settings: Settings, players: number, rules: readonly ModeRule[] = MODE_RULES): { settings: Settings; locked: Partial<Record<keyof Settings, ModeLock>> } {
   const mine = rules.filter((r) => r.game === game);
   let out: Settings = settings;
-  let locked: Partial<Record<ModeKey, ModeLock>> = {};
+  let locked: Partial<Record<keyof Settings, ModeLock>> = {};
   // One rule's result can set another off, so go round until nothing changes (each pass starts from the host's settings).
   for (let pass = 0; pass <= mine.length; pass++) {
     const next: Record<string, unknown> = { ...settings };
-    const locks: Partial<Record<ModeKey, ModeLock>> = {};
+    const locks: Partial<Record<keyof Settings, ModeLock>> = {};
     for (const r of mine) {
       if (r.key in locks || !r.when(out, players)) continue;
       locks[r.key] = r.reason;

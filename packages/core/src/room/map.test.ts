@@ -1,15 +1,17 @@
-import { MAP, MAP_CONTINENTS, MAP_KINDS, MAP_VIEWS, distanceKm, insideCountry, mapPoints, nearestOnCountry, project, unproject, type MapContinent, type MapKind } from "@dtg/protocol";
+import { MAP, MAP_CONTINENTS, MAP_DECKS, MAP_KINDS, MAP_VIEWS, distanceKm, insideCountry, mapPoints, nearestOnCountry, project, unproject, type MapContinent, type MapDeck, type MapDifficulty, type MapKind } from "@dtg/protocol";
 import { describe, expect, it } from "vitest";
 import { COUNTRIES, countryOf, shapeOf } from "../lib/geo/countries.js";
 import { BUILDINGS, CITIES, EVENTS, PEOPLE } from "../lib/geo/places.js";
-import { dealQuestions, questionsOf } from "../lib/geo/questions.js";
+import { DECKS } from "../lib/geo/decks.js";
+import { LEVEL_LISTS } from "../lib/geo/difficulty.js";
+import { allQuestions, dealQuestions, deckQuestions, questionsOf } from "../lib/geo/questions.js";
 import { createRng } from "../shared/rng.js";
 import { Harness } from "../testing/harness.js";
 
 const THREE = ["a", "b", "c"];
 
 /** A room that has voted for Pinpoint and started it: the first place is up. */
-function game(names: string[] = THREE, settings: { mapRounds?: number; mapKinds?: MapKind[]; mapContinents?: MapContinent[]; mapPauseSeconds?: number; mapSpeedBonus?: boolean } = {}, seed = 3): Harness {
+function game(names: string[] = THREE, settings: { mapRounds?: number; mapKinds?: MapKind[]; mapContinents?: MapContinent[]; mapPauseSeconds?: number; mapSpeedBonus?: boolean; mapDifficulty?: MapDifficulty; mapDeck?: MapDeck } = {}, seed = 3): Harness {
   const h = new Harness(seed);
   for (const n of names) h.join(n);
   h.send(names[0]!, { type: "updateSettings", settings: { mapRounds: 3, ...settings } });
@@ -120,11 +122,11 @@ describe("the places", () => {
         expect(n, `${kind} in ${c}`).toBeGreaterThanOrEqual(8);
       }
     }
-    for (const c of MAP_CONTINENTS) expect(dealQuestions(MAP.maxRounds, MAP_KINDS, [c], createRng(1))).toHaveLength(MAP.maxRounds);
+    for (const c of MAP_CONTINENTS) expect(dealQuestions(MAP.maxRounds, { kinds: MAP_KINDS, continents: [c] }, createRng(1))).toHaveLength(MAP.maxRounds);
   });
 
   it("deals a mix of kinds from the continents asked for, none twice", () => {
-    const deck = dealQuestions(20, MAP_KINDS, ["africa", "oceania"], createRng(7));
+    const deck = dealQuestions(20, { kinds: MAP_KINDS, continents: ["africa", "oceania"] }, createRng(7));
     expect(deck).toHaveLength(20);
     expect(new Set(deck.map((x) => `${x.kind}:${x.title}`)).size).toBe(20);
     for (const kind of MAP_KINDS) expect(deck.filter((x) => x.kind === kind)).toHaveLength(4);
@@ -132,11 +134,11 @@ describe("the places", () => {
     // Every answer sits on the map its continent opens on.
     for (const c of MAP_CONTINENTS) {
       const view = MAP_VIEWS[c];
-      for (const x of dealQuestions(20, ["city", "building", "event"], [c], createRng(2))) {
+      for (const x of dealQuestions(20, { kinds: ["city", "building", "event"], continents: [c] }, createRng(2))) {
         expect(x.lat >= view.south && x.lat <= view.north && x.lon >= view.west && x.lon <= view.east, `${x.title} on the ${c} map`).toBe(true);
       }
     }
-    expect(dealQuestions(5, ["country"], ["southAmerica"], createRng(1)).every((x) => x.country !== null)).toBe(true);
+    expect(dealQuestions(5, { kinds: ["country"], continents: ["southAmerica"] }, createRng(1)).every((x) => x.countries.length === 1)).toBe(true);
   });
 });
 
@@ -150,7 +152,7 @@ describe("a round", () => {
   it("shows the prompt, then opens the map, and never sends the answer early", () => {
     const h = game();
     const r = h.last("a", "mapRound")!;
-    expect(r.prompt).toEqual({ kind: q(h).kind, title: q(h).title, detail: q(h).detail });
+    expect(r.prompt).toEqual({ kind: q(h).kind, title: q(h).title, detail: q(h).detail, image: null });
     expect(r.view).toEqual(MAP_VIEWS.world);
     expect(r.openAt).toBe(h.now + 2000);
     expect(r.deadline).toBe(h.now + 2000 + 30_000);
@@ -180,7 +182,7 @@ describe("a round", () => {
     pin(h, "c", -answer.lat, answer.lon > 0 ? answer.lon - 180 : answer.lon + 180);
     expect(h.state.phase).toBe("mapReveal");
     const reveal = h.last("b", "mapReveal")!;
-    expect(reveal.answer).toMatchObject({ name: answer.answer, lat: answer.lat, lon: answer.lon, country: null });
+    expect(reveal.answer).toMatchObject({ name: answer.answer, lat: answer.lat, lon: answer.lon, countries: [] });
     expect(reveal.guesses.map((x) => x.player)).toEqual([id(h, "a"), id(h, "b"), id(h, "c")]);
     const [first, second, third] = reveal.guesses;
     // A perfect pin 6 of 30 seconds in: all the distance points and four fifths of the speed bonus.
@@ -212,7 +214,7 @@ describe("a round", () => {
   it("counts anywhere inside a country, and measures a miss to its border", () => {
     const h = game(THREE, { mapKinds: ["country"], mapContinents: ["southAmerica"] });
     const answer = q(h);
-    const shape = shapeOf(answer.country!)!;
+    const shape = shapeOf(answer.countries[0]!)!;
     h.tick(2000);
     // The middle of the country's largest piece may be sea for an odd-shaped one; walk in from the border instead.
     const edge = nearestOnCountry(shape, { lat: answer.lat, lon: answer.lon });
@@ -221,7 +223,7 @@ describe("a round", () => {
     pin(h, "b", 60, 100);
     h.runToAlarm();
     const reveal = h.last("a", "mapReveal")!;
-    expect(reveal.answer.country).toBe(answer.country);
+    expect(reveal.answer.countries).toEqual(answer.countries);
     expect(reveal.guesses[0]).toMatchObject({ player: id(h, "a"), km: 0 });
     const miss = reveal.guesses[1]!;
     expect(miss.player).toBe(id(h, "b"));
@@ -293,5 +295,100 @@ describe("bots", () => {
     const scores = h.last("a", "mapResults")!.scores;
     expect(scores).toHaveLength(4);
     expect(scores.filter((s) => s.points > 0)).toHaveLength(3);
+  });
+});
+
+describe("difficulty", () => {
+  it("lists only real places, none as both easy and hard", () => {
+    for (const kind of MAP_KINDS) {
+      const titles = new Set(questionsOf(kind).map((x) => x.title));
+      const { easy, hard } = { easy: LEVEL_LISTS.easy[kind], hard: LEVEL_LISTS.hard[kind] };
+      expect([...easy, ...hard].filter((t) => !titles.has(t))).toEqual([]);
+      expect(easy.filter((t) => hard.includes(t))).toEqual([]);
+      expect(new Set([...easy, ...hard]).size).toBe(easy.length + hard.length);
+    }
+  });
+
+  it("has a fair share of every level in every kind, and counts the very small states as hard", () => {
+    for (const kind of MAP_KINDS) {
+      const all = questionsOf(kind);
+      for (const level of [1, 2, 3]) expect(all.filter((x) => x.level === level).length / all.length).toBeGreaterThan(0.12);
+    }
+    expect(questionsOf("country").find((x) => x.title === "Nauru")!.level).toBe(3);
+    expect(questionsOf("country").find((x) => x.title === "France")!.level).toBe(1);
+    expect(questionsOf("city").find((x) => x.title === "Lima")!.level).toBe(2);
+  });
+
+  it("deals only the level asked for when there are enough places", () => {
+    for (const [difficulty, level] of [["easy", 1], ["medium", 2], ["hard", 3]] as const) {
+      const deck = dealQuestions(MAP.maxRounds, { kinds: MAP_KINDS, continents: MAP_CONTINENTS, difficulty }, createRng(4));
+      expect(deck).toHaveLength(MAP.maxRounds);
+      expect(deck.every((x) => x.level === level)).toBe(true);
+    }
+  });
+
+  it("lets in the next levels rather than deal a short game", () => {
+    // Oceania has only a few easy cities: an easy game of twenty takes medium ones too, and hard ones only if it must.
+    const few = questionsOf("city").filter((x) => x.continents.includes("oceania"));
+    expect(few.filter((x) => x.level === 1).length).toBeLessThan(MAP.maxRounds);
+    const deck = dealQuestions(few.length, { kinds: ["city"], continents: ["oceania"], difficulty: "easy" }, createRng(4));
+    expect(deck).toHaveLength(few.length);
+    const some = dealQuestions(3, { kinds: ["city"], continents: ["oceania"], difficulty: "hard" }, createRng(4));
+    expect(some.every((x) => x.level === 3)).toBe(true);
+  });
+
+  it("a game plays at the host's difficulty", () => {
+    const h = game(THREE, { mapRounds: 6, mapDifficulty: "easy" });
+    expect(g(h).deck).toHaveLength(6);
+    expect(g(h).deck.every((x) => x.level === 1)).toBe(true);
+  });
+});
+
+describe("preset decks", () => {
+  const decks = Object.keys(DECKS) as (keyof typeof DECKS)[];
+
+  it("name only real places, each once, with enough for the longest game", () => {
+    const titles = allQuestions().map((x) => x.title);
+    for (const d of decks) {
+      expect(DECKS[d].filter((t) => !titles.includes(t))).toEqual([]);
+      expect(new Set(DECKS[d]).size).toBe(DECKS[d].length);
+      // A deck finds its places by name, so each name in it must be one question's alone (Singapore is a country and a city).
+      expect(deckQuestions(d).length).toBe(DECKS[d].length);
+      expect(DECKS[d].length).toBeGreaterThanOrEqual(MAP.maxRounds);
+    }
+    expect([...decks].sort()).toEqual(MAP_DECKS.filter((d) => d !== "none").sort());
+  });
+
+  it("a game with a deck deals from it alone, on the whole world, whatever kinds and continents were picked", () => {
+    const h = game(THREE, { mapRounds: 10, mapDeck: "battles", mapKinds: ["city"], mapContinents: ["oceania"], mapDifficulty: "easy" });
+    expect(g(h).deck).toHaveLength(10);
+    expect(g(h).deck.every((x) => DECKS.battles.includes(x.title))).toBe(true);
+    expect(g(h).view).toEqual(MAP_VIEWS.world);
+    expect(g(h).scaleKm).toBe(MAP.worldScaleKm);
+    // The host's own picks are back once the game is over.
+    expect(h.last("a", "roomUpdate")!.settings).toMatchObject({ mapDeck: "battles", mapKinds: ["city"], mapContinents: ["oceania"] });
+  });
+});
+
+describe("an answer that is any of several countries", () => {
+  it("counts a pin inside any of them, and measures a miss to the nearest", () => {
+    const h = game(THREE, { mapKinds: ["country"], mapPauseSeconds: 0 });
+    const q0 = g(h).deck[0]!;
+    q0.countries = ["France", "Japan"];
+    q0.image = "/map/flags/fr.svg";
+    h.send("a", { type: "updateSettings", settings: {} });
+    pin(h, "a", 36.2, 138.2); // central Japan
+    pin(h, "b", 46.5, 2.5); // central France
+    pin(h, "c", 51.5, -0.1); // London: nearer France than Japan
+    const reveal = h.last("a", "mapReveal")!;
+    expect(reveal.answer.countries).toEqual(["France", "Japan"]);
+    expect(reveal.prompt.image).toBe("/map/flags/fr.svg");
+    const by = (n: string) => reveal.guesses.find((x) => x.player === id(h, n))!;
+    expect(by("a").km).toBe(0);
+    expect(by("b").km).toBe(0);
+    expect(by("c").km).toBeGreaterThan(100);
+    expect(by("c").km).toBeLessThan(250);
+    expect(by("c").to.lon).toBeGreaterThan(-3);
+    expect(by("c").to.lon).toBeLessThan(5);
   });
 });

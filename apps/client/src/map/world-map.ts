@@ -144,7 +144,7 @@ export interface WorldMap {
   /** When locked, taps no longer move the pin (panning and zooming still work). */
   setLocked(locked: boolean): void;
   /** The answer and everyone's pins; the map then moves to show the answer and the nearer pins. */
-  showAnswer(answer: { lat: number; lon: number; country: string | null }, markers: readonly MapMarker[], ms?: number): void;
+  showAnswer(answer: { lat: number; lon: number; countries: readonly string[] }, markers: readonly MapMarker[], ms?: number): void;
   clearAnswer(): void;
   destroy(): void;
 }
@@ -182,7 +182,7 @@ export function mountWorldMap(host: HTMLElement, opts: WorldMapOptions): WorldMa
   let wanted: GeoBox | null = opts.view;
   let pin: LatLon | null = null;
   let locked = false;
-  let answer: { lat: number; lon: number; country: string | null } | null = null;
+  let answer: { lat: number; lon: number; countries: readonly string[] } | null = null;
   let markers: readonly MapMarker[] = [];
   let frame = 0;
   let tween = 0;
@@ -261,7 +261,7 @@ export function mountWorldMap(host: HTMLElement, opts: WorldMapOptions): WorldMa
         ctx.fillStyle = LAND;
         ctx.fill(path, "evenodd");
         ctx.stroke(path);
-        if (answer?.country === land.name) lit.push(path);
+        if (answer?.countries.includes(land.name)) lit.push(path);
       }
     }
     if (lit.length > 0) {
@@ -293,7 +293,7 @@ export function mountWorldMap(host: HTMLElement, opts: WorldMapOptions): WorldMa
         ctx.stroke();
       }
       ctx.setLineDash([]);
-      if (answer.country === null) {
+      if (answer.countries.length === 0) {
         const [ax, ay] = toScreen(answer.lat, answer.lon);
         ctx.fillStyle = ANSWER;
         ctx.strokeStyle = "#111214";
@@ -506,13 +506,20 @@ export function mountWorldMap(host: HTMLElement, opts: WorldMapOptions): WorldMa
       answer = a;
       markers = list;
       // A country's place on the map comes from its outline: wait for the outlines if this is the first thing asked of the map.
-      if (!loaded[0] && a.country !== null) {
+      if (!loaded[0] && a.countries.length > 0) {
         void loadLevel(0).then(() => (dead || answer !== a ? undefined : this.showAnswer(a, list, ms)), () => undefined);
         return;
       }
       // Show the answer and the nearer half of the pins; a pin on the far side of the world would shrink everything to dots.
-      const land = a.country === null ? undefined : (loaded[1] ?? loaded[0] ?? []).find((c) => c.name === a.country);
-      const box: GeoBox = land ? { ...land.main } : { west: a.lon - 1.2, east: a.lon + 1.2, south: a.lat - 0.8, north: a.lat + 0.8 };
+      // Every country that counts is in view (their largest pieces), or else the spot.
+      const lands = (loaded[1] ?? loaded[0] ?? []).filter((c) => a.countries.includes(c.name));
+      const box: GeoBox = { west: a.lon - 1.2, east: a.lon + 1.2, south: a.lat - 0.8, north: a.lat + 0.8 };
+      if (lands.length > 0) {
+        box.west = Math.min(...lands.map((c) => c.main.west));
+        box.east = Math.max(...lands.map((c) => c.main.east));
+        box.south = Math.min(...lands.map((c) => c.main.south));
+        box.north = Math.max(...lands.map((c) => c.main.north));
+      }
       const near = [...list].sort((p, q) => distanceKm(p, a) - distanceKm(q, a)).slice(0, Math.ceil(list.length / 2));
       for (const m of near) {
         if (distanceKm(m, a) > 3500 || Math.abs(m.lon - a.lon) > 90) continue;

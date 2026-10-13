@@ -259,7 +259,10 @@ Client pass:
 - [x] Modes declared as data (`packages/protocol/src/modes.ts`), with rules for the ones that don't go together: a locked mode shows why, and plays switched off
 - [x] Players vote on a game's modes in setup; the host decides, and can take the room's picks in one tap
 - [ ] Timers, round counts and lists declared as data too (they are still written by hand per game)
-- [ ] Pinpoint: difficulty, preset decks, answers that are a set of countries, prompts with an image
+- [x] Pinpoint: every place marked easy, medium or hard, and a difficulty mode (widens when there are too few places)
+- [x] Pinpoint: preset decks (Ancient world, Battles and wars, Sport, Science and discovery, Arts and music), which lock kinds, continents and difficulty
+- [x] Pinpoint groundwork: an answer can be any of several countries; a prompt can carry a picture
+- [ ] You review the difficulty marks (`packages/core/src/lib/geo/difficulty.ts`) and the decks (`decks.ts`)
 - [ ] Pinpoint categories: capitals, natural features, food and drink, animals, flags
 - [ ] Pinpoint modes: closest wins, elimination, borders off, hints over time
 - [ ] Pinpoint teams: nearest pin, average, vote on a pin
