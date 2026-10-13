@@ -109,8 +109,12 @@ export interface MapQuestion {
   lat: number;
   lon: number;
   continents: readonly MapContinent[];
-  /** For a spot: the country it is in, as players see it (a clue, with hints over time). */
+  /** For a spot: the country it is in, as players see it (a clue, with hints over time), and by its name in the outline data. */
   where?: string;
+  atlas?: string;
+  /** In a game zoomed in on one country: what to call the thing asked for ("Where is this state?"), and what a first clue calls it. */
+  ask?: string;
+  local?: string;
   /** How likely it is to come up, next to the others of its kind. */
   weight: number;
   /** Questions that share a group give each other away (a city and its country's capital), so a game asks only one of them. */

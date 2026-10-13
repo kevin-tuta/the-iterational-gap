@@ -45,6 +45,14 @@ export const MAP_TEAM_MODES = ["off", "nearest", "average", "vote"] as const;
 export const MapTeamModeSchema = z.enum(MAP_TEAM_MODES);
 export type MapTeamMode = z.infer<typeof MapTeamModeSchema>;
 
+/**
+ * Zooming in: the whole game on one continent, or on one country, where the places are its states or
+ * provinces and its own cities, sights and natural features.
+ */
+export const MAP_ZOOMS = ["none", "europe", "africa", "unitedStates", "canada", "china", "russia", "australia"] as const;
+export const MapZoomSchema = z.enum(MAP_ZOOMS);
+export type MapZoom = z.infer<typeof MapZoomSchema>;
+
 export const MAP_CONTINENTS = ["africa", "asia", "europe", "northAmerica", "southAmerica", "oceania"] as const;
 export const MapContinentSchema = z.enum(MAP_CONTINENTS);
 export type MapContinent = z.infer<typeof MapContinentSchema>;
@@ -127,6 +135,8 @@ export const MapPromptSchema = z.object({
   title: z.string(),
   detail: z.string().nullable(),
   image: z.string().regex(/^\/[\w./-]{1,120}$/).nullable(),
+  /** What to call the thing asked for, when the kind's own question doesn't fit ("Where is this state?"). */
+  ask: z.string().nullable(),
   /** With hints over time: which clue this is (1-based), of how many, and what a pin is worth on it. Null otherwise, and on the answer. */
   clue: z.object({ stage: z.number().int().min(1), of: z.number().int().min(1), worth: z.number().int().min(1) }).nullable(),
 });
@@ -158,3 +168,29 @@ export function dealTeams(players: readonly string[], wanted: number, seed: numb
   order.forEach((p, i) => teams[i % teams.length]!.push(p));
   return teams;
 }
+
+/** A country a game can zoom in on. */
+export interface ZoomCountry {
+  /** Short id: the prefix of its regions' names in the outline data ("us:Texas") and the name of the client's file of them. */
+  id: string;
+  /** The country's name in the outline data. */
+  atlas: string;
+  /** The map every round opens on, and how fast points fall away with distance. */
+  view: GeoBox;
+  scaleKm: number;
+}
+
+/** The countries among the zooms. (Europe and Africa are continents: they use the continent's own map and scale.) */
+export const ZOOM_COUNTRIES: Partial<Record<MapZoom, ZoomCountry>> = {
+  unitedStates: { id: "us", atlas: "United States of America", view: { west: -126, south: 23, east: -65, north: 51 }, scaleKm: 500 },
+  canada: { id: "ca", atlas: "Canada", view: { west: -142, south: 41, east: -51, north: 75 }, scaleKm: 700 },
+  china: { id: "cn", atlas: "China", view: { west: 72, south: 17, east: 136, north: 55 }, scaleKm: 500 },
+  russia: { id: "ru", atlas: "Russia", view: { west: 18, south: 40, east: 180, north: 79 }, scaleKm: 1000 },
+  australia: { id: "au", atlas: "Australia", view: { west: 111, south: -45, east: 156, north: -9 }, scaleKm: 500 },
+};
+
+/** The continent a zoom plays on, when it is a continent. */
+export const ZOOM_CONTINENTS: Partial<Record<MapZoom, MapContinent>> = { europe: "europe", africa: "africa" };
+
+/** The kinds of place a country has of its own: its regions (asked for as "country"), and spots inside it. */
+export const ZOOM_KINDS: readonly MapKind[] = ["country", "city", "building", "nature", "event"];

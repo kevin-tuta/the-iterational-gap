@@ -2,7 +2,7 @@
  * Every piece of UI text lives here, so translation can be added later (English only for now).
  * Functions are used where a string has a number or a name in it.
  */
-import { MAP, MAP_CONTINENTS, MAP_KINDS, MIND, PATCH, PROBE, patchGridSize, type GameId, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type MapScoring, type MapTeamMode, type ModeKey, type ModeLock, type ModeValue, type PatchGrid, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
+import { MAP, MAP_CONTINENTS, MAP_KINDS, MIND, PATCH, PROBE, patchGridSize, type GameId, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type MapScoring, type MapTeamMode, type MapZoom, type ModeKey, type ModeLock, type ModeValue, type PatchGrid, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
 import type { FatalCode } from "./room-state.js";
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
@@ -154,6 +154,8 @@ export const S = {
       teamsPlay: "Off: with teams, nobody is put out.",
       averageNeeds: "Not used: a team's average needs every pin to score.",
       teamVote: "Off: a team votes on its pin, so how soon a pin came in doesn't count.",
+      zoomSets: "Not used: the game is played where it is zoomed in.",
+      zoomOwn: "Not used: the decks are of the whole world.",
     } satisfies Record<ModeLock, string>,
   },
 
@@ -245,6 +247,15 @@ export const S = {
     mapSpeedLabel: "Quick pins score more",
     mapSpeedHint: (on: boolean) => (on ? `Up to ${MAP.speedBonus} more points for a quick pin.` : "Only how close the pin is counts. The clock still runs."),
     mapNoSpeed: "No speed bonus",
+    mapZoomLabel: "Where",
+    mapZooms: { none: "The world", europe: "Europe", africa: "Africa", unitedStates: "United States", canada: "Canada", china: "China", russia: "Russia", australia: "Australia" } satisfies Record<MapZoom, string>,
+    mapZoomHint: (zoom: MapZoom) =>
+      zoom === "none"
+        ? "Places come from the continents chosen below."
+        : zoom === "europe" || zoom === "africa"
+          ? "The whole game is on this continent. The map opens on it, and a miss costs more."
+          : "The whole game is inside this country: its states or provinces, and its own cities, sights and natural features. The map shows their borders.",
+    mapZoomKindsHint: "Inside one country, \"Countries\" means its states or provinces. People, dishes, animals, flags and capitals aren't asked for.",
     mapDifficultyLabel: "Difficulty",
     mapDifficulties: { mixed: "Mixed", easy: "Easy", medium: "Medium", hard: "Hard" } satisfies Record<MapDifficulty, string>,
     mapDifficultyHint: {
@@ -1021,11 +1032,14 @@ export function settingsLabels(settings: Settings, game: GameId): string[] {
     if (!settings.mapBorders) labels.push(S.settings.mapNoBorders);
     // Worth saying only when nothing else has switched the bonus off.
     if (!settings.mapSpeedBonus && !settings.mapElimination && settings.mapScoring === "distance" && !settings.mapHints && settings.mapTeams !== "vote") labels.push(S.settings.mapNoSpeed);
+    if (settings.mapZoom !== "none") labels.push(S.settings.mapZooms[settings.mapZoom]);
     if (settings.mapDeck !== "none") {
       labels.push(S.settings.mapDecks[settings.mapDeck]);
     } else {
       if (settings.mapDifficulty !== "mixed") labels.push(S.settings.mapDifficulties[settings.mapDifficulty]);
-      if (settings.mapContinents.length === 1) labels.push(S.settings.mapContinents[settings.mapContinents[0]!]);
+      // With a zoom, where the game is played is already said.
+      if (settings.mapZoom !== "none") void 0;
+      else if (settings.mapContinents.length === 1) labels.push(S.settings.mapContinents[settings.mapContinents[0]!]);
       else if (settings.mapContinents.length < MAP_CONTINENTS.length) labels.push(S.settings.mapSomeContinents(settings.mapContinents.length));
       if (settings.mapKinds.length === 1) labels.push(S.settings.mapKinds[settings.mapKinds[0]!]);
       else if (settings.mapKinds.length < MAP_KINDS.length) labels.push(S.settings.mapSomeKinds(settings.mapKinds.length));
@@ -1059,6 +1073,7 @@ export const MODE_TEXT: Record<ModeKey, { label: string; hint?: (value: ModeValu
   imposterGuess: { label: S.settings.imposterGuessLabel, hint: () => S.settings.imposterGuessHint },
   imposterShowVotes: { label: S.settings.imposterShowVotesLabel, hint: () => S.settings.imposterShowVotesHint },
   probeHideAsked: { label: S.settings.probeHideAskedLabel, hint: () => S.settings.probeHideAskedHint },
+  mapZoom: { label: S.settings.mapZoomLabel, names: S.settings.mapZooms, hint: (v) => S.settings.mapZoomHint(v as MapZoom) },
   mapDifficulty: { label: S.settings.mapDifficultyLabel, names: S.settings.mapDifficulties, hint: (v) => S.settings.mapDifficultyHint[v as MapDifficulty] ?? "" },
   mapDeck: { label: S.settings.mapDeckLabel, names: S.settings.mapDecks, hint: (v) => S.settings.mapDeckHint[v as MapDeck] ?? "" },
   mapTeams: { label: S.settings.mapTeamsLabel, names: S.settings.mapTeamModes, hint: (v) => S.settings.mapTeamsHint[v as MapTeamMode] ?? "" },

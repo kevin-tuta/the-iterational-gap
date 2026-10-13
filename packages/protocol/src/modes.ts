@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { GameId } from "./games.js";
-import { MAP, MAP_DECKS, MAP_DIFFICULTIES, MAP_SCORINGS, MAP_TEAM_MODES } from "./map.js";
+import { MAP, MAP_DECKS, MAP_DIFFICULTIES, MAP_SCORINGS, MAP_TEAM_MODES, MAP_ZOOMS, ZOOM_COUNTRIES } from "./map.js";
 import type { Settings } from "./settings.js";
 
 /**
@@ -9,7 +9,7 @@ import type { Settings } from "./settings.js";
  * are the host's alone. A game's modes are declared here once; the setup screen, the vote and the rules for
  * modes that don't go together all read this list.
  */
-export const MODE_KEYS = ["promptSource", "voting", "tilesScrabble", "tilesShowBoards", "imposterSource", "imposterCategories", "imposterGuess", "imposterShowVotes", "probeHideAsked", "mapDifficulty", "mapDeck", "mapTeams", "mapScoring", "mapElimination", "mapHints", "mapBorders", "mapSpeedBonus"] as const satisfies readonly (keyof Settings)[];
+export const MODE_KEYS = ["promptSource", "voting", "tilesScrabble", "tilesShowBoards", "imposterSource", "imposterCategories", "imposterGuess", "imposterShowVotes", "probeHideAsked", "mapZoom", "mapDifficulty", "mapDeck", "mapTeams", "mapScoring", "mapElimination", "mapHints", "mapBorders", "mapSpeedBonus"] as const satisfies readonly (keyof Settings)[];
 export const ModeKeySchema = z.enum(MODE_KEYS);
 export type ModeKey = z.infer<typeof ModeKeySchema>;
 export type ModeValue = boolean | string;
@@ -44,6 +44,7 @@ export const GAME_MODES: Record<GameId, readonly Mode[]> = {
   things: [],
   patch: [],
   map: [
+    { key: "mapZoom", values: MAP_ZOOMS },
     { key: "mapDifficulty", values: MAP_DIFFICULTIES },
     { key: "mapDeck", values: MAP_DECKS },
     { key: "mapTeams", values: MAP_TEAM_MODES },
@@ -60,7 +61,7 @@ export const isSwitch = (mode: Mode): boolean => typeof mode.values[0] === "bool
 export const modeOf = (game: GameId, key: ModeKey): Mode | undefined => GAME_MODES[game].find((m) => m.key === key);
 
 /** Why a setting can't be changed just now. */
-export const MODE_LOCKS = ["needsGrid", "gridDeals", "deckSets", "needsThree", "lastIn", "closestOnly", "cluesReward", "needsFour", "teamsPlay", "averageNeeds", "teamVote"] as const;
+export const MODE_LOCKS = ["needsGrid", "gridDeals", "deckSets", "needsThree", "lastIn", "closestOnly", "cluesReward", "needsFour", "teamsPlay", "averageNeeds", "teamVote", "zoomSets", "zoomOwn"] as const;
 export type ModeLock = (typeof MODE_LOCKS)[number];
 
 /**
@@ -81,6 +82,10 @@ export const MODE_RULES: readonly ModeRule[] = [
   { game: "imposter", key: "imposterGuess", when: (s) => s.imposterSource !== "grid", value: false, reason: "needsGrid" },
   // With a grid the room deals the words: nobody picks a category.
   { game: "imposter", key: "imposterCategories", when: (s) => s.imposterSource === "grid", reason: "gridDeals" },
+  // A zoom says where the game is played, so the continents aren't the host's to pick. And the preset decks are of the
+  // whole world, so there is none inside one country.
+  { game: "map", key: "mapContinents", when: (s) => s.mapZoom !== "none", reason: "zoomSets" },
+  { game: "map", key: "mapDeck", when: (s) => ZOOM_COUNTRIES[s.mapZoom] !== undefined, value: "none", reason: "zoomOwn" },
   // A preset deck is its own set of places: the host's kinds, continents and difficulty don't apply to it.
   ...(["mapKinds", "mapContinents", "mapDifficulty"] as const).map((key): ModeRule => ({ game: "map", key, when: (s) => s.mapDeck !== "none", reason: "deckSets" })),
   // Teams need two a side.

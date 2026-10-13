@@ -1,5 +1,6 @@
 import { type CountryShape, type MapContinent, type Topology, decodeCountries } from "@dtg/protocol";
 import { ATLAS_50M } from "./atlas.js";
+import { regionShapeOf } from "./regions.js";
 
 /**
  * The countries Pinpoint knows. `atlas` is the name the outline data uses, `name` the one players see.
@@ -67,8 +68,10 @@ export const countryOf = (atlas: string): Country | undefined => byAtlas.get(atl
 
 let shapes: Map<string, CountryShape> | null = null;
 
-/** A country's outline, by its name in the outline data. The outlines are read the first time one is asked for. */
+/** A country's outline (or a state's or province's), by its name in the outline data. The outlines are read the first time one is asked for. */
 export function shapeOf(atlas: string): CountryShape | undefined {
+  // A state or province ("us:Texas") is in the regions' own outlines.
+  if (atlas.includes(":")) return regionShapeOf(atlas);
   shapes ??= new Map(decodeCountries(JSON.parse(ATLAS_50M) as Topology).map((s) => [s.name, s]));
   return shapes.get(atlas);
 }

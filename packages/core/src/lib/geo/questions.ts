@@ -1,4 +1,4 @@
-import { FLAG_CODES, FLAG_TWINS, MAP_KINDS, MAP_LEVELS, flagPath, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, mainBox } from "@dtg/protocol";
+import { FLAG_CODES, FLAG_TWINS, MAP_KINDS, MAP_LEVELS, ZOOM_CONTINENTS, ZOOM_COUNTRIES, ZOOM_KINDS, flagPath, type MapZoom, type ZoomCountry, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, mainBox } from "@dtg/protocol";
 import type { Rng } from "../../shared/rng.js";
 import type { MapQuestion } from "../../shared/types.js";
 import { COUNTRIES, countryOf, shapeOf } from "./countries.js";
@@ -6,6 +6,8 @@ import { DECKS } from "./decks.js";
 import { levelOf } from "./difficulty.js";
 import { ANIMALS, CAPITALS, FOOD, NATURE, type Thing } from "./categories.js";
 import { BUILDINGS, CITIES, EVENTS, PEOPLE, type Spot } from "./places.js";
+import { regionsOf } from "./regions.js";
+import { ZOOM_PLACES } from "./zoom-places.js";
 
 const display = (atlas: string): string => countryOf(atlas)?.name ?? atlas;
 const continentsOf = (atlas: string, override?: MapContinent): readonly MapContinent[] => (override ? [override] : (countryOf(atlas)?.continents.slice(0, 1) ?? []));
@@ -25,6 +27,7 @@ const spot = (kind: MapKind, s: Spot): MapQuestion => ({
   answer: s[0] === display(s[1]) ? s[0] : `${s[0]}, ${display(s[1])}`,
   countries: [],
   where: display(s[1]),
+  atlas: s[1],
   image: null,
   level: levelOf(kind, s[0]),
   lat: s[2],
@@ -100,7 +103,7 @@ export function questionsOf(kind: MapKind): MapQuestion[] {
   if (kind === "animal") return ANIMALS.map((t) => thing("animal", t));
   if (kind === "building") return BUILDINGS.map((s) => spot("building", s));
   if (kind === "event") {
-    return EVENTS.map((e) => ({ kind, title: e[0], detail: e[1], answer: display(e[2]), countries: [], where: display(e[2]), image: null, level: levelOf(kind, e[0]), lat: e[3], lon: e[4], continents: continentsOf(e[2], e[5]), weight: 1 }));
+    return EVENTS.map((e) => ({ kind, title: e[0], detail: e[1], answer: display(e[2]), countries: [], where: display(e[2]), atlas: e[2], image: null, level: levelOf(kind, e[0]), lat: e[3], lon: e[4], continents: continentsOf(e[2], e[5]), weight: 1 }));
   }
   if (kind === "person") {
     return PEOPLE.map((p) => ({ kind, title: p[0], detail: p[1], answer: display(p[2]), countries: [p[2]], image: null, level: levelOf(kind, p[0]), ...centreOf(p[2]), continents: countryOf(p[2])?.continents ?? [], weight: 1 }));
@@ -120,6 +123,32 @@ export function questionsOf(kind: MapKind): MapQuestion[] {
   }));
 }
 
+/** A phrase for a first clue in a game zoomed in on a country: "A city in Canada". */
+const LOCAL: Partial<Record<MapKind, string>> = { city: "A city in", building: "A building or landmark in", nature: "A natural feature in", event: "Something that happened in" };
+
+/**
+ * One kind's questions in a game zoomed in on a country. "country" there means its states or provinces.
+ * The spots are those of the world lists that are in the country, and the country's own deeper list. The
+ * kinds a single country has nothing of (people, dishes, animals, flags, capitals) have no questions.
+ */
+export function zoomQuestionsOf(zoom: ZoomCountry, kind: MapKind): MapQuestion[] {
+  const country = inSentence(display(zoom.atlas));
+  if (kind === "country") {
+    const { ask, clue, regions } = regionsOf(zoom.id);
+    return regions.map((r) => {
+      const box = mainBox(shapeOf(r.name)!);
+      return { kind, title: r.shown, detail: null, answer: r.shown, countries: [r.name], image: null, level: r.level, lat: (box.south + box.north) / 2, lon: (box.west + box.east) / 2, continents: [], weight: 1, ask, local: clue };
+    });
+  }
+  if (kind !== "city" && kind !== "building" && kind !== "nature" && kind !== "event") return [];
+  const world = questionsOf(kind).filter((q) => q.atlas === zoom.atlas);
+  const known = new Set(world.map((q) => q.title));
+  // The country's own list: one or two steps harder than the famous places the world lists have.
+  const more = kind === "event" ? [] : (ZOOM_PLACES[zoom.id]?.[kind] ?? []).filter((s) => !known.has(s[0])).map((s) => ({ ...spot(kind, s), level: 2 as const }));
+  // Everyone knows which country it is in, so the answer and the clues don't say.
+  return [...world, ...more].map((q) => ({ ...q, answer: q.title, local: `${LOCAL[kind]} ${country}` }));
+}
+
 /** Every question there is, of every kind. */
 export const allQuestions = (): MapQuestion[] => MAP_KINDS.flatMap(questionsOf);
 
@@ -134,6 +163,20 @@ export interface DealOptions {
   continents: readonly MapContinent[];
   difficulty?: MapDifficulty;
   deck?: MapDeck;
+  zoom?: MapZoom;
+}
+
+/** The questions each kind in play has to offer: from the world, one continent, or one country. */
+function poolsFor(opts: DealOptions): Map<MapKind, MapQuestion[]> {
+  const country = ZOOM_COUNTRIES[opts.zoom ?? "none"];
+  if (country) {
+    // The kinds a country has of its own, among those the host picked; all of them if the host picked none of them.
+    const usable = opts.kinds.filter((k) => ZOOM_KINDS.includes(k));
+    return new Map((usable.length > 0 ? usable : ZOOM_KINDS).map((k) => [k, zoomQuestionsOf(country, k)]));
+  }
+  const continent = ZOOM_CONTINENTS[opts.zoom ?? "none"];
+  const continents = continent ? [continent] : opts.continents;
+  return new Map(opts.kinds.map((k) => [k, questionsOf(k).filter((q) => q.continents.some((c) => continents.includes(c)))]));
 }
 
 /**
@@ -145,7 +188,7 @@ export interface DealOptions {
 export function dealQuestions(count: number, opts: DealOptions, rng: Rng): MapQuestion[] {
   const deck = opts.deck ?? "none";
   if (deck !== "none") return deal(count, new Map([["deck", deckQuestions(deck)]]), rng);
-  const inPlay = new Map(opts.kinds.map((k) => [k, questionsOf(k).filter((q) => q.continents.some((c) => opts.continents.includes(c)))]));
+  const inPlay = poolsFor(opts);
   const widenings = MAP_LEVELS[opts.difficulty ?? "mixed"];
   for (const levels of widenings) {
     const pools = new Map([...inPlay].map(([k, qs]) => [k, qs.filter((q) => levels.includes(q.level))]));

@@ -33,6 +33,11 @@ const initial = (name: string): string => name.replace(/^The /, "").charAt(0).to
  * country a spot is in, the first letter of a country's name, a person's trade, an event's year), then the name.
  */
 export function cluesOf(q: MapQuestion): Clue[] {
+  if (q.local !== undefined) {
+    // In a game zoomed in on one country, the continent and the country are no clue: what it is, then its first letter.
+    const what: Clue = { title: q.local, detail: null, image: null };
+    return [what, { ...what, detail: `Its name starts with ${initial(q.title)}` }, { title: q.shown ?? q.title, detail: q.detail, image: q.image }];
+  }
   const where = q.continents.map((c) => CONTINENT[c]).join(" or ");
   const first: Clue = { title: OPENING[q.kind](where), detail: null, image: null };
   const last: Clue = { title: q.shown ?? q.title, detail: q.detail, image: q.image };

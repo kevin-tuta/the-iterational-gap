@@ -753,6 +753,35 @@ roster in `roomUpdate`, and are dropped when the game starts or the room goes ba
 
 **Next:** the Pinpoint categories, modes, teams and zoom listed in the checklist.
 
+## Pinpoint: zooming in (2026-10-13)
+
+`mapZoom` is a mode: the world, Europe, Africa, or one of five countries. A zoom locks the continent
+picker. Europe and Africa are the continent zooms the game already had, now reachable in one tap.
+
+**A country zoom** plays on that country's own map and scale (`ZOOM_COUNTRIES`: 500 km for the United
+States, China and Australia, 700 for Canada, 1000 for Russia). Its places are its states or provinces,
+asked for under the kind "country" with their own wording ("Where is this state?", sent in the prompt's
+`ask`), and spots inside it: the world lists' places that are in the country, plus a deeper list of its own
+(`lib/geo/zoom-places.ts`). People, dishes, animals, flags and capitals have no questions there; if the
+host's kinds leave nothing a country has, all of its kinds are used. Preset decks are of the whole world,
+so a rule switches them off. Clues, with hints over time, are what it is, then its first letter, then the name.
+
+**The outlines** are Natural Earth's 1:50m states and provinces (public domain), which cover these five
+countries among nine. `scripts/build-region-data.mjs` turns the GeoJSON (not kept in the repository) into
+plain shapes at two decimal places: one file per country for the client to draw over the countries
+(`public/map/regions-<id>.json`, fetched only in a game zoomed in there), and all of them for the room to
+score against (`regions-atlas.ts`, about 650 KB). A region is named "us:Texas", so it can't be mistaken
+for the country Georgia, and `shapeOf` looks it up like a country: scoring, the reveal and several-country
+answers all work unchanged.
+
+**What is asked for** (`lib/geo/regions.ts`): all 50 states, Canada's 13, Australia's 8, China's 31, and 30
+of Russia's 83, since the rest would be a specialists' quiz; they are still drawn. Left out: the District of
+Columbia and Jervis Bay (too small to pin), and Crimea and Sevastopol, which the data lists under Russia
+(disputed: neither drawn nor asked for). Tibet and Inner Mongolia are shown by those names.
+
+**Not yet:** state capitals; and Russia's region borders stop at the date line, so the tip of Chukotka past
+180° shows as country only.
+
 ## Pinpoint: teams (2026-10-13)
 
 `mapTeams` is a mode with four values: off, nearest pin, average, vote on a pin. Everyone still drops their

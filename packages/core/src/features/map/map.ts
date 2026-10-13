@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, MAP, MAP_CONTINENTS, MAP_VIEWS, dealTeams, distanceKm, insideCountry, mapPoints, mapRegion, mapScaleKm, nearestOnCountry, type LatLon, type PlayerId, type ScoreLine, type ServerMessageBody } from "@dtg/protocol";
+import { DEFAULT_SETTINGS, MAP, MAP_CONTINENTS, MAP_VIEWS, ZOOM_CONTINENTS, ZOOM_COUNTRIES, dealTeams, distanceKm, insideCountry, mapPoints, mapRegion, mapScaleKm, nearestOnCountry, type LatLon, type PlayerId, type ScoreLine, type ServerMessageBody } from "@dtg/protocol";
 import { shapeOf } from "../../lib/geo/countries.js";
 import { cluesOf } from "../../lib/geo/clues.js";
 import { dealQuestions } from "../../lib/geo/questions.js";
@@ -64,8 +64,10 @@ export const map: Feature = {
     gameStarting(ctx, e) {
       if (e.game !== "map") return;
       const st = { ...DEFAULT_SETTINGS, ...ctx.state.settings };
-      // A preset deck plays on the whole world, whatever continents the host had picked.
-      const continents = st.mapDeck === "none" ? st.mapContinents : MAP_CONTINENTS;
+      // A preset deck plays on the whole world, whatever continents the host had picked. A zoom plays on its own continent or country.
+      const country = ZOOM_COUNTRIES[st.mapZoom];
+      const zoomed = ZOOM_CONTINENTS[st.mapZoom];
+      const continents = zoomed ? [zoomed] : st.mapDeck === "none" ? st.mapContinents : MAP_CONTINENTS;
       const playing = playingPlayers(ctx.state).map((p) => p.id);
       // In elimination one player goes out a round, so the game is as long as it takes to leave one.
       const rounds = st.mapElimination ? Math.max(1, playing.length - 1) : st.mapRounds;
@@ -85,9 +87,9 @@ export const map: Feature = {
         voters: [],
         picks: {},
         teamRound: null,
-        scaleKm: mapScaleKm(continents),
-        view: MAP_VIEWS[mapRegion(continents)],
-        deck: dealQuestions(rounds, { kinds: st.mapKinds, continents, difficulty: st.mapDifficulty, deck: st.mapDeck }, ctx.rng),
+        scaleKm: country?.scaleKm ?? mapScaleKm(continents),
+        view: country?.view ?? MAP_VIEWS[mapRegion(continents)],
+        deck: dealQuestions(rounds, { kinds: st.mapKinds, continents, difficulty: st.mapDifficulty, deck: st.mapDeck, zoom: st.mapZoom }, ctx.rng),
         players: [],
         openAt: 0,
         guesses: {},
@@ -302,9 +304,10 @@ const scoreLines = (g: MapState): ScoreLine[] => Object.entries(g.scores).map(([
 /** What to show for the round: the question as it is, or with hints over time the clue on show (the answer always shows the question itself). */
 const promptOf = (g: MapState, answer = false) => {
   const q = g.deck[g.round]!;
-  if (g.clue === 0 || answer) return { kind: q.kind, title: q.shown ?? q.title, detail: q.detail, image: q.image, clue: null };
+  const ask = q.ask ?? null;
+  if (g.clue === 0 || answer) return { kind: q.kind, title: q.shown ?? q.title, detail: q.detail, image: q.image, ask, clue: null };
   const clues = cluesOf(q);
-  return { kind: q.kind, ...clues[Math.min(g.clue, clues.length) - 1]!, clue: { stage: g.clue, of: clues.length, worth: MAP.clueWorth[g.clue - 1]! } };
+  return { kind: q.kind, ...clues[Math.min(g.clue, clues.length) - 1]!, ask, clue: { stage: g.clue, of: clues.length, worth: MAP.clueWorth[g.clue - 1]! } };
 };
 
 function roundMessage(ctx: Ctx, g: MapState, player: PlayerId | null): ServerMessageBody {

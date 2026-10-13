@@ -970,6 +970,20 @@ export const RULES: readonly Rule[] = [
   },
   {
     game: "map",
+    id: "map-zoom",
+    title: "Zooming in",
+    text: [
+      "The host can play the whole game in one place: Europe, Africa, the United States, Canada, China, Russia or Australia. The map opens there, and a miss costs more than on the world map.",
+      "Europe and Africa play as they do when the host picks that one continent.",
+      "Inside a country the map also shows its states or provinces, and the places are the country's own: its states or provinces (anywhere inside one is on the spot), and its cities, buildings and landmarks, natural features and events. Where the list of kinds says Countries, that means the states or provinces. People, dishes, animals, flags and capitals are not asked for.",
+      "The United States has all 50 states, Canada its 13 provinces and territories, Australia its 8 states and territories, and China its 31 provinces and regions. Russia has about 30 of its better-known regions; the rest are drawn but not asked for.",
+      "The preset decks are of the whole world, so they can't be used inside a country.",
+    ],
+    option: "The game is on the whole world unless the host zooms in",
+    words: "zoom country region states provinces territories united states america usa canada china russia australia europe africa continent",
+  },
+  {
+    game: "map",
     id: "map-answer",
     title: "The answer",
     text: [
@@ -983,7 +997,7 @@ export const RULES: readonly Rule[] = [
     id: "map-places",
     title: "The map and the places",
     text: [
-      "The map shows countries only: no provinces or states, and no names.",
+      "The map shows countries only, with no names. States and provinces show only when the game is zoomed in on one country.",
       "The countries asked for are the member states of the United Nations (all but Tuvalu, which is too small for the map). Very small countries and island nations come up less often than the rest.",
       "A famous person's country is the present-day country they were born in, which is not always where they lived or what the place was called then.",
       "Places whose country is disputed are left out.",

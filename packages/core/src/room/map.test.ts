@@ -1,4 +1,4 @@
-import { FLAG_CODES, FLAG_TWINS, MAP, MAP_CONTINENTS, MAP_DECKS, MAP_KINDS, MAP_VIEWS, dealTeams, distanceKm, insideCountry, mapPoints, nearestOnCountry, project, unproject, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type MapScoring, type MapTeamMode } from "@dtg/protocol";
+import { FLAG_CODES, FLAG_TWINS, MAP, MAP_CONTINENTS, MAP_DECKS, MAP_KINDS, MAP_VIEWS, ZOOM_COUNTRIES, ZOOM_KINDS, dealTeams, distanceKm, insideCountry, mapPoints, nearestOnCountry, project, unproject, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type MapScoring, type MapTeamMode, type MapZoom } from "@dtg/protocol";
 import { describe, expect, it } from "vitest";
 import { COUNTRIES, countryOf, shapeOf } from "../lib/geo/countries.js";
 import { BUILDINGS, CITIES, EVENTS, PEOPLE } from "../lib/geo/places.js";
@@ -6,14 +6,16 @@ import { ANIMALS, CAPITALS, FOOD, NATURE } from "../lib/geo/categories.js";
 import { cluesOf } from "../lib/geo/clues.js";
 import { DECKS } from "../lib/geo/decks.js";
 import { LEVEL_LISTS } from "../lib/geo/difficulty.js";
-import { allQuestions, dealQuestions, deckQuestions, questionsOf } from "../lib/geo/questions.js";
+import { allQuestions, dealQuestions, deckQuestions, questionsOf, zoomQuestionsOf } from "../lib/geo/questions.js";
+import { regionShapes, regionsOf } from "../lib/geo/regions.js";
+import { ZOOM_PLACES } from "../lib/geo/zoom-places.js";
 import { createRng } from "../shared/rng.js";
 import { Harness } from "../testing/harness.js";
 
 const THREE = ["a", "b", "c"];
 
 /** A room that has voted for Pinpoint and started it: the first place is up. */
-function game(names: string[] = THREE, settings: { mapRounds?: number; mapKinds?: MapKind[]; mapContinents?: MapContinent[]; mapPauseSeconds?: number; mapSpeedBonus?: boolean; mapDifficulty?: MapDifficulty; mapDeck?: MapDeck; mapScoring?: MapScoring; mapElimination?: boolean; mapHints?: boolean; mapTeams?: MapTeamMode; mapTeamCount?: number; mapTeamSeed?: number } = {}, seed = 3): Harness {
+function game(names: string[] = THREE, settings: { mapRounds?: number; mapKinds?: MapKind[]; mapContinents?: MapContinent[]; mapPauseSeconds?: number; mapSpeedBonus?: boolean; mapDifficulty?: MapDifficulty; mapDeck?: MapDeck; mapScoring?: MapScoring; mapElimination?: boolean; mapHints?: boolean; mapTeams?: MapTeamMode; mapTeamCount?: number; mapTeamSeed?: number; mapZoom?: MapZoom } = {}, seed = 3): Harness {
   const h = new Harness(seed);
   for (const n of names) h.join(n);
   h.send(names[0]!, { type: "updateSettings", settings: { mapRounds: 3, ...settings } });
@@ -167,7 +169,7 @@ describe("the places", () => {
     // The room never sends the country's name with the flag.
     const h = game(THREE, { mapKinds: ["flag"] });
     const sent = h.last("a", "mapRound")!.prompt;
-    expect(sent).toEqual({ kind: "flag", title: "", detail: null, image: q(h).image, clue: null });
+    expect(sent).toEqual({ kind: "flag", title: "", detail: null, image: q(h).image, ask: null, clue: null });
     expect(JSON.stringify(h.inbox.get("a"))).not.toContain(q(h).answer);
   });
 
@@ -208,7 +210,7 @@ describe("a round", () => {
   it("shows the prompt, then opens the map, and never sends the answer early", () => {
     const h = game();
     const r = h.last("a", "mapRound")!;
-    expect(r.prompt).toEqual({ kind: q(h).kind, title: q(h).title, detail: q(h).detail, image: null, clue: null });
+    expect(r.prompt).toEqual({ kind: q(h).kind, title: q(h).title, detail: q(h).detail, image: null, ask: null, clue: null });
     expect(r.view).toEqual(MAP_VIEWS.world);
     expect(r.openAt).toBe(h.now + 2000);
     expect(r.deadline).toBe(h.now + 2000 + 30_000);
@@ -762,4 +764,111 @@ describe("teams", () => {
     expect(h.last("a", "mapResults")).toMatchObject({ teams: g(h).teams, teamScores: [{ team: 0, points: 0 }, { team: 1, points: 0 }] });
   });
   const h3 = (h: Harness): string => h.last("a", "roomUpdate")!.settings.mapTeams;
+});
+
+describe("zooming in on a country", () => {
+  const zooms = Object.entries(ZOOM_COUNTRIES) as [MapZoom, NonNullable<(typeof ZOOM_COUNTRIES)[MapZoom]>][];
+
+  it("has an outline for every region asked for, each once, inside its country's opening map", () => {
+    expect(zooms.map(([z]) => z).sort()).toEqual(["australia", "canada", "china", "russia", "unitedStates"]);
+    for (const [, zoom] of zooms) {
+      const { ask, clue, regions } = regionsOf(zoom.id);
+      expect(ask).toMatch(/^Where is this /);
+      expect(clue.length).toBeGreaterThan(5);
+      expect(regions.length, zoom.id).toBeGreaterThanOrEqual(8);
+      expect(new Set(regions.map((r) => r.name)).size).toBe(regions.length);
+      expect(new Set(regions.map((r) => r.shown)).size).toBe(regions.length);
+      const drawn = new Set(regionShapes(zoom.id).map((x) => x.name));
+      expect(regions.filter((r) => !drawn.has(r.name)).map((r) => r.name)).toEqual([]);
+      expect(shapeOf(zoom.atlas), zoom.atlas).toBeDefined();
+    }
+    expect(regionsOf("us").regions).toHaveLength(50);
+    expect(regionsOf("ca").regions).toHaveLength(13);
+    expect(regionsOf("cn").regions.find((r) => r.name === "cn:Xizang")!.shown).toBe("Tibet");
+    // Disputed, so neither drawn nor asked for.
+    expect(regionShapes("ru").some((x) => /Crimea|Sevastopol/.test(x.name))).toBe(false);
+  });
+
+  it("puts every place of a country's own list inside that country", () => {
+    const off: string[] = [];
+    for (const [, zoom] of zooms) {
+      const shape = shapeOf(zoom.atlas)!;
+      const lists = ZOOM_PLACES[zoom.id]!;
+      const all = [...lists.city, ...lists.building, ...lists.nature];
+      expect(new Set(all.map((x) => x[0])).size, zoom.id).toBe(all.length);
+      for (const x of all) {
+        expect(x[1], x[0]).toBe(zoom.atlas);
+        const at = { lat: x[2], lon: x[3] };
+        if (!insideCountry(shape, at) && nearestOnCountry(shape, at).km > MAP.freeKm) off.push(`${x[0]}: ${Math.round(nearestOnCountry(shape, at).km)} km outside ${zoom.atlas}`);
+      }
+    }
+    expect(off).toEqual([]);
+  });
+
+  it("has enough of each country's own kinds for the longest game, with no place listed twice", () => {
+    for (const [, zoom] of zooms) {
+      const all = ZOOM_KINDS.flatMap((k) => zoomQuestionsOf(zoom, k));
+      expect(new Set(all.map((x) => `${x.kind}:${x.title}`)).size, zoom.id).toBe(all.length);
+      expect(all.length, zoom.id).toBeGreaterThanOrEqual(60);
+      expect(zoomQuestionsOf(zoom, "city").length, zoom.id).toBeGreaterThanOrEqual(MAP.maxRounds);
+      for (const k of ["person", "food", "animal", "flag", "capital"] as const) expect(zoomQuestionsOf(zoom, k)).toEqual([]);
+      for (const level of [1, 2, 3]) expect(all.some((x) => x.level === level), `${zoom.id} level ${level}`).toBe(true);
+    }
+    // The world's places in the country are there too, without the country's name after them.
+    const us = ZOOM_COUNTRIES.unitedStates!;
+    expect(zoomQuestionsOf(us, "city").find((x) => x.title === "Chicago")).toMatchObject({ answer: "Chicago", level: 1, local: "A city in the United States" });
+    expect(zoomQuestionsOf(us, "building").some((x) => x.title === "Statue of Liberty")).toBe(true);
+    expect(zoomQuestionsOf(us, "event").some((x) => x.title === "The Boston Tea Party")).toBe(true);
+  });
+
+  it("plays on the country's own map and scale, with only places inside it", () => {
+    const h = game(THREE, { mapZoom: "canada", mapRounds: 20, mapContinents: ["africa"], mapDeck: "sport" });
+    const zoom = ZOOM_COUNTRIES.canada!;
+    expect(g(h).view).toEqual(zoom.view);
+    expect(g(h).scaleKm).toBe(zoom.scaleKm);
+    expect(h.last("a", "mapRound")!.view).toEqual(zoom.view);
+    expect(g(h).deck).toHaveLength(20);
+    // A preset deck is of the whole world, so a country zoom switches it off.
+    expect(h.last("a", "roomUpdate")!.settings).toMatchObject({ mapZoom: "canada", mapDeck: "none" });
+    const canada = shapeOf("Canada")!;
+    for (const x of g(h).deck) {
+      expect(ZOOM_KINDS).toContain(x.kind);
+      const inside = x.countries.length > 0 ? x.countries.every((c) => c.startsWith("ca:")) : insideCountry(canada, x) || nearestOnCountry(canada, x).km <= MAP.freeKm;
+      expect(inside, x.title).toBe(true);
+    }
+    expect(g(h).deck.filter((x) => x.kind === "country").length).toBeGreaterThan(0);
+  });
+
+  it("asks for a state by name, scores it like a country, and says what it is", () => {
+    const h = game(THREE, { mapZoom: "unitedStates", mapKinds: ["country", "flag"], mapPauseSeconds: 0, mapSpeedBonus: false });
+    const x = q(h);
+    expect(x.kind).toBe("country");
+    expect(x.countries[0]).toMatch(/^us:/);
+    expect(h.last("a", "mapRound")!.prompt).toEqual({ kind: "country", title: x.title, detail: null, image: null, ask: "Where is this state?", clue: null });
+    pin(h, "a", x.lat, x.lon);
+    pin(h, "b", 64, -150); // Alaska, or a long way from anywhere else
+    pin(h, "c", 20, -156); // Hawaii
+    const reveal = h.last("a", "mapReveal")!;
+    expect(reveal.answer).toMatchObject({ name: x.title, countries: x.countries });
+    expect(reveal.guesses.find((y) => y.player === id(h, "a"))).toMatchObject({ km: 0, points: MAP.points });
+    expect(reveal.guesses.filter((y) => y.km === 0).length).toBeLessThanOrEqual(2);
+  });
+
+  it("uses every kind the country has when the host picked none of them, and plays a continent zoom on that continent", () => {
+    const none = dealQuestions(20, { kinds: ["person", "flag"], continents: MAP_CONTINENTS, zoom: "australia" }, createRng(3));
+    expect(none).toHaveLength(20);
+    expect(new Set(none.map((x) => x.kind)).size).toBeGreaterThan(2);
+    const h = game(THREE, { mapZoom: "europe", mapContinents: ["asia"], mapRounds: 10 });
+    expect(g(h).view).toEqual(MAP_VIEWS.europe);
+    expect(g(h).scaleKm).toBe(MAP.scaleKm.europe);
+    expect(g(h).deck.every((x) => x.continents.includes("europe"))).toBe(true);
+  });
+
+  it("gives clues that fit a game inside one country", () => {
+    const us = ZOOM_COUNTRIES.unitedStates!;
+    const texas = zoomQuestionsOf(us, "country").find((x) => x.title === "Texas")!;
+    expect(cluesOf(texas)).toEqual([{ title: "A state of the United States", detail: null, image: null }, { title: "A state of the United States", detail: "Its name starts with T", image: null }, { title: "Texas", detail: null, image: null }]);
+    const banff = zoomQuestionsOf(ZOOM_COUNTRIES.canada!, "city").find((x) => x.title === "Banff")!;
+    expect(cluesOf(banff).map((c) => [c.title, c.detail])).toEqual([["A city in Canada", null], ["A city in Canada", "Its name starts with B"], ["Banff", null]]);
+  });
 });

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { BLUFF, GAME_MODES, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, dealTeams, isSwitch, teamCount, mindLevels, mindLives, PATCH, PATCH_GRIDS, THINGS, IMPOSTER, IMPOSTER_CATEGORIES, LIMITS, PROMPT_PACKS, imposterWordsEach, resolveModes, type GameId, type Mode, type ModeKey, type ModeLock, type ModeValue, type Settings } from "@dtg/protocol";
+import { BLUFF, GAME_MODES, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, ZOOM_COUNTRIES, dealTeams, isSwitch, teamCount, mindLevels, mindLives, PATCH, PATCH_GRIDS, THINGS, IMPOSTER, IMPOSTER_CATEGORIES, LIMITS, PROMPT_PACKS, imposterWordsEach, resolveModes, type GameId, type Mode, type ModeKey, type ModeLock, type ModeValue, type Settings } from "@dtg/protocol";
 import { botCount, playingPlayers, presentPlayers, type RoomView } from "../room-state.js";
 import { MODE_TEXT, S, modeValueName } from "../strings.js";
 import { Icon } from "./Icon.js";
@@ -348,7 +348,7 @@ export function GameOptions(props: { view: RoomView; game: GameId; onChange: ((s
             </Section>
             {s.mapTeams !== "off" ? <TeamsSection view={view} s={s} onChange={onChange} /> : null}
             <Toggles label={S.settings.mapKindsLabel} options={MAP_KINDS} names={S.settings.mapKinds} value={s.mapKinds} locked={locked.mapKinds !== undefined} onChange={(mapKinds) => onChange({ mapKinds })} />
-            <p className="muted small">{locked.mapKinds ? S.setup.locked[locked.mapKinds] : S.settings.mapKindsHint}</p>
+            <p className="muted small">{locked.mapKinds ? S.setup.locked[locked.mapKinds] : ZOOM_COUNTRIES[s.mapZoom] ? S.settings.mapZoomKindsHint : S.settings.mapKindsHint}</p>
             <Toggles label={S.settings.mapContinentsLabel} options={MAP_CONTINENTS} names={S.settings.mapContinents} value={s.mapContinents} locked={locked.mapContinents !== undefined} onChange={(mapContinents) => onChange({ mapContinents })} />
             <p className="muted small">{locked.mapContinents ? S.setup.locked[locked.mapContinents] : S.settings.mapContinentsHint}</p>
             <Section title={S.settings.timersLabel}>

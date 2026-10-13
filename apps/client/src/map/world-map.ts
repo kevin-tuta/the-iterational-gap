@@ -1,4 +1,4 @@
-import { MAP_NORTH, MAP_SOUTH, decodeCountries, distanceKm, project, unproject, type GeoBox, type LatLon, type Topology } from "@dtg/protocol";
+import { MAP_NORTH, MAP_SOUTH, decodeCountries, distanceKm, project, unproject, type CountryShape, type GeoBox, type LatLon, type Topology } from "@dtg/protocol";
 
 /**
  * The world map: country outlines and nothing else (no names, no provinces), on a canvas that pans and
@@ -36,9 +36,11 @@ const LEVELS = [
 const loading: (Promise<Level> | null)[] = [null, null, null];
 const loaded: (Level | null)[] = [null, null, null];
 
-function toLevel(topo: Topology): Level {
+const toLevel = (topo: Topology): Level => shapesToLevel(decodeCountries(topo));
+
+function shapesToLevel(shapes: readonly CountryShape[]): Level {
   const out: Level = [];
-  for (const c of decodeCountries(topo)) {
+  for (const c of shapes) {
     if (c.name === "Antarctica") continue;
     let main: GeoBox = { west: -180, south: MAP_SOUTH, east: 180, north: MAP_NORTH };
     let mainArea = -1;
@@ -101,6 +103,32 @@ function loadLevel(i: number): Promise<Level> {
   return loading[i]!;
 }
 
+/** The states and provinces of the countries a game can zoom in on, by the zoom's id; each is fetched when first wanted. */
+const regionsLoading = new Map<string, Promise<Level>>();
+const regionsLoaded = new Map<string, Level>();
+
+function loadRegions(id: string): Promise<Level> {
+  let p = regionsLoading.get(id);
+  if (!p) {
+    p = fetch(`/map/regions-${id}.json`)
+      .then((r) => {
+        if (!r.ok) throw new Error(`map data ${r.status}`);
+        return r.json() as Promise<CountryShape[]>;
+      })
+      .then((shapes) => {
+        const level = shapesToLevel(shapes);
+        regionsLoaded.set(id, level);
+        return level;
+      })
+      .catch((e: unknown) => {
+        regionsLoading.delete(id);
+        throw e;
+      });
+    regionsLoading.set(id, p);
+  }
+  return p;
+}
+
 function pathOf(piece: Piece): Path2D {
   if (piece.path) return piece.path;
   const p = new Path2D();
@@ -136,6 +164,8 @@ export interface WorldMapOptions {
   onReady?: () => void;
   /** Draw the borders between countries (on unless this is false). Without them only the coastlines show. */
   borders?: boolean;
+  /** A country's states or provinces to draw over it, by the zoom's id ("us"): the game is played inside that country. */
+  regions?: string;
 }
 
 export interface WorldMap {
@@ -256,7 +286,10 @@ export function mountWorldMap(host: HTMLElement, opts: WorldMapOptions): WorldMa
     // Without borders, each country is outlined in its own colour: that hides the seams between neighbours and leaves the coast.
     ctx.strokeStyle = opts.borders === false ? LAND : BORDER;
     const lit: Path2D[] = [];
-    for (const land of level) {
+    // The country's states or provinces go on top of the countries, with their own borders.
+    const regions = opts.regions === undefined ? undefined : regionsLoaded.get(opts.regions);
+    if (opts.regions !== undefined && !regions) void loadRegions(opts.regions).then(schedule, () => undefined);
+    for (const land of regions ? [...level, ...regions] : level) {
       for (const piece of land.pieces) {
         const b = piece.box;
         if (b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1) continue;
@@ -519,7 +552,7 @@ export function mountWorldMap(host: HTMLElement, opts: WorldMapOptions): WorldMa
       }
       // Show the answer and the nearer half of the pins; a pin on the far side of the world would shrink everything to dots.
       // Every country that counts is in view (their largest pieces), or else the spot.
-      const lands = (loaded[1] ?? loaded[0] ?? []).filter((c) => a.countries.includes(c.name));
+      const lands = [...(loaded[1] ?? loaded[0] ?? []), ...((opts.regions !== undefined && regionsLoaded.get(opts.regions)) || [])].filter((c) => a.countries.includes(c.name));
       const box: GeoBox = { west: a.lon - 1.2, east: a.lon + 1.2, south: a.lat - 0.8, north: a.lat + 0.8 };
       if (lands.length > 0) {
         box.west = Math.min(...lands.map((c) => c.main.west));

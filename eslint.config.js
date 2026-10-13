@@ -26,7 +26,7 @@ const perPackage = Object.values(boundaries.packages).map((p) => {
 });
 
 export default tseslint.config(
-  { ignores: ["**/dist/**", "**/.wrangler/**", "**/node_modules/**", "docs/**", "**/*.d.ts", "packages/core/src/lib/words/enable.ts", "packages/core/src/lib/geo/atlas.ts"] },
+  { ignores: ["**/dist/**", "**/.wrangler/**", "**/node_modules/**", "docs/**", "**/*.d.ts", "packages/core/src/lib/words/enable.ts", "packages/core/src/lib/geo/atlas.ts", "packages/core/src/lib/geo/regions-atlas.ts"] },
   js.configs.recommended,
   ...tseslint.configs.strict,
   {
