@@ -1,8 +1,12 @@
 import { z } from "zod";
 import type { GeoBox } from "./geo.js";
 
-/** What a round asks for: a country, the country a famous person was born in, a city, where an event happened, a building. */
-export const MAP_KINDS = ["country", "person", "city", "event", "building"] as const;
+/**
+ * What a round asks for: a country, the country a famous person was born in, a city, where an event happened,
+ * a building, a capital (the city, or the country it is the capital of), a natural feature, the country a
+ * dish or drink comes from, and a country an animal lives in.
+ */
+export const MAP_KINDS = ["country", "person", "city", "event", "building", "capital", "nature", "food", "animal"] as const;
 export const MapKindSchema = z.enum(MAP_KINDS);
 export type MapKind = z.infer<typeof MapKindSchema>;
 

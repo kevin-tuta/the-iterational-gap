@@ -107,6 +107,8 @@ export interface MapQuestion {
   continents: readonly MapContinent[];
   /** How likely it is to come up, next to the others of its kind. */
   weight: number;
+  /** Questions that share a group give each other away (a city and its country's capital), so a game asks only one of them. */
+  group?: string;
 }
 
 /** A pin in Pinpoint, as scored when it came in. */

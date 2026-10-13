@@ -2,6 +2,7 @@ import { MAP, MAP_CONTINENTS, MAP_DECKS, MAP_KINDS, MAP_VIEWS, distanceKm, insid
 import { describe, expect, it } from "vitest";
 import { COUNTRIES, countryOf, shapeOf } from "../lib/geo/countries.js";
 import { BUILDINGS, CITIES, EVENTS, PEOPLE } from "../lib/geo/places.js";
+import { ANIMALS, CAPITALS, FOOD, NATURE } from "../lib/geo/categories.js";
 import { DECKS } from "../lib/geo/decks.js";
 import { LEVEL_LISTS } from "../lib/geo/difficulty.js";
 import { allQuestions, dealQuestions, deckQuestions, questionsOf } from "../lib/geo/questions.js";
@@ -90,8 +91,8 @@ describe("the places", () => {
     }
   });
 
-  it("every city, building and event is in the country it names", () => {
-    const spots = [...CITIES, ...BUILDINGS].map((s) => ({ name: s[0], country: s[1], lat: s[2], lon: s[3] }));
+  it("every city, building, event, capital and natural feature is in the country it names", () => {
+    const spots = [...CITIES, ...BUILDINGS, ...CAPITALS, ...NATURE].map((s) => ({ name: s[0], country: s[1], lat: s[2], lon: s[3] }));
     const events = EVENTS.map((e) => ({ name: e[0], country: e[2], lat: e[3], lon: e[4] }));
     const off: string[] = [];
     for (const s of [...spots, ...events]) {
@@ -115,6 +116,44 @@ describe("the places", () => {
     expect(PEOPLE.length).toBeGreaterThanOrEqual(140);
   });
 
+  it("every dish and animal belongs to countries the game asks for, and nothing is listed twice", () => {
+    for (const t of [...FOOD, ...ANIMALS]) {
+      expect(t[2].length, t[0]).toBeGreaterThan(0);
+      expect(new Set(t[2]).size, t[0]).toBe(t[2].length);
+      for (const c of t[2]) expect(countryOf(c)?.place, `${t[0]}: ${c}`).toBe(false);
+    }
+    for (const list of [CAPITALS, NATURE, FOOD, ANIMALS]) expect(new Set(list.map((x) => x[0])).size).toBe(list.length);
+    // One capital for each country, and only for countries the game asks for.
+    expect(new Set(CAPITALS.map((x) => x[1])).size).toBe(CAPITALS.length);
+    for (const c of CAPITALS) expect(countryOf(c[1])?.place, c[0]).toBe(false);
+    expect(CAPITALS.length).toBeGreaterThanOrEqual(150);
+    expect(NATURE.length).toBeGreaterThanOrEqual(90);
+    expect(FOOD.length).toBeGreaterThanOrEqual(100);
+    expect(ANIMALS.length).toBeGreaterThanOrEqual(80);
+  });
+
+  it("asks for a capital either way round, but never both ways, nor the same city as a city", () => {
+    const capitals = questionsOf("capital");
+    const paris = capitals.filter((x) => x.group === "place:Paris");
+    expect(paris.map((x) => [x.title, x.answer, x.countries.length])).toEqual([["Paris", "France", 1], ["The capital of France", "Paris, France", 0]]);
+    expect(capitals.find((x) => x.answer === "Amsterdam, Netherlands")!.title).toBe("The capital of the Netherlands");
+    expect(capitals.find((x) => x.answer === "Banjul, The Gambia")!.title).toBe("The capital of the Gambia");
+    for (let seed = 1; seed <= 20; seed++) {
+      const deck = dealQuestions(MAP.maxRounds, { kinds: ["capital", "city"], continents: ["europe"] }, createRng(seed));
+      const groups = deck.map((x) => x.group);
+      expect(new Set(groups).size, `seed ${seed}`).toBe(groups.length);
+    }
+  });
+
+  it("a dish or an animal with several countries counts in any of them, and says so in the answer", () => {
+    const pavlova = questionsOf("food").find((x) => x.title === "Pavlova")!;
+    expect(pavlova).toMatchObject({ answer: "Australia or New Zealand", countries: ["Australia", "New Zealand"], continents: ["oceania"], detail: "Meringue topped with cream and fruit" });
+    expect(questionsOf("food").find((x) => x.title === "Kava")!.answer).toBe("Fiji, Vanuatu, Tonga and 1 more");
+    const cassowary = questionsOf("animal").find((x) => x.title === "Southern cassowary")!;
+    expect(cassowary.continents).toEqual(["oceania", "asia"]);
+    expect(questionsOf("animal").find((x) => x.title === "Giant panda")!).toMatchObject({ answer: "China", countries: ["China"] });
+  });
+
   it("every kind has enough places on every continent for the longest game", () => {
     for (const kind of MAP_KINDS) {
       for (const c of MAP_CONTINENTS) {
@@ -126,10 +165,10 @@ describe("the places", () => {
   });
 
   it("deals a mix of kinds from the continents asked for, none twice", () => {
-    const deck = dealQuestions(20, { kinds: MAP_KINDS, continents: ["africa", "oceania"] }, createRng(7));
-    expect(deck).toHaveLength(20);
-    expect(new Set(deck.map((x) => `${x.kind}:${x.title}`)).size).toBe(20);
-    for (const kind of MAP_KINDS) expect(deck.filter((x) => x.kind === kind)).toHaveLength(4);
+    const deck = dealQuestions(18, { kinds: MAP_KINDS, continents: ["africa", "oceania"] }, createRng(7));
+    expect(deck).toHaveLength(18);
+    expect(new Set(deck.map((x) => `${x.kind}:${x.title}`)).size).toBe(18);
+    for (const kind of MAP_KINDS) expect(deck.filter((x) => x.kind === kind)).toHaveLength(2);
     for (const x of deck) expect(x.continents.some((c) => c === "africa" || c === "oceania"), x.title).toBe(true);
     // Every answer sits on the map its continent opens on.
     for (const c of MAP_CONTINENTS) {

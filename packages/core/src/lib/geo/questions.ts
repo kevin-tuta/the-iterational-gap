@@ -4,6 +4,7 @@ import type { MapQuestion } from "../../shared/types.js";
 import { COUNTRIES, countryOf, shapeOf } from "./countries.js";
 import { DECKS } from "./decks.js";
 import { levelOf } from "./difficulty.js";
+import { ANIMALS, CAPITALS, FOOD, NATURE, type Thing } from "./categories.js";
 import { BUILDINGS, CITIES, EVENTS, PEOPLE, type Spot } from "./places.js";
 
 const display = (atlas: string): string => countryOf(atlas)?.name ?? atlas;
@@ -31,9 +32,48 @@ const spot = (kind: MapKind, s: Spot): MapQuestion => ({
   weight: 1,
 });
 
+/** Countries whose name takes "the" in a sentence. */
+const ARTICLE = new Set(["Bahamas", "Central African Republic", "Democratic Republic of the Congo", "Dominican Republic", "Netherlands", "Philippines", "Republic of the Congo", "Solomon Islands", "United Arab Emirates", "United Kingdom", "United States"]);
+const inSentence = (name: string): string => (name.startsWith("The ") ? `the ${name.slice(4)}` : ARTICLE.has(name) ? `the ${name}` : name);
+
+/** "Peru", "Peru or Chile", "Fiji, Vanuatu or Tonga", and past three, "Fiji, Vanuatu, Tonga and 2 more". */
+function namesOf(countries: readonly string[]): string {
+  const names = countries.map(display);
+  if (names.length <= 3) return names.length === 1 ? names[0]! : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
+  return `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`;
+}
+
+/** A capital is asked for one of two ways: the city is named and the country is the answer, or the other way round. */
+function capital(s: Spot): MapQuestion[] {
+  const country = countryOf(s[1]);
+  const shared = { kind: "capital" as const, image: null, level: country?.minor ? (3 as const) : levelOf("country", display(s[1])), continents: continentsOf(s[1], s[4]), weight: 1, group: `place:${s[0]}` };
+  return [
+    { ...shared, title: s[0], detail: "Pin the country it is the capital of", answer: display(s[1]), countries: [s[1]], ...centreOf(s[1]) },
+    { ...shared, title: `The capital of ${inSentence(display(s[1]))}`, detail: "Pin the city", answer: `${s[0]}, ${display(s[1])}`, countries: [], lat: s[2], lon: s[3] },
+  ];
+}
+
+/** A dish or an animal: a pin in any of its countries is on it. */
+const thing = (kind: MapKind, t: Thing): MapQuestion => ({
+  kind,
+  title: t[0],
+  detail: t[1],
+  answer: namesOf(t[2]),
+  countries: t[2],
+  image: null,
+  level: levelOf(kind, t[0]),
+  ...centreOf(t[2][0]!),
+  continents: [...new Set(t[2].flatMap((c) => continentsOf(c)))],
+  weight: 1,
+});
+
 /** Every question of one kind. */
 export function questionsOf(kind: MapKind): MapQuestion[] {
-  if (kind === "city") return CITIES.map((s) => spot("city", s));
+  if (kind === "city") return CITIES.map((s) => ({ ...spot("city", s), group: `place:${s[0]}` }));
+  if (kind === "capital") return CAPITALS.flatMap(capital);
+  if (kind === "nature") return NATURE.map((s) => spot("nature", s));
+  if (kind === "food") return FOOD.map((t) => thing("food", t));
+  if (kind === "animal") return ANIMALS.map((t) => thing("animal", t));
   if (kind === "building") return BUILDINGS.map((s) => spot("building", s));
   if (kind === "event") {
     return EVENTS.map((e) => ({ kind, title: e[0], detail: e[1], answer: display(e[2]), countries: [], image: null, level: levelOf(kind, e[0]), lat: e[3], lon: e[4], continents: continentsOf(e[2], e[5]), weight: 1 }));
@@ -112,7 +152,10 @@ function deal<K>(count: number, pools: Map<K, MapQuestion[]>, rng: Rng): MapQues
       roll -= pool[pick]!.weight;
       if (roll < 0) break;
     }
-    out.push(pool.splice(pick, 1)[0]!);
+    const chosen = pool.splice(pick, 1)[0]!;
+    out.push(chosen);
+    // Whatever would give this one away (or be given away by it) is out of the game too.
+    if (chosen.group !== undefined) for (const [k, qs] of pools) pools.set(k, qs.filter((q) => q.group !== chosen.group));
   }
   return out;
 }

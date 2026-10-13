@@ -753,6 +753,28 @@ roster in `roomUpdate`, and are dropped when the game starts or the room goes ba
 
 **Next:** the Pinpoint categories, modes, teams and zoom listed in the checklist.
 
+## Pinpoint: capitals, nature, food and drink, animals (2026-10-13)
+
+Four more kinds (`lib/geo/categories.ts`), nine in all, each with at least 8 places on every continent.
+
+**Capitals** are asked one of two ways from the same row: the city is named and the country is the answer
+(scored like a country), or the country is named and the city is the answer (scored like a city). The line
+under the name says which. The two forms share a `group`, as does the same city in the cities list, and a
+game deals only one question from a group, so nothing gives another away. A capital is as hard as its
+country. Left out: Israel and Bolivia (which city is the capital is argued or split), and most very small
+states.
+
+**Nature** is spots, scored like cities. A feature on a border is listed under one of its countries and a
+pin on either side is within the free distance of it.
+
+**Food and drink, and animals** are scored on countries: a pin in any listed country is on the answer, and
+the answer reads "Peru or Chile", or "China, Mongolia, India and 9 more". Dishes whose home is argued over
+are left out (hummus, baklava, borscht), and two that two countries claim list both (pavlova, pisco sour).
+Animals are wild species with a range small enough to list; the countries are a simplification of where
+each lives today and are the part of this most in need of review.
+
+**Not yet: flags.** They need a bundled set of flag pictures, which means adding an outside source.
+
 ## Pinpoint: difficulty, decks, and the question's shape (2026-10-13)
 
 **Difficulty** (`lib/geo/difficulty.ts`). Every place is easy, medium or hard. Only the easy and the hard

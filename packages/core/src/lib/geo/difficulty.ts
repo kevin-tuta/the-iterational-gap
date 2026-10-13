@@ -4,7 +4,8 @@ import type { MapKind, MapLevel } from "@dtg/protocol";
  * How hard each of Pinpoint's places is to find: 1 easy, 2 medium, 3 hard. Only the easy and the hard ones
  * are listed, by the name the question shows; everything else is medium. A judgement call throughout, made
  * for a mixed room of adults: review it as you review the places. For a famous person it is how well known
- * the country they were born in is, not how famous they are.
+ * the country they were born in is, not how famous they are. A capital is as hard as its country (see
+ * questions.ts), so none are listed here.
  */
 const EASY: Record<MapKind, readonly string[]> = {
   country: [
@@ -38,6 +39,20 @@ const EASY: Record<MapKind, readonly string[]> = {
     "Confucius", "Mao Zedong", "Jackie Chan", "Genghis Khan", "Nelson Mandela", "Cleopatra", "George Washington", "Abraham Lincoln", "Martin Luther King Jr.",
     "Elvis Presley", "Marilyn Monroe", "Michael Jordan", "Beyoncé", "Walt Disney", "Neil Armstrong", "Taylor Swift", "Frida Kahlo", "Fidel Castro", "Bob Marley",
     "Usain Bolt", "Pelé", "Neymar", "Diego Maradona", "Lionel Messi", "Steve Irwin",
+  ],
+  capital: [],
+  nature: [
+    "Mount Kilimanjaro", "Victoria Falls", "Table Mountain", "Mount Everest", "Mount Fuji", "Mont Blanc", "The Matterhorn", "Mount Etna", "Mount Vesuvius",
+    "Loch Ness", "Mount Olympus", "The Black Forest", "The White Cliffs of Dover", "The Grand Canyon", "Niagara Falls", "Old Faithful geyser", "Death Valley",
+    "The Everglades", "Sugarloaf Mountain", "Uluru", "Bondi Beach",
+  ],
+  food: [
+    "Pizza", "Parmesan", "Paella", "Tapas", "Baguette", "Champagne", "Fish and chips", "Haggis", "Scotch whisky", "Feta", "Bratwurst", "Guinness", "Sushi", "Sake",
+    "Peking duck", "Pad thai", "Tandoori chicken", "Bourbon", "Maple syrup", "Tacos", "Guacamole", "Tequila", "Vegemite",
+  ],
+  animal: [
+    "Red kangaroo", "Koala", "Platypus", "Tasmanian devil", "Wombat", "Emu", "Dingo", "Kiwi", "Giant panda", "Komodo dragon", "Ring-tailed lemur", "Bald eagle",
+    "American bison", "Grizzly bear", "American alligator", "Galápagos giant tortoise",
   ],
 };
 
@@ -87,6 +102,26 @@ const HARD: Record<MapKind, readonly string[]> = {
     "Albert Camus", "Yves Saint Laurent", "Idi Amin", "Paul Kagame", "Robert Mugabe", "Margaret Atwood", "Celia Cruz", "Rihanna", "Toussaint Louverture",
     "Rubén Blades", "Oscar Niemeyer", "Che Guevara", "Jorge Luis Borges", "Pablo Neruda", "Mario Vargas Llosa", "Evo Morales", "Donald Bradman", "Cathy Freeman",
     "Ernest Rutherford", "Jonah Lomu", "Russell Crowe",
+  ],
+  capital: [],
+  nature: [
+    "Mount Nyiragongo", "The Avenue of the Baobabs", "Erta Ale lava lake", "Fish River Canyon", "Mount Toubkal", "Lake Assal", "Lake Nakuru", "Mount Bromo",
+    "The stone pillars of Zhangjiajie", "Mount Kinabalu", "The Chocolate Hills", "The Valley of Geysers in Kamchatka", "Wadi Rum", "Sigiriya rock",
+    "Phang Nga Bay", "The Darvaza gas crater", "Mayon volcano", "Annapurna", "Huangshan, the Yellow Mountain", "Plitvice Lakes", "The North Cape", "Lake Bled",
+    "The Dune of Pilat", "The Hopewell Rocks on the Bay of Fundy", "Copper Canyon", "Arenal volcano", "The Blue Mountains of Jamaica", "Kaieteur Falls",
+    "Mount Roraima", "Rainbow Mountain", "The dunes of Lençóis Maranhenses", "Colca Canyon", "Wave Rock", "The Bungle Bungle Range", "Cradle Mountain",
+    "Mount Ngauruhoe", "Franz Josef Glacier", "Mount Wilhelm",
+  ],
+  food: [
+    "Smørrebrød", "Köttbullar", "Halloumi", "Rendang", "Laksa", "Adobo", "Plov", "Khachapuri", "Mansaf", "Kabsa", "Bobotie", "Bunny chow", "Koshari", "Ugali",
+    "Nyama choma", "Fufu", "Thieboudienne", "Harissa", "Piri-piri chicken", "Ackee and saltfish", "Ropa vieja", "Pupusas", "Gallo pinto", "Baleada", "Griot",
+    "Mangú", "Bandeja paisa", "Chivito", "Salteñas", "Pabellón criollo", "Chipa", "Cuy", "Damper", "Hokey pokey ice cream", "Lolly cake", "Kokoda", "Mumu",
+  ],
+  animal: [
+    "Tuatara", "Raggiana bird-of-paradise", "Golden snub-nosed monkey", "Proboscis monkey", "Wild Bactrian camel", "Przewalski's horse", "Saiga", "Arabian oryx",
+    "Malayan tapir", "Fossa", "Aye-aye", "Okapi", "Bonobo", "Ethiopian wolf", "Gelada", "Mandrill", "Shoebill", "Barbary macaque", "Pygmy hippopotamus",
+    "Saimaa ringed seal", "Olm", "Pyrenean desman", "Marsican brown bear", "Kri-kri", "Gila monster", "Cuban crocodile", "Bee hummingbird", "Spirit bear",
+    "Golden lion tamarin", "Maned wolf", "Darwin's rhea",
   ],
 };
 
