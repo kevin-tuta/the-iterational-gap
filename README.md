@@ -54,6 +54,8 @@ pnpm client:build # builds apps/client/dist (the Worker serves it, so build befo
 pnpm client:dev   # same, rebuilding on every change (refresh the page to pick it up)
 pnpm run deploy   # builds the client, then deploys the Worker (Cloudflare runs this; plain `pnpm deploy` is a different pnpm command)
 pnpm client:e2e   # Playwright: the lobby check, then a whole solo game against bots (phone + big screen)
+                  # then Patchwork on four phones: iPhones in WebKit (Safari's engine), an Android in Chromium.
+                  # First time: pnpm --filter @dtg/client exec playwright install chromium webkit
 ```
 
 ### Playing on your own (testing bots)

@@ -219,8 +219,8 @@ Client pass:
 - [x] Rating from 0 to 5 by everyone but the prompt's writer; everyone who drew scores 10 a star, the writer 2 a star more
 - [x] Scores carry across the games; late joiners play from the next game; a leaver's sheet is finished by the rest
 - [x] Phone and big-screen views, testing bots, rule book entries with a numbers test, room tests
+- [x] A browser check in `pnpm client:e2e`, on four phones: iPhone 15 upright and sideways, iPhone SE, Pixel 7 (`e2e/phones.e2e.ts`)
 - [ ] A final name (Patchwork is a placeholder)
-- [ ] A browser check in `pnpm client:e2e`
 - [ ] **Gate:** you play it with a few people
 
 ## Milestone 6 — Extras

@@ -65,6 +65,9 @@ const icon = (name: IconName, size = 22, style = "") => {
 };
 
 
+/** The "turn your phone upright" hint shows once per visit, not on every drawing. */
+let turnHintShown = false;
+
 /** A small plan of the sheet: which squares are drawn, and which one this is. */
 function sheetMap(p: NonNullable<DrawSurfaceOptions["patch"]>): HTMLElement {
   const col = (p.square % p.cols) + 1;
@@ -129,14 +132,19 @@ export function mountDrawSurface(host: HTMLElement, opts: DrawSurfaceOptions): D
   app.append(header, mid);
 
   const edges = opts.patch ? PATCH_SIDES.flatMap((side) => (opts.patch!.edges[side] ? [{ side, drawing: opts.patch!.edges[side]! }] : [])) : [];
-  const engine = new DrawingEngine(stageWrap, { storage, margin: 0, inset: edges.length > 0 ? PATCH.edge : 0 });
+  // Room is kept only on the sides that have an edge to show (the strip and its small gap), so the paper stays as big as it can.
+  const room = PATCH.edge + 0.015;
+  const inset = Object.fromEntries(edges.map((e) => [e.side, room]));
+  const engine = new DrawingEngine(stageWrap, { storage, margin: 0, inset });
+  // Sideways on a phone the paper is as tall as the screen: edges to its left or right take their room from the side columns.
+  root.style.setProperty("--peekx", String(edges.filter((e) => e.side === "left" || e.side === "right").length * room));
   if (edges.length > 0) {
     // A frame the size of the paper that follows it as it pans and zooms; each strip shows the near edge of the square on that side.
     const peek = h("div", { class: "peek", "aria-hidden": "true" });
     for (const e of edges) {
       const c = h("canvas");
       new ReplayRenderer(e.drawing, c, 512).renderAtDrawingTime(Number.POSITIVE_INFINITY);
-      peek.append(h("div", { class: `peek-strip ${e.side}` }, c));
+      peek.append(h("div", { class: `peek-strip peek-${e.side}` }, c));
     }
     engine.paper.before(peek);
     const follow = (): void => {
@@ -560,11 +568,11 @@ export function mountDrawSurface(host: HTMLElement, opts: DrawSurfaceOptions): D
   const toastEl = h("div", { class: "dtoast", role: "status" });
   app.append(toastEl);
   let toastTimer: ReturnType<typeof setTimeout> | null = null;
-  function toast(msg: string): void {
+  function toast(msg: string, ms = 1600): void {
     toastEl.textContent = msg;
     toastEl.classList.add("show");
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 1600);
+    toastTimer = setTimeout(() => toastEl.classList.remove("show"), ms);
   }
   cleanup.push(() => toastTimer && clearTimeout(toastTimer));
   engine.on((s) => {
@@ -707,6 +715,14 @@ export function mountDrawSurface(host: HTMLElement, opts: DrawSurfaceOptions): D
   renderFrames();
   if (opts.animate === false) framesBar.style.display = "none";
   applyLayout();
+  // Sideways, a phone's paper is only as tall as the screen less the browser's bars. Say so once when upright would be clearly bigger.
+  const hintTimer = setTimeout(() => {
+    if (turnHintShown || !root.classList.contains("phone") || !landQuery.matches) return;
+    if (engine.paper.getBoundingClientRect().width >= Math.min(window.screen.width, window.screen.height) * 0.85) return;
+    turnHintShown = true;
+    toast("Turn your phone upright for a bigger canvas", 4000);
+  }, 800);
+  cleanup.push(() => clearTimeout(hintTimer));
 
   return {
     getDrawing: () => {

@@ -57,8 +57,8 @@ export interface EngineOptions {
   storage?: KeyValueStore | null;
   /** Margin around the paper at fit-to-screen, in CSS pixels. */
   margin?: number;
-  /** Room kept free on every side of the paper at fit-to-screen, as a fraction of the paper's size (for something shown around it). */
-  inset?: number;
+  /** Room kept free beside the paper at fit-to-screen, per side, as fractions of the paper's size (for something shown around it). */
+  inset?: { top?: number; right?: number; bottom?: number; left?: number };
   /** Upper bound on the raster size; lower it on weak devices. */
   maxRaster?: number;
   /** Where the paper sits in the stage at fit-to-screen. */
@@ -357,7 +357,8 @@ export class DrawingEngine {
   layout(): void {
     const r = this.stage.getBoundingClientRect();
     const margin = this.opts.margin ?? 0;
-    const fit = Math.max(120, Math.floor((Math.min(r.width, r.height) - margin * 2) / (1 + 2 * (this.opts.inset ?? 0))));
+    const i = this.inset();
+    const fit = Math.max(120, Math.floor(Math.min((r.width - margin * 2) / (1 + i.left + i.right), (r.height - margin * 2) / (1 + i.top + i.bottom))));
     this.fitSize = fit;
     this.paper.style.width = `${fit}px`;
     this.paper.style.height = `${fit}px`;
@@ -379,9 +380,17 @@ export class DrawingEngine {
     this.applyTransform();
   }
 
+  private inset(): { top: number; right: number; bottom: number; left: number } {
+    const i = this.opts.inset ?? {};
+    return { top: i.top ?? 0, right: i.right ?? 0, bottom: i.bottom ?? 0, left: i.left ?? 0 };
+  }
+
+  /** Where the paper sits at fit-to-screen: the paper and the room kept beside it are centred together. */
   private origin(): { x: number; y: number } {
     const r = this.stage.getBoundingClientRect();
-    return { x: (r.width - this.fitSize) / 2, y: this.opts.align === "top" ? 0 : (r.height - this.fitSize) / 2 };
+    const i = this.inset();
+    const f = this.fitSize;
+    return { x: (r.width - f * (1 + i.left + i.right)) / 2 + f * i.left, y: this.opts.align === "top" ? f * i.top : (r.height - f * (1 + i.top + i.bottom)) / 2 + f * i.top };
   }
 
   private applyTransform(): void {

@@ -656,9 +656,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .pw-cell.now{z-index:1;outline:3px solid var(--c-accent);outline-offset:-3px}
 .pw-artist{position:absolute;left:4px;bottom:4px;max-width:calc(100% - 8px);padding:2px 6px;border-radius:6px;background:rgba(20,21,24,.78);color:#fff;font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pw-sheet.big .pw-artist{font-size:clamp(12px,1.1vw,22px);padding:.15em .5em;left:.4em;bottom:.4em}
-.pw-rate{display:flex;gap:6px}
+.pw-rate{display:flex;gap:4px;margin:0 -12px}
 .pw-rate-btn{flex:1;height:52px;padding:0;border-radius:var(--r-md);border:1px solid var(--c-control);background:var(--c-raised);color:var(--c-text-muted);font-size:26px;line-height:1;cursor:pointer}
-.pw-rate-btn.zero{flex:.7;font-size:18px;font-weight:700}
+.pw-rate-btn.zero{font-size:18px;font-weight:700}
 .pw-rate-btn.on{background:var(--c-accent);border-color:var(--c-accent);color:var(--c-on-accent)}
 .pw-stars{font-size:28px;letter-spacing:2px;line-height:1;background:linear-gradient(90deg,var(--c-accent) var(--pct),var(--c-control) var(--pct));-webkit-background-clip:text;background-clip:text;color:transparent}
 .pw-average{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0;font-weight:700}

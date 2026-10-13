@@ -244,16 +244,16 @@ ${scopeCss(raw, ".dw")}
 .dw .peek{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
 .dw .peek-strip{position:absolute;overflow:hidden;opacity:.85}
 .dw .peek-strip canvas{position:absolute;aspect-ratio:1;display:block}
-.dw .peek-strip.top,.dw .peek-strip.bottom{left:0;width:100%;height:14%}
-.dw .peek-strip.left,.dw .peek-strip.right{top:0;height:100%;width:14%}
-.dw .peek-strip.top{bottom:calc(100% + 3px);border-radius:10px 10px 0 0}
-.dw .peek-strip.bottom{top:calc(100% + 3px);border-radius:0 0 10px 10px}
-.dw .peek-strip.left{right:calc(100% + 3px);border-radius:10px 0 0 10px}
-.dw .peek-strip.right{left:calc(100% + 3px);border-radius:0 10px 10px 0}
-.dw .peek-strip.top canvas{left:0;bottom:0;width:100%}
-.dw .peek-strip.bottom canvas{left:0;top:0;width:100%}
-.dw .peek-strip.left canvas{right:0;top:0;height:100%}
-.dw .peek-strip.right canvas{left:0;top:0;height:100%}
+.dw .peek-strip.peek-top,.dw .peek-strip.peek-bottom{left:0;width:100%;height:14%}
+.dw .peek-strip.peek-left,.dw .peek-strip.peek-right{top:0;height:100%;width:14%}
+.dw .peek-strip.peek-top{bottom:calc(100% + 3px);border-radius:10px 10px 0 0}
+.dw .peek-strip.peek-bottom{top:calc(100% + 3px);border-radius:0 0 10px 10px}
+.dw .peek-strip.peek-left{right:calc(100% + 3px);border-radius:10px 0 0 10px}
+.dw .peek-strip.peek-right{left:calc(100% + 3px);border-radius:0 10px 10px 0}
+.dw .peek-strip.peek-top canvas{left:0;bottom:0;width:100%}
+.dw .peek-strip.peek-bottom canvas{left:0;top:0;width:100%}
+.dw .peek-strip.peek-left canvas{right:0;top:0;height:100%}
+.dw .peek-strip.peek-right canvas{left:0;top:0;height:100%}
 .dw .flabel{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--c-text-muted)}
 .dw .chipframes{flex-shrink:0;font-size:12px;font-weight:700;color:var(--c-accent)}
 .dw .chipframes:empty{display:none}
@@ -281,7 +281,7 @@ ${scopeCss(raw, ".dw")}
 .dw.phone .frames{padding:0 0 14px;flex-wrap:wrap;justify-content:flex-start}
 .dw.phone .toast,.dw.phone .dtoast{top:calc(var(--hdr) + 8px + env(safe-area-inset-top))}
 /* Sideways: prompt and timer down the left, tools down the right, the canvas full height in between. */
-.dw.phone.land{--side:clamp(132px,calc((100vw - 100dvh) / 2),240px)}
+.dw.phone.land{--side:clamp(132px,calc((100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 100dvh * (1 + var(--peekx,0))) / 2),240px)}
 .dw.phone.land .stagewrap{top:max(4px,env(safe-area-inset-top));bottom:max(4px,env(safe-area-inset-bottom));left:calc(var(--side) + env(safe-area-inset-left));right:calc(var(--side) + env(safe-area-inset-right))}
 .dw.phone.land .hdr{right:auto;bottom:0;width:calc(var(--side) + env(safe-area-inset-left));flex-direction:column;align-items:flex-start;justify-content:flex-start;padding:max(10px,env(safe-area-inset-top)) 10px 10px max(10px,env(safe-area-inset-left))}
 .dw.phone.land .hdr .titles{width:100%}

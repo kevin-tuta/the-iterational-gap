@@ -1,5 +1,6 @@
 # Runs the release check on every push and pull request: type checks, lint, import boundaries, unit tests
-# (including 2,160 simulated games), the client build, and two whole games played in Chromium.
+# (including 2,160 simulated games), the client build, two whole games played in Chromium, and Patchwork
+# played on four phones (iPhones in WebKit, an Android in Chromium).
 # A green ✓ next to a commit on GitHub means all of it passed; a red ✗ links to what failed.
 name: Check
 
@@ -31,10 +32,10 @@ jobs:
       - name: Build the web client
         run: pnpm client:build
 
-      - name: Install Chromium for the browser checks
-        run: pnpm --filter @dtg/client exec playwright install --with-deps chromium
+      - name: Install Chromium and WebKit for the browser checks
+        run: pnpm --filter @dtg/client exec playwright install --with-deps chromium webkit
 
-      - name: Browser checks (lobby, then a whole solo game against bots)
+      - name: Browser checks (lobby, a whole solo game against bots, then Patchwork on phones)
         run: pnpm client:e2e
 
       - name: Keep the screenshots
