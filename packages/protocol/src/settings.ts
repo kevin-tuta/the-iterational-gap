@@ -79,6 +79,8 @@ export const SettingsSchema = z.object({
   mapBorders: z.boolean(),
   /** In Sync: a higher card played up to this many milliseconds before a lower one still counts as in order. */
   mindGraceMs: z.number().int().min(0).max(500),
+  /** Cover Names: seconds for a clue, and again for the guessing (0 is no clock). */
+  codesTurnSeconds: z.number().int().min(0).max(300),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export type PromptSource = Settings["promptSource"];
@@ -125,6 +127,7 @@ export const DEFAULT_SETTINGS: Settings = {
   mapHints: false,
   mapBorders: true,
   mindGraceMs: 150,
+  codesTurnSeconds: 0,
 };
 
 /** Steps in each story (the opening prompt, then a drawing and a guess per generation). */

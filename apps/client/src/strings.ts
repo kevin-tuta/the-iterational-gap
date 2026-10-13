@@ -2,7 +2,7 @@
  * Every piece of UI text lives here, so translation can be added later (English only for now).
  * Functions are used where a string has a number or a name in it.
  */
-import { MAP, MAP_CONTINENTS, MAP_KINDS, MIND, PATCH, PROBE, patchGridSize, type GameId, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type MapScoring, type MapTeamMode, type MapZoom, type ModeKey, type ModeLock, type ModeValue, type PatchGrid, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
+import { CODES, type CodesTeam, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, PATCH, PROBE, patchGridSize, type GameId, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type MapScoring, type MapTeamMode, type MapZoom, type ModeKey, type ModeLock, type ModeValue, type PatchGrid, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
 import type { FatalCode } from "./room-state.js";
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
@@ -13,7 +13,7 @@ export const S = {
 
   games: {
     title: "Games",
-    names: { telephone: "Drawing Telephone", tiles: "Word Tiles", imposter: "Imposter", probe: "Letter Probe", bluff: "Fake Definitions", things: "Who Wrote That?", patch: "Patchwork", map: "Pinpoint", mind: "In Sync" } satisfies Record<GameId, string>,
+    names: { telephone: "Drawing Telephone", tiles: "Word Tiles", imposter: "Imposter", probe: "Letter Probe", bluff: "Fake Definitions", things: "Who Wrote That?", patch: "Patchwork", map: "Pinpoint", mind: "In Sync", codes: "Cover Names" } satisfies Record<GameId, string>,
     blurbs: {
       telephone: "Draw what you're told. Guess what you see. Watch the story fall apart.",
       tiles: "Race to fit all your letter tiles into your own crossword grid. Peel, dump, and be first to go out.",
@@ -23,6 +23,7 @@ export const S = {
       things: "Everyone answers the same prompt without signing it. Then work out who wrote what before someone works out yours.",
       patch: "One picture, drawn a square at a time by different people who can only see the edges next door. Then rate how it turned out.",
       map: "A country, a city, a famous building, a moment in history. Drop a pin on a map with no names on it: closest and quickest wins.",
+      codes: "Two teams, twenty-five words. Each spymaster gives one-word clues to help their team pick out its words, and steer clear of the assassin.",
       mind: "Everyone holds numbered cards. Play them all in rising order, together, without a word about what you hold. Needs the big screen.",
     } satisfies Record<GameId, string>,
     players: (min: number, max: number | null = null) => (max !== null ? `${min} to ${max} players` : min <= 1 ? "Any number of players" : `${min} or more players`),
@@ -312,6 +313,10 @@ export const S = {
     mapSomeKinds: (n: number) => `${n} of ${MAP_KINDS.length} kinds`,
     mapSomeContinents: (n: number) => plural(n, "continent", "continents"),
     mapKeepOne: "At least one stays on.",
+    codesClockLabel: "Turn clock",
+    codesClocks: { "0": "None", "60": "1 min", "90": "1:30", "120": "2 min", "180": "3 min" } as Record<string, string>,
+    codesClockHint: "Time for a clue, and again for the guessing. When it runs out, the turn passes.",
+    codesClock: (s: number) => (s === 0 ? "No turn clock" : `${s}s a turn`),
     mindGraceLabel: "Close calls",
     mindGraces: { "0": "Strict", "150": "Forgiving", "300": "Very forgiving" } as Record<string, string>,
     mindGraceHint: (ms: number) =>
@@ -385,6 +390,8 @@ export const S = {
       mapGuess: "Dropping pins",
       mapTeamVote: "Teams choosing a pin",
       mapReveal: "The answer",
+      codesTeams: "Picking teams",
+      codes: "Cover Names",
       mind: "Playing cards",
       mindLevel: "Level complete",
       results: "Results",
@@ -817,6 +824,56 @@ export const S = {
     scoringNote: `Everyone who drew on a sheet scores ${PATCH.points.perStar} points for each star of its average rating. Its prompt's writer scores ${PATCH.points.authorPerStar} more per star.`,
   },
 
+  codes: {
+    title: "Cover Names",
+    team: { red: "Red", blue: "Blue" } satisfies Record<CodesTeam, string>,
+    teamName: { red: "Red team", blue: "Blue team" } satisfies Record<CodesTeam, string>,
+    // teams
+    teamsTitle: "Pick your teams",
+    teamsHint: "Teams are dealt at random. Change sides or take the spymaster's seat if you like, then the host starts.",
+    spymaster: "Spymaster",
+    noSpymaster: "No spymaster yet",
+    join: (team: string) => `Join ${team}`,
+    beSpymaster: "Be the spymaster",
+    stepDown: "Stop being spymaster",
+    shuffle: "Shuffle teams",
+    begin: "Start",
+    needs: "Each team needs a spymaster and at least one guesser.",
+    waitBegin: (name: string) => `Waiting for ${name} to start`,
+    waitBeginScreen: "Waiting for the big screen to start",
+    watching: "You're watching this game.",
+    // play
+    left: (n: number) => `${n} to find`,
+    youAre: (team: string, spy: boolean) => (spy ? `You are ${team}'s spymaster` : `You are on ${team}`),
+    waitClue: (team: string, name: string) => `${team}: waiting for a clue from ${name}`,
+    yourClue: "Your turn: give your team a clue",
+    clueLabel: "One word",
+    cluePlaceholder: "A clue",
+    countLabel: "How many words it points at",
+    giveClue: "Give the clue",
+    clueLine: (word: string, count: number) => `${word} · ${count}`,
+    guessing: (team: string) => `${team} is guessing`,
+    yourGuess: "Your team's turn: hold a word to pick it",
+    holdHint: (left: number) => `Hold a word for a moment to pick it. ${left === 1 ? "1 pick" : `${left} picks`} left.`,
+    confirmPick: (word: string) => `Press again to pick ${word}`,
+    pick: (word: string) => `Pick ${word}`,
+    endTurn: "End our turn",
+    spyWait: "Your team is guessing. Not a word, not a look.",
+    kinds: { red: "Red", blue: "Blue", neutral: "Bystander", assassin: "Assassin" },
+    events: {
+      clue: (name: string, word: string, count: number) => `${name}'s clue: ${word}, ${count}`,
+      guess: (name: string, word: string, what: string) => `${name} picked ${word}: ${what}`,
+      pass: (team: string) => `${team} stopped there`,
+      timeout: (team: string) => `${team} ran out of time`,
+    },
+    // the end
+    won: (team: string) => `${team} wins`,
+    reason: { found: "Every word found", assassin: "The other team picked the assassin", left: "The other team could not go on" } as const,
+    youWon: "Your team won",
+    youLost: "Your team lost",
+    scoringNote: `The team that goes first has ${CODES.first} words to find, the other ${CODES.second}. A team may pick one more word than its clue's number.`,
+  },
+
   mind: {
     levelOf: (l: number, total: number) => `In Sync · Level ${l} of ${total}`,
     lives: (n: number) => plural(n, "life", "lives"),
@@ -1020,6 +1077,8 @@ export function settingsLabels(settings: Settings, game: GameId): string[] {
     if (settings.tilesShowBoards) labels.push(S.settings.tilesShowBoards);
   } else if (game === "things") {
     labels.push(S.settings.thingsRounds(settings.thingsRounds));
+  } else if (game === "codes") {
+    labels.push(S.settings.codesClock(settings.codesTurnSeconds));
   } else if (game === "mind") {
     labels.push(S.settings.mindGrace(settings.mindGraceMs));
   } else if (game === "map") {

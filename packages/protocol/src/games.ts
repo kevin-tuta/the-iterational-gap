@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { BLUFF } from "./bluff.js";
+import { CODES } from "./codes.js";
 import { LIMITS } from "./limits.js";
 import { MAP } from "./map.js";
 import { MIND } from "./mind.js";
@@ -8,7 +9,7 @@ import { PROBE } from "./probe.js";
 import { THINGS } from "./things.js";
 
 /** The games a room can play, in menu order. Players vote in the lobby and the host starts the leader. */
-export const GAMES = ["telephone", "tiles", "imposter", "probe", "bluff", "things", "patch", "map", "mind"] as const;
+export const GAMES = ["telephone", "tiles", "imposter", "probe", "bluff", "things", "patch", "map", "mind", "codes"] as const;
 export const GameIdSchema = z.enum(GAMES);
 export type GameId = z.infer<typeof GameIdSchema>;
 
@@ -23,6 +24,7 @@ export const GAME_MIN_PLAYERS: Record<GameId, number> = {
   patch: PATCH.minPlayers,
   map: MAP.minPlayers,
   mind: MIND.minPlayers,
+  codes: CODES.minPlayers,
 };
 
 /** Most players each game can start with. */
@@ -36,6 +38,7 @@ export const GAME_MAX_PLAYERS: Record<GameId, number> = {
   patch: PATCH.maxPlayers,
   map: MAP.maxPlayers,
   mind: MIND.maxPlayers,
+  codes: CODES.maxPlayers,
 };
 
 /** Whether a game can start with this many players. */

@@ -55,6 +55,7 @@ export const GAME_MODES: Record<GameId, readonly Mode[]> = {
     { key: "mapSpeedBonus", values: SWITCH },
   ],
   mind: [],
+  codes: [],
 };
 
 export const isSwitch = (mode: Mode): boolean => typeof mode.values[0] === "boolean";

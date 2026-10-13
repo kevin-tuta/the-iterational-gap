@@ -1,4 +1,4 @@
-import { BLUFF, DEFAULT_SETTINGS, GAMES, GAME_MAX_PLAYERS, GAME_MIN_PLAYERS, IMPOSTER, MAP, mapPoints, MIND, mindLevels, mindLives, PATCH, PATCH_GRIDS, PROBE, THINGS, TILES, TILE_VALUES, tilesHandSize, type GameId } from "@dtg/protocol";
+import { BLUFF, CODES, DEFAULT_SETTINGS, GAMES, GAME_MAX_PLAYERS, GAME_MIN_PLAYERS, IMPOSTER, MAP, mapPoints, MIND, mindLevels, mindLives, PATCH, PATCH_GRIDS, PROBE, THINGS, TILES, TILE_VALUES, tilesHandSize, type GameId } from "@dtg/protocol";
 import { describe, expect, it } from "vitest";
 import { RULES, findRules, searchTerms } from "./rules.js";
 
@@ -99,6 +99,18 @@ describe("the rule book", () => {
     expect(text("things-turn")).toContain(`score ${THINGS.points.match} point`);
     expect(text("things-turn")).toContain(`${THINGS.turnSeconds} seconds`);
     expect(text("things-end")).toContain(`scores ${THINGS.points.last} points`);
+  });
+
+  it("states the numbers Cover Names actually uses", () => {
+    const text = (id: string) => RULES.find((r) => r.id === id)!.text.join(" ");
+    expect(CODES.size).toBe(25); // "Twenty-five words"
+    expect(text("codes-teams")).toContain(`${GAME_MIN_PLAYERS.codes} to ${GAME_MAX_PLAYERS.codes} players`);
+    expect(text("codes-teams")).toContain(`has ${CODES.first} words to find; the other has ${CODES.second}`);
+    expect(text("codes-teams")).toContain(`${CODES.neutral} bystanders and ${CODES.assassin} assassin`);
+    expect(CODES.first + CODES.second + CODES.neutral + CODES.assassin).toBe(CODES.size);
+    expect(text("codes-clue")).toContain(`from 1 to ${CODES.maxCount}`);
+    expect(text("codes-clock")).toContain(`${CODES.turnSeconds.slice(1, -1).join(", ")} or ${CODES.turnSeconds.at(-1)} seconds`);
+    expect(DEFAULT_SETTINGS.codesTurnSeconds).toBe(0);
   });
 
   it("states the numbers In Sync actually uses", () => {

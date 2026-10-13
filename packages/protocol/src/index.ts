@@ -8,6 +8,7 @@ export * from "./geo.js";
 export * from "./map.js";
 export * from "./flags.js";
 export * from "./mind.js";
+export * from "./codes.js";
 export * from "./games.js";
 export * from "./tiles.js";
 export * from "./imposter.js";

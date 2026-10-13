@@ -1016,6 +1016,82 @@ export const RULES: readonly Rule[] = [
     words: "late disconnect reconnect quit refresh leave",
   },
 
+  /* ------------------------------------------------------------------ Cover Names */
+  {
+    game: "codes",
+    id: "codes-goal",
+    title: "The aim",
+    text: [
+      "Twenty-five words lie on the table. Some belong to the red team, some to the blue team, some to nobody, and one is the assassin. Only the two spymasters know which is which.",
+      "Each spymaster gives one-word clues to help their team pick out its own words. The first team to find all its words wins.",
+    ],
+    words: "objective how to play codenames spies agents word association",
+  },
+  {
+    game: "codes",
+    id: "codes-teams",
+    title: "Players and teams",
+    text: [
+      "4 to 12 players, in two teams. Each team has one spymaster; everyone else on it guesses.",
+      "The room deals the teams and the spymasters at random. Before play starts, anyone can change sides or take the spymaster's seat, and the host can shuffle again. Play can start once each team has a spymaster and at least one guesser.",
+      "The team that goes first is picked at random and has 9 words to find; the other has 8. There are 7 bystanders and 1 assassin.",
+    ],
+    words: "minimum maximum how many sides random choose spymaster first",
+  },
+  {
+    game: "codes",
+    id: "codes-clue",
+    title: "Giving a clue",
+    text: [
+      "On your team's turn, the spymaster gives one word and a number from 1 to 9: the number of words on the table the clue points at.",
+      "The clue must be a single word, and it can't be a word that is still face down on the table. The room checks both.",
+      "Anything else about a fair clue is for the table to agree: the room can't judge whether a clue is a form of a word on the table, or a hint about where a word sits. The spymaster says nothing else and gives nothing away with a look.",
+    ],
+    house: "The board game also allows a clue of zero or of no limit. Here the number is always 1 to 9.",
+    words: "one word number hint illegal allowed invalid",
+  },
+  {
+    game: "codes",
+    id: "codes-guess",
+    title: "Guessing",
+    text: [
+      "The team's guessers then pick words one at a time. To pick a word, hold it for a moment on your phone; a quick tap does nothing, so a slip of the finger can't cost the game. Any guesser on the team can pick.",
+      "If the word is your team's, you may go on. You can pick up to one more word than the clue's number, which lets you go back for a word from an earlier clue.",
+      "If it is a bystander, your turn ends. If it is the other team's, your turn ends and it counts as found for them. If it is the assassin, your team loses at once.",
+      "After at least one pick, any guesser can end the turn.",
+    ],
+    words: "hold press pick wrong bystander neutral opponent assassin extra pass stop",
+  },
+  {
+    game: "codes",
+    id: "codes-clock",
+    title: "The turn clock",
+    text: ["There is no clock unless the host sets one: 60, 90, 120 or 180 seconds for a clue, and the same again for the guessing. When it runs out, the turn passes to the other team."],
+    option: "The host sets the turn clock",
+    words: "timer time limit slow",
+  },
+  {
+    game: "codes",
+    id: "codes-end",
+    title: "Winning",
+    text: [
+      "A team wins by having all its words found, even when the last one was picked by the other team by mistake.",
+      "A team that picks the assassin loses. Once the game is over, every word is shown for what it was.",
+    ],
+    words: "win lose winner end assassin last word",
+  },
+  {
+    game: "codes",
+    id: "codes-joining",
+    title: "Joining late, leaving, and dropped connections",
+    text: [
+      "Someone who joins during a game goes straight onto the smaller team as a guesser.",
+      "If a spymaster leaves, one of their team takes the seat. A team left with fewer than 2 players can't go on, and the other team wins.",
+      "A player who only loses their connection keeps their place; with a turn clock on, the turn passes when it runs out.",
+    ],
+    words: "late disconnect reconnect quit refresh leave",
+  },
+
   /* ------------------------------------------------------------------ In Sync */
   {
     game: "mind",
@@ -1179,6 +1255,18 @@ export const RULES: readonly Rule[] = [
       "You are asked for your name once on a device. A new room uses the same name, and you can change it in the lobby.",
     ],
     words: "vote game choose pick kick remove big screen tie random lobby next prompt",
+  },
+  {
+    game: "codes",
+    id: "room-host-codes",
+    title: "The host, and choosing the game",
+    text: [
+      "The big screen is the host whenever one is connected; otherwise the first player to join is. The host changes settings, starts games, shuffles the teams and can remove players.",
+      "In the lobby each player has one vote for the next game. When the host closes the vote, the game with the most votes is chosen. A tie is settled at random between the tied games that suit the number of players, and with no votes at all the room plays Drawing Telephone.",
+      "Then everyone sees that game's options. Players can vote on its modes, and the count shows beside each one. Only the host can change anything, and can take the room's picks in one tap. A mode that doesn't go with another is switched off and says why. The host starts the game, or sends the room back to the vote.",
+      "You are asked for your name once on a device. A new room uses the same name, and you can change it in the lobby.",
+    ],
+    words: "vote game choose pick kick remove big screen tie random lobby shuffle teams options settings setup name rename change",
   },
   {
     game: "mind",

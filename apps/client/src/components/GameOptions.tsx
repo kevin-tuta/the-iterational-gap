@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { BLUFF, GAME_MODES, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, ZOOM_COUNTRIES, dealTeams, isSwitch, teamCount, mindLevels, mindLives, PATCH, PATCH_GRIDS, THINGS, IMPOSTER, IMPOSTER_CATEGORIES, LIMITS, PROMPT_PACKS, imposterWordsEach, resolveModes, type GameId, type Mode, type ModeKey, type ModeLock, type ModeValue, type Settings } from "@dtg/protocol";
+import { BLUFF, CODES, GAME_MODES, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, ZOOM_COUNTRIES, dealTeams, isSwitch, teamCount, mindLevels, mindLives, PATCH, PATCH_GRIDS, THINGS, IMPOSTER, IMPOSTER_CATEGORIES, LIMITS, PROMPT_PACKS, imposterWordsEach, resolveModes, type GameId, type Mode, type ModeKey, type ModeLock, type ModeValue, type Settings } from "@dtg/protocol";
 import { botCount, playingPlayers, presentPlayers, type RoomView } from "../room-state.js";
 import { MODE_TEXT, S, modeValueName } from "../strings.js";
 import { Icon } from "./Icon.js";
@@ -322,6 +322,17 @@ export function GameOptions(props: { view: RoomView; game: GameId; onChange: ((s
             />
             <p className="muted small">{S.settings.thingsRoundsHint}</p>
           </Section>
+        ) : game === "codes" ? (
+          <>
+            <Segmented
+              label={S.settings.codesClockLabel}
+              options={CODES.turnSeconds.map(String)}
+              names={S.settings.codesClocks}
+              value={String(CODES.turnSeconds.reduce((best, o) => (Math.abs(o - s.codesTurnSeconds) < Math.abs(best - s.codesTurnSeconds) ? o : best), CODES.turnSeconds[0]))}
+              onPick={(v) => onChange({ codesTurnSeconds: Number(v) })}
+            />
+            <p className="muted small">{S.settings.codesClockHint}</p>
+          </>
         ) : game === "mind" ? (
           <>
             <Segmented

@@ -1,13 +1,14 @@
 # Game Room
 
 A room of browser party games. Players join a room and vote for a game in the lobby; the host closes the vote,
-sets the chosen game's options, and starts it. Nine games so far: **Drawing Telephone**, **Word Tiles** (Bananagrams rules), **Imposter** (a bluffing game
+sets the chosen game's options, and starts it. Ten games so far: **Drawing Telephone**, **Word Tiles** (Bananagrams rules), **Imposter** (a bluffing game
 played out loud; the app deals the cards, takes the vote and keeps score), **Letter Probe** (hide a word,
 take turns asking each other for letters) **Fake Definitions** (make up a meaning for an obscure word, then
 spot the real one), **Who Wrote That?** (answer a prompt unsigned, then work out who wrote what), **Patchwork**
 (one picture drawn a square at a time by different people, then rated), **Pinpoint** (drop a pin on a blank
-world map for a country, a city, a capital, a building, a natural feature, an event, or the country of a famous person, a dish, an animal or a flag) and **In Sync** (The Mind:
-play numbered cards in rising order together, without a word). See `docs/DECISIONS.md`.
+world map for a country, a city, a capital, a building, a natural feature, an event, or the country of a famous person, a dish, an animal or a flag), **In Sync** (The Mind:
+play numbered cards in rising order together, without a word) and **Cover Names** (Codenames: two teams, one-word
+clues from each spymaster, and an assassin to avoid). See `docs/DECISIONS.md`.
 
 Drawing Telephone is a party game where prompts mutate as they pass between players as drawings and guesses,
 then every chain is replayed as a time-lapse story. See `docs/` for the Design Plan, Coding Plan
@@ -57,6 +58,7 @@ pnpm client:dev   # same, rebuilding on every change (refresh the page to pick i
 pnpm run deploy   # builds the client, then deploys the Worker (Cloudflare runs this; plain `pnpm deploy` is a different pnpm command)
 pnpm client:e2e   # Playwright: the lobby check, then a whole solo game against bots (phone + big screen)
                   # then In Sync with two phones and a big screen (a mistake called out, a throwing star),
+                  # Cover Names with four phones and a big screen (teams, the key, a clue, hold to pick),
                   # and Patchwork and Pinpoint on four phones: iPhones in WebKit (Safari's engine), an Android in Chromium.
                   # First time: pnpm --filter @dtg/client exec playwright install chromium webkit
 ```
