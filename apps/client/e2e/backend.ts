@@ -60,7 +60,7 @@ export async function startBackend(opts: { codes: string[]; seed?: number }) {
       res.writeHead(status, { "content-type": "application/json" });
       res.end(JSON.stringify(body));
     };
-    if (url.pathname === "/api/rooms" && req.method === "POST") {
+    if (url.pathname === "/api/host/rooms" && req.method === "POST") {
       const code = opts.codes[nextCode++]!;
       rooms.set(code, { room: Room.create({ seed: (opts.seed ?? 7) + nextCode }), sockets: new Map() });
       return json(200, { code });
@@ -79,7 +79,8 @@ export async function startBackend(opts: { codes: string[]; seed?: number }) {
 
   async function wire(ctx: BrowserContext): Promise<void> {
     await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
-    await ctx.routeWebSocket(/\/api\/rooms\/[A-Z]{4}\/ws/, (ws) => {
+    // Players' sockets and big screens' (host-only) sockets; the real server also checks which may join as what.
+    await ctx.routeWebSocket(/\/api\/(host\/)?rooms\/[A-Z]{4}\/ws/, (ws) => {
       const code = /\/rooms\/([A-Z]{4})\/ws/.exec(ws.url())![1]!;
       const conn = `c${++connSeq}`;
       const entry = rooms.get(code);

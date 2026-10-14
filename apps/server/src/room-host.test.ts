@@ -1,7 +1,7 @@
 import { type ClientMessageBody, PROTOCOL_VERSION, type ServerMessage, closeCodeFor } from "@dtg/protocol";
 import { describe, expect, it } from "vitest";
 import { memoryRows } from "./memory-rows.js";
-import { EMPTY_ROOM_TTL_MS, RoomHost } from "./room-host.js";
+import { EMPTY_ROOM_TTL_MS, RoomHost, type SocketKind } from "./room-host.js";
 import { ChunkedStore } from "./store.js";
 
 /** A host wired to fakes: a controllable clock, in-memory rows, and recorded sockets. */
@@ -40,8 +40,8 @@ class Rig {
     this.open.add(conn);
   }
 
-  send(conn: string, body: ClientMessageBody): void {
-    this.host.message(conn, JSON.stringify({ v: PROTOCOL_VERSION, ...body }));
+  send(conn: string, body: ClientMessageBody, socket: SocketKind = "player"): void {
+    this.host.message(conn, JSON.stringify({ v: PROTOCOL_VERSION, ...body }), socket);
   }
 
   join(conn: string, name: string): { id: string; token: string } {
@@ -81,6 +81,23 @@ describe("RoomHost", () => {
     rig.join("a", "Ann");
     rig.join("b", "Ben");
     expect(rig.last("a", "roomUpdate")?.players.map((p) => p.name)).toEqual(["Ann", "Ben"]);
+  });
+
+  it("lets a big screen join only on the host-only socket, and a player only on the open one", () => {
+    const rig = new Rig();
+    rig.host.init();
+    rig.connect("s1");
+    rig.send("s1", { type: "join", role: "display" });
+    expect(rig.closed).toEqual([{ conn: "s1", code: closeCodeFor("notAllowed"), reason: expect.any(String) }]);
+    expect(rig.last("s1", "welcome")).toBeUndefined();
+
+    rig.connect("p1");
+    rig.send("p1", { type: "join", role: "player", name: "Ann" }, "screen");
+    expect(rig.closed.map((c) => c.conn)).toEqual(["s1", "p1"]);
+
+    rig.connect("s2");
+    rig.send("s2", { type: "join", role: "display" }, "screen");
+    expect(rig.last("s2", "welcome")?.screen).toBeTruthy();
   });
 
   it("answers clock-sync pings", () => {

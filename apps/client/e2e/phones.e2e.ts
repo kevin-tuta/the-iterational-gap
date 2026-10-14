@@ -105,8 +105,11 @@ async function play(phone: (typeof PHONES)[number], errors: string[]): Promise<v
 
   /* ------------------------------------------------------------ home and lobby */
   await p.goto(origin);
-  await p.getByRole("button", { name: "Try Patchwork with bots" }).waitFor();
+  await p.getByRole("button", { name: "Join" }).waitFor();
   check(who, await fitsWidth(p), "the home page is no wider than the screen");
+  await p.getByRole("button", { name: "Host a game" }).click();
+  await p.getByRole("button", { name: "Try Patchwork with bots" }).waitFor();
+  check(who, await fitsWidth(p), "the host page is no wider than the screen");
   await shot("1-home");
   await p.getByRole("button", { name: "Try Patchwork with bots" }).click();
   await p.waitForURL(/\/[A-Z]{4}\?game=patch&bots=3$/);
@@ -208,7 +211,7 @@ async function play(phone: (typeof PHONES)[number], errors: string[]): Promise<v
   await shot("7-score");
 
   /* ------------------------------------------------------------ Pinpoint: one place, from the prompt to the answer */
-  await p.goto(origin);
+  await p.goto(`${origin}/host`);
   await p.getByRole("button", { name: "Try Pinpoint with bots" }).click();
   await p.waitForURL(/\/[A-Z]{4}\?game=map&bots=3$/);
   code = new URL(p.url()).pathname.slice(1);

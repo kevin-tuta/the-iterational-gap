@@ -16,5 +16,8 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
+  // ACCESS_TEAM_DOMAIN and ACCESS_AUD (the Cloudflare Access check on host-only paths, see docs/ACCESS.md) are set in
+  // the dashboard, not here, so local dev runs without them. keep_vars stops a deploy from wiping them.
+  "keep_vars": true,
   "observability": { "enabled": true }
 }

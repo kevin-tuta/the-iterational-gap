@@ -52,10 +52,10 @@ async function open(opts: Parameters<typeof browser.newContext>[0], url: string)
 const text = (p: Page, selector = "body"): Promise<string> => p.locator(selector).first().innerText();
 
 try {
-  await fetch(`${origin}/api/rooms`, { method: "POST" });
+  await fetch(`${origin}/api/host/rooms`, { method: "POST" });
   const state = () => rooms.get(CODE)!.room.state;
   const g = () => state().codes!;
-  const screen = await open({ viewport: { width: 1600, height: 900 } }, `${origin}/${CODE}/screen`);
+  const screen = await open({ viewport: { width: 1600, height: 900 } }, `${origin}/screen/${CODE}`);
   const phones = new Map<string, Page>();
   for (const name of ["Ann", "Ben", "Cy", "Dee"]) {
     const p = await open({ ...devices["iPhone 13"] }, `${origin}/${CODE}`);

@@ -136,8 +136,8 @@ from its own, so the page must come from the same origin as the API. `apps/serve
 `apps/client/dist` as static assets (unknown paths get `index.html`; `/api/*` always runs the Worker). Build with
 esbuild like the drawing lab, no Vite. Run `pnpm client:build` before `pnpm server:dev`.
 
-**Three pages, no router library.** `/` (host, join, big screen), `/ABCD` (a player), `/ABCD/screen` (the big
-screen for room ABCD). The client only checks that a code is four letters; the server decides whether a room
+**Four pages, no router library.** `/` (join), `/host` (start a room), `/ABCD` (a player), `/screen/ABCD` (the
+big screen for room ABCD; it was `/ABCD/screen`, which still forwards). The client only checks that a code is four letters; the server decides whether a room
 exists, so the code alphabet lives in one place.
 
 **The seat lives in sessionStorage.** Token and name are kept per room per tab: a refresh or app switch returns to
@@ -1042,3 +1042,25 @@ limits, numbered highways left out. Easy is a hand list of streets everyone in t
 roads; medium the other through roads and long streets; hard the rest.
 
 **Not yet:** other cities; a neighbourhood as a middle clue.
+
+## Host-only access
+
+**Hosting sits behind Cloudflare Access; playing does not.** Creating a room and the big screen live under their
+own path prefixes (`/host`, `/screen/…`, `/api/host/…`) so one Access application can cover them by path while
+`/ABCD` and `/api/rooms/…` stay open. The big screen moved from `/ABCD/screen` to `/screen/ABCD` because an
+Access path is a prefix, not a pattern in the middle of a path.
+
+**The big screen has its own socket.** A big screen hosts the room, so it connects on `/api/host/rooms/ABCD/ws`
+(behind Access) and the room's Durable Object refuses a `role: "display"` join on the players' socket (and a
+player join on the screen's). Without that, anyone with a room code could open the players' socket and take
+the host role as a "screen".
+
+**The Worker checks Access's token too.** Access only guards the hostname it is set up on: the `workers.dev`
+address, or a path left off the policy, would go straight through. With `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`
+set, the Worker verifies the `Cf-Access-Jwt-Assertion` token (signature against the team's published keys,
+audience, issuer, expiry) on every `/api/host/…` request. Neither set means no check (local dev); only one set
+refuses everything, so a half-finished setup fails closed. The two values live in the dashboard and
+`keep_vars` stops a deploy from wiping them.
+
+**Host pages are entered with a full page load.** Access signs people in on a page request, so a link from an
+open page to a host-only one uses `window.location`, not the in-app `navigate`.

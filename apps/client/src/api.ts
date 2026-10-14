@@ -1,11 +1,14 @@
-/** The two plain HTTP calls the Worker offers, and the WebSocket address of a room. */
+/**
+ * The plain HTTP calls the Worker offers, and the WebSocket address of a room. Paths under /api/host are host
+ * only (behind Cloudflare Access): creating a room, and a big screen's socket.
+ */
 
 export type CreateResult = { ok: true; code: string } | { ok: false; reason: "rateLimited" | "failed" };
 export type LookupResult = "exists" | "missing" | "unreachable";
 
 export async function createRoom(fetchFn: typeof fetch = fetch): Promise<CreateResult> {
   try {
-    const res = await fetchFn("/api/rooms", { method: "POST" });
+    const res = await fetchFn("/api/host/rooms", { method: "POST" });
     if (res.status === 429) return { ok: false, reason: "rateLimited" };
     if (!res.ok) return { ok: false, reason: "failed" };
     const body = (await res.json()) as { code?: unknown };
@@ -40,8 +43,8 @@ export async function checkWord(word: string, fetchFn: typeof fetch = fetch): Pr
   }
 }
 
-/** ws:// or wss:// address of a room's socket, on the same host as the page. */
-export function roomSocketUrl(code: string, loc: { protocol: string; host: string }): string {
+/** ws:// or wss:// address of a room's socket, on the same host as the page: a big screen has its own, host-only one. */
+export function roomSocketUrl(code: string, loc: { protocol: string; host: string }, role: "player" | "display" = "player"): string {
   const scheme = loc.protocol === "https:" ? "wss" : "ws";
-  return `${scheme}://${loc.host}/api/rooms/${encodeURIComponent(code)}/ws`;
+  return `${scheme}://${loc.host}/api/${role === "display" ? "host/" : ""}rooms/${encodeURIComponent(code)}/ws`;
 }

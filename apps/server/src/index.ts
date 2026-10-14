@@ -1,4 +1,5 @@
 import { isWord } from "@dtg/core";
+import { accessAllowed } from "./access.js";
 import { generateRoomCode, normalizeRoomCode, secureInt } from "./codes.js";
 import { RateLimiter } from "./rate-limit.js";
 import type { Env } from "./room-do.js";
@@ -9,12 +10,14 @@ export { RoomDO } from "./room-do.js";
  * The Worker: creates rooms and routes WebSocket upgrades to the right room. Nothing about the
  * game lives here.
  *
- *   POST /api/rooms            create a room → { code }
- *   GET  /api/rooms/:code      does it exist? → { exists }
- *   GET  /api/rooms/:code/ws   WebSocket upgrade into the room
- *   GET  /api/words/:word      is it in the word list? → { word, valid } (for the rule book's "Check a word")
- *   GET  /api/health           → { ok: true }
+ *   POST /api/host/rooms            create a room → { code }                     (host only)
+ *   GET  /api/host/rooms/:code/ws   WebSocket upgrade for a big screen            (host only)
+ *   GET  /api/rooms/:code           does it exist? → { exists }
+ *   GET  /api/rooms/:code/ws        WebSocket upgrade for a player
+ *   GET  /api/words/:word           is it in the word list? → { word, valid } (for the rule book's "Check a word")
+ *   GET  /api/health                → { ok: true }
  *
+ * "Host only" paths sit behind Cloudflare Access (see access.ts and docs/ACCESS.md); players never need them.
  * Anything else under /api is a 404. The web client's files are static assets served by the platform
  * (see `assets` in wrangler.jsonc), so this Worker never sees those requests.
  */
@@ -36,7 +39,9 @@ export default {
 
     if (path === "/api/health") return json({ ok: true });
 
-    if (path === "/api/rooms") {
+    if (path.startsWith("/api/host/") && !(await accessAllowed(request, env))) return json({ error: "forbidden" }, 403);
+
+    if (path === "/api/host/rooms") {
       if (request.method !== "POST") return json({ error: "method not allowed" }, 405);
       if (!createLimiter.take(clientIp(request))) return json({ error: "rateLimited" }, 429);
       return createRoom(env);
@@ -50,13 +55,14 @@ export default {
       return json({ word, valid: /^[A-Z]{2,15}$/.test(word) && isWord(word) });
     }
 
-    const m = /^\/api\/rooms\/([^/]+)(\/ws)?$/.exec(path);
-    if (m) {
-      const code = normalizeRoomCode(decodeURIComponent(m[1]!));
+    // The room's Durable Object tells the two sockets apart by this path: only the host one may join as a big screen.
+    const m = /^\/api\/(host\/)?rooms\/([^/]+)(\/ws)?$/.exec(path);
+    if (m && (m[3] || !m[1])) {
+      const code = normalizeRoomCode(decodeURIComponent(m[2]!));
       if (!code) return json({ error: "badCode" }, 400);
       const stub = env.ROOM.get(env.ROOM.idFromName(code));
 
-      if (m[2]) {
+      if (m[3]) {
         if (request.headers.get("Upgrade") !== "websocket") return json({ error: "expected websocket" }, 426);
         // Browsers do not apply CORS to WebSockets, so refuse pages served from other sites.
         const origin = request.headers.get("Origin");

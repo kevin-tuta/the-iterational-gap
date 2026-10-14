@@ -18,13 +18,15 @@ const check = (ok, what) => {
   if (!ok) failed++;
 };
 
-const res = await fetch(`${base}/api/rooms`, { method: "POST" });
+const res = await fetch(`${base}/api/host/rooms`, { method: "POST" });
 const { code } = await res.json();
 check(res.ok && typeof code === "string" && code.length === 4, `created room ${code}`);
 
-function connect(join) {
+function connect(join, { role = "player", path = `/api/rooms/${code}/ws` } = {}) {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(`${wsBase}/api/rooms/${code}/ws`);
+    const ws = new WebSocket(`${wsBase}${path}`);
+    ws.closedWith = null;
+    ws.onclose = (e) => (ws.closedWith = e.code);
     const inbox = [];
     ws.onmessage = (e) => {
       // Keep-alive pings are answered with plain text ("pong") by the WebSocket auto-response.
@@ -33,7 +35,7 @@ function connect(join) {
     };
     ws.onerror = () => reject(new Error("WebSocket error"));
     ws.onopen = () => {
-      ws.send(JSON.stringify({ v: V, type: "join", role: "player", ...join }));
+      ws.send(JSON.stringify({ v: V, type: "join", role, ...join }));
       resolve({ ws, inbox });
     };
   });
@@ -64,6 +66,15 @@ const ben2 = await connect({ token: welcomeBen.token });
 await sleep(500);
 check(last(ben2, "welcome")?.you === welcomeBen.you, "Ben rejoins as the same player with his token");
 check(last(ann, "roomUpdate")?.players.find((p) => p.name === "Ben")?.connected === true, "Ann sees Ben back");
+
+// A big screen hosts, so it must come in on the host-only socket (behind Cloudflare Access when deployed).
+const sneaky = await connect({}, { role: "display" });
+await sleep(500);
+check(sneaky.ws.closedWith !== null && !last(sneaky, "welcome"), "a big screen on the players' socket is turned away");
+const screen = await connect({}, { role: "display", path: `/api/host/rooms/${code}/ws` });
+await sleep(500);
+check(Boolean(last(screen, "welcome")?.screen), "a big screen on the host-only socket is welcomed");
+screen.ws.close();
 
 const missing = await fetch(`${base}/api/rooms/BBBB`).then((r) => r.json());
 console.log(`(lookup of a made-up code answers exists=${missing.exists}; it may be taken by a real room)`);

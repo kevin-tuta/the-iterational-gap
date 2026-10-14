@@ -128,7 +128,7 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
     let reconnecting = false;
 
     const conn: RoomConnection = new RoomConnection({
-      url: roomSocketUrl(code, window.location),
+      url: roomSocketUrl(code, window.location, role),
       role,
       ...(name !== undefined ? { name } : {}),
       loadToken,
