@@ -689,7 +689,9 @@ borders. The host can switch kinds off and choose continents. Nothing is asked t
 small states and island nations are drawn a quarter as often. A few territories (Hong Kong, Taiwan, Vatican
 City) are known to the game so that places can be in them, but are never asked for as a country. Places whose
 country is disputed, and people whose birthplace has changed hands or is argued over, are left out, so the
-game doesn't rule on it. Borders are as Natural Earth draws them.
+game doesn't rule on it. Borders are as Natural Earth draws them. A game on one continent leaves out what isn't
+on that continent's opening map: for Oceania that is Kiribati, Samoa and Tonga, which lie past the date line
+where the map ends (`onMap` in `questions.ts`); they are asked for when several continents are in play.
 
 **Scoring** (`mapPoints`). 1000 points on the spot, and `1000 × e^(−km / scale)` beyond a free 25 km. The
 scale is 2000 km with more than one continent in play, and each continent's own with just one (Europe 600,

@@ -878,14 +878,12 @@ describe("zooming in on a country", () => {
 
   it("asks, in a game on one continent, only for what is on that continent's map", () => {
     const inView = (box: (typeof MAP_VIEWS)[MapContinent], lat: number, lon: number): boolean => lon >= box.west && lon <= box.east && lat >= box.south && lat <= box.north;
-    // East of the date line, where the map ends: these three are on the far side of it from the rest of Oceania.
-    const farSide = ["Kiribati", "Samoa", "Tonga"];
     const off: string[] = [];
     for (const c of MAP_CONTINENTS) {
       const box = MAP_VIEWS[c];
       for (const x of dealQuestions(5000, { kinds: MAP_KINDS, continents: [c] }, createRng(1))) {
         if (x.countries.length === 0) {
-          if (!inView(box, x.lat, x.lon) && !farSide.some((f) => x.answer.includes(f))) off.push(`${c}: ${x.title} is off the map`);
+          if (!inView(box, x.lat, x.lon)) off.push(`${c}: ${x.title} is off the map`);
           continue;
         }
         // Most of the countries that count are on this continent (all of them, for a flag), and one at least can be seen.
@@ -895,10 +893,19 @@ describe("zooming in on a country", () => {
           const m = mainBox(shapeOf(n)!);
           return m.west <= box.east && m.east >= box.west && m.south <= box.north && m.north >= box.south;
         });
-        if (!seen && !here.every((n) => farSide.includes(n))) off.push(`${c}: none of ${x.answer} is on the map`);
+        if (!seen) off.push(`${c}: none of ${x.answer} is on the map`);
       }
     }
     expect(off).toEqual([]);
+    // Past the date line, where the map ends, so not asked for in a game on Oceania alone; on the world they are.
+    const oceania = dealQuestions(5000, { kinds: MAP_KINDS, continents: ["oceania"] }, createRng(1));
+    const world = dealQuestions(5000, { kinds: MAP_KINDS, continents: MAP_CONTINENTS }, createRng(1));
+    for (const far of ["Kiribati", "Samoa", "Tonga"]) {
+      expect(oceania.filter((x) => x.answer.includes(far) && x.countries.length <= 1).map((x) => x.title), far).toEqual([]);
+      expect(world.some((x) => x.kind === "country" && x.title === far), far).toBe(true);
+    }
+    // Kava is Fiji's and Vanuatu's as well, which are on the map.
+    expect(oceania.some((x) => x.title === "Kava")).toBe(true);
     // A flag two countries fly is, on one's continent, that country's.
     const romania = dealQuestions(5000, { kinds: ["flag"], continents: ["europe"] }, createRng(1)).find((x) => x.countries.includes("Romania"))!;
     expect(romania).toMatchObject({ countries: ["Romania"], answer: "Romania", continents: ["europe"] });

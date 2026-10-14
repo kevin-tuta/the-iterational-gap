@@ -1,4 +1,4 @@
-import { FLAG_CODES, FLAG_TWINS, MAP_KINDS, MAP_LEVELS, ZOOM_CONTINENTS, ZOOM_COUNTRIES, ZOOM_KINDS, flagPath, type MapZoom, type ZoomCountry, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, mainBox } from "@dtg/protocol";
+import { FLAG_CODES, FLAG_TWINS, MAP_KINDS, MAP_LEVELS, MAP_VIEWS, type GeoBox, ZOOM_CONTINENTS, ZOOM_COUNTRIES, ZOOM_KINDS, flagPath, type MapZoom, type ZoomCountry, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, mainBox } from "@dtg/protocol";
 import type { Rng } from "../../shared/rng.js";
 import type { MapQuestion } from "../../shared/types.js";
 import { COUNTRIES, countryOf, shapeOf } from "./countries.js";
@@ -187,7 +187,36 @@ function poolsFor(opts: DealOptions): Map<MapKind, MapQuestion[]> {
   }
   const continent = ZOOM_CONTINENTS[opts.zoom ?? "none"];
   const continents = continent ? [continent] : opts.continents;
-  return new Map(opts.kinds.map((k) => [k, questionsOf(k).filter((q) => q.continents.some((c) => continents.includes(c))).map((q) => (q.kind === "flag" ? flagIn(q, continents) : q))]));
+  // A game on one continent opens on that continent's map, so what isn't on it is left out.
+  const view = continents.length === 1 ? MAP_VIEWS[continents[0]!] : null;
+  return new Map(
+    opts.kinds.map((k) => [
+      k,
+      questionsOf(k)
+        .filter((q) => q.continents.some((c) => continents.includes(c)))
+        .map((q) => (q.kind === "flag" ? flagIn(q, continents) : q))
+        .filter((q) => !view || onMap(q, view)),
+    ]),
+  );
+}
+
+/**
+ * Whether a question can be answered on a map: its spot is on it, or some of one of its countries is.
+ * Kiribati, Samoa and Tonga are not on Oceania's: they lie past the date line, where the map ends, at the
+ * far side of the world from the rest of the continent. They are asked for in games on several continents.
+ */
+const boxes = new Map<string, GeoBox>();
+function onMap(q: MapQuestion, view: GeoBox): boolean {
+  if (q.countries.length === 0) return q.lon >= view.west && q.lon <= view.east && q.lat >= view.south && q.lat <= view.north;
+  return q.countries.some((c) => {
+    let box = boxes.get(c);
+    if (!box) {
+      const shape = shapeOf(c);
+      if (!shape) return false;
+      boxes.set(c, (box = mainBox(shape)));
+    }
+    return box.west <= view.east && box.east >= view.west && box.south <= view.north && box.north >= view.south;
+  });
 }
 
 /**
