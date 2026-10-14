@@ -587,8 +587,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
         player: PlayerIdSchema,
         lat: z.number(),
         lon: z.number(),
-        /** How far off, in whole kilometres (0 inside the country, or within the free distance). */
-        km: z.number().int().min(0),
+        /** How far off, in whole kilometres (0 inside the country, or within the free distance); on a city's streets, to ten metres. */
+        km: z.number().min(0),
         /** The spot the distance is measured to: the place itself, or the nearest point of the country's border. */
         to: LatLonSchema,
         points: z.number().int().min(0),

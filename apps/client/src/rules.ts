@@ -973,7 +973,7 @@ export const RULES: readonly Rule[] = [
     id: "map-zoom",
     title: "Zooming in",
     text: [
-      "The host can play the whole game in one place: Europe, Africa, the United States, Canada, China, Russia or Australia. The map opens there, and a miss costs more than on the world map.",
+      "The host can play the whole game in one place: Europe, Africa, the United States, Canada, China, Russia or Australia, or on the streets of Winnipeg or Brandon (see below). The map opens there, and a miss costs more than on the world map.",
       "Europe and Africa play as they do when the host picks that one continent.",
       "Inside a country the map also shows its states or provinces, and the places are the country's own: its states or provinces (anywhere inside one is on the spot), and its cities, buildings and landmarks, natural features and events. Where the list of kinds says Countries, that means the states or provinces. People, dishes, animals, flags and capitals are not asked for.",
       "The United States has all 50 states, Canada its 13 provinces and territories, Australia its 8 states and territories, and China its 31 provinces and regions. Russia has about 30 of its better-known regions; the rest are drawn but not asked for.",
@@ -981,6 +981,21 @@ export const RULES: readonly Rule[] = [
     ],
     option: "The game is on the whole world unless the host zooms in",
     words: "zoom country region states provinces territories united states america usa canada china russia australia europe africa continent",
+  },
+  {
+    game: "map",
+    id: "map-streets",
+    title: "Streets of Winnipeg and Brandon",
+    text: [
+      "The host can play the whole game on one city's streets: Winnipeg's or Brandon's. Each place is a street, named, and the map is the city's street map with no names on it: the streets, the rivers, the railways and the city limits.",
+      "A pin anywhere on any stretch of the street with that name is on it. Off it, the distance is to the nearest point of the street, and a miss of a kilometre or two costs a lot.",
+      "When the answer is out the street lights up, and the map moves to it and zooms in, naming the streets as it gets close enough: the main roads first, then the side streets.",
+      "Easy streets are the main roads and the ones everyone in the city knows; medium, the other through roads and long streets; hard, the rest. Only streets inside the city limits, at least 400 m long, are asked for.",
+      "The kinds of place to find and the borders setting don't apply: it is streets, on a street map.",
+    ],
+    option: "The game is on the whole world unless the host picks a city",
+    words: "streets street city winnipeg brandon manitoba road avenue map names",
+    house: "The street map is OpenStreetMap's (© OpenStreetMap contributors, under the Open Database Licence). A street is as OpenStreetMap names it.",
   },
   {
     game: "map",

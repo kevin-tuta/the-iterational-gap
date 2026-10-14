@@ -4,10 +4,13 @@ import type { GeoBox } from "./geo.js";
 /**
  * What a round asks for: a country, the country a famous person was born in, a city, where an event happened,
  * a building, a capital (the city, or the country it is the capital of), a natural feature, the country a
- * dish or drink comes from, a country an animal lives in, and the country a flag belongs to.
+ * dish or drink comes from, a country an animal lives in, and the country a flag belongs to. These are the
+ * kinds the host picks from. A game on a city's streets asks for streets, and nothing else.
  */
 export const MAP_KINDS = ["country", "person", "city", "event", "building", "capital", "nature", "food", "animal", "flag"] as const;
-export const MapKindSchema = z.enum(MAP_KINDS);
+export const MapPickedKindSchema = z.enum(MAP_KINDS);
+export type MapPickedKind = z.infer<typeof MapPickedKindSchema>;
+export const MapKindSchema = z.enum([...MAP_KINDS, "street"]);
 export type MapKind = z.infer<typeof MapKindSchema>;
 
 /** How hard a place is to find: 1 easy, 2 medium, 3 hard. */
@@ -47,9 +50,9 @@ export type MapTeamMode = z.infer<typeof MapTeamModeSchema>;
 
 /**
  * Zooming in: the whole game on one continent, or on one country, where the places are its states or
- * provinces and its own cities, sights and natural features.
+ * provinces and its own cities, sights and natural features, or on one city's streets.
  */
-export const MAP_ZOOMS = ["none", "europe", "africa", "unitedStates", "canada", "china", "russia", "australia"] as const;
+export const MAP_ZOOMS = ["none", "europe", "africa", "unitedStates", "canada", "china", "russia", "australia", "winnipeg", "brandon"] as const;
 export const MapZoomSchema = z.enum(MAP_ZOOMS);
 export type MapZoom = z.infer<typeof MapZoomSchema>;
 
@@ -115,9 +118,10 @@ export const mapScaleKm = (continents: readonly MapContinent[]): number => {
 /**
  * Points for a pin `km` from the answer, sent `elapsedMs` after the map opened with `limitMs` to guess in.
  * Distance points halve about every 0.7 × `scaleKm`; the speed bonus is scaled by them, so a fast wild guess earns little.
+ * A pin within `freeKm` of the answer counts as on it.
  */
-export function mapPoints(km: number, scaleKm: number, elapsedMs: number, limitMs: number): { distance: number; speed: number } {
-  const closeness = Math.exp(-Math.max(0, km - MAP.freeKm) / scaleKm);
+export function mapPoints(km: number, scaleKm: number, elapsedMs: number, limitMs: number, freeKm: number = MAP.freeKm): { distance: number; speed: number } {
+  const closeness = Math.exp(-Math.max(0, km - freeKm) / scaleKm);
   const left = limitMs <= 0 ? 0 : Math.max(0, Math.min(1, 1 - elapsedMs / limitMs));
   return { distance: Math.round(MAP.points * closeness), speed: Math.round(MAP.speedBonus * closeness * left) };
 }
@@ -194,3 +198,23 @@ export const ZOOM_CONTINENTS: Partial<Record<MapZoom, MapContinent>> = { europe:
 
 /** The kinds of place a country has of its own: its regions (asked for as "country"), and spots inside it. */
 export const ZOOM_KINDS: readonly MapKind[] = ["country", "city", "building", "nature", "event"];
+
+/**
+ * A city a game can be played in: every round names one of its streets, on a street map with no names on it.
+ * A pin on any stretch of a street with that name is on it.
+ */
+export interface ZoomCity {
+  /** Short id: the prefix of its streets' names in the street data ("wpg:Portage Avenue") and the name of the client's file of them. */
+  id: string;
+  name: string;
+  /** The map every round opens on: the city limits. */
+  view: GeoBox;
+  /** How fast points fall away with distance, and how close to a street counts as on it (about half a road's width, and a fingertip). */
+  scaleKm: number;
+  freeKm: number;
+}
+
+export const ZOOM_CITIES: Partial<Record<MapZoom, ZoomCity>> = {
+  winnipeg: { id: "wpg", name: "Winnipeg", view: { west: -97.35, south: 49.713, east: -96.956, north: 49.994 }, scaleKm: 1.5, freeKm: 0.03 },
+  brandon: { id: "bdn", name: "Brandon", view: { west: -100.0, south: 49.81, east: -99.86, north: 49.89 }, scaleKm: 0.8, freeKm: 0.03 },
+};

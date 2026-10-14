@@ -2,7 +2,7 @@
  * Every piece of UI text lives here, so translation can be added later (English only for now).
  * Functions are used where a string has a number or a name in it.
  */
-import { CODES, type CodesTeam, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, PATCH, PROBE, patchGridSize, type GameId, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type MapScoring, type MapTeamMode, type MapZoom, type ModeKey, type ModeLock, type ModeValue, type PatchGrid, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
+import { CODES, type CodesTeam, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, ZOOM_CITIES, PATCH, PROBE, patchGridSize, type GameId, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type MapPickedKind, type MapScoring, type MapTeamMode, type MapZoom, type ModeKey, type ModeLock, type ModeValue, type PatchGrid, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
 import type { FatalCode } from "./room-state.js";
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
@@ -157,6 +157,7 @@ export const S = {
       teamVote: "Off: a team votes on its pin, so how soon a pin came in doesn't count.",
       zoomSets: "Not used: the game is played where it is zoomed in.",
       zoomOwn: "Not used: the decks are of the whole world.",
+      streetsOnly: "Not used: a city's game asks for its streets, on a street map.",
     } satisfies Record<ModeLock, string>,
   },
 
@@ -249,13 +250,26 @@ export const S = {
     mapSpeedHint: (on: boolean) => (on ? `Up to ${MAP.speedBonus} more points for a quick pin.` : "Only how close the pin is counts. The clock still runs."),
     mapNoSpeed: "No speed bonus",
     mapZoomLabel: "Where",
-    mapZooms: { none: "The world", europe: "Europe", africa: "Africa", unitedStates: "United States", canada: "Canada", china: "China", russia: "Russia", australia: "Australia" } satisfies Record<MapZoom, string>,
+    mapZooms: {
+      none: "The world",
+      europe: "Europe",
+      africa: "Africa",
+      unitedStates: "United States",
+      canada: "Canada",
+      china: "China",
+      russia: "Russia",
+      australia: "Australia",
+      winnipeg: "Streets of Winnipeg",
+      brandon: "Streets of Brandon",
+    } satisfies Record<MapZoom, string>,
     mapZoomHint: (zoom: MapZoom) =>
       zoom === "none"
         ? "Places come from the continents chosen below."
         : zoom === "europe" || zoom === "africa"
           ? "The whole game is on this continent. The map opens on it, and a miss costs more."
-          : "The whole game is inside this country: its states or provinces, and its own cities, sights and natural features. The map shows their borders.",
+          : zoom === "winnipeg" || zoom === "brandon"
+            ? `Each place is a street of ${zoom === "winnipeg" ? "Winnipeg" : "Brandon"}, to find on a street map with no names on it. A pin anywhere on the street is on it. The names come out with the answer.`
+            : "The whole game is inside this country: its states or provinces, and its own cities, sights and natural features. The map shows their borders.",
     mapZoomKindsHint: "Inside one country, \"Countries\" means its states or provinces. People, dishes, animals, flags and capitals aren't asked for.",
     mapDifficultyLabel: "Difficulty",
     mapDifficulties: { mixed: "Mixed", easy: "Easy", medium: "Medium", hard: "Hard" } satisfies Record<MapDifficulty, string>,
@@ -305,7 +319,7 @@ export const S = {
     mapHints: "Hints over time",
     mapNoBorders: "No borders",
     mapKindsLabel: "What to find",
-    mapKinds: { country: "Countries", person: "Famous people", city: "Cities", event: "Events", building: "Buildings", capital: "Capitals", nature: "Nature", food: "Food and drink", animal: "Animals", flag: "Flags" } satisfies Record<MapKind, string>,
+    mapKinds: { country: "Countries", person: "Famous people", city: "Cities", event: "Events", building: "Buildings", capital: "Capitals", nature: "Nature", food: "Food and drink", animal: "Animals", flag: "Flags" } satisfies Record<MapPickedKind, string>,
     mapKindsHint: "A game takes these in turn. For a famous person, a dish or an animal, the pin goes on a country: where they were born, where it comes from, or where it lives.",
     mapContinentsLabel: "Continents",
     mapContinents: { africa: "Africa", asia: "Asia", europe: "Europe", northAmerica: "North America", southAmerica: "South America", oceania: "Oceania" } satisfies Record<MapContinent, string>,
@@ -936,6 +950,7 @@ export const S = {
       food: "Which country does this come from?",
       animal: "Which country does it live in?",
       flag: "Which country's flag is this?",
+      street: "Where is this street?",
     } satisfies Record<MapKind, string>,
     opensIn: (s: number) => `The map opens in ${s}`,
     tapHint: "Tap the map to drop your pin. Drag to move it around, pinch to zoom.",
@@ -949,7 +964,8 @@ export const S = {
     bigHint: "Find it on your phone",
     // the answer
     onIt: "On it",
-    km: (n: number) => `${n.toLocaleString("en")} km off`,
+    /** A distance off: in metres under a kilometre (a city's streets), to a tenth of a kilometre under ten, else whole. */
+    km: (n: number) => (n < 1 ? `${Math.round(n * 1000)} m off` : n < 10 && !Number.isInteger(n) ? `${n.toFixed(1)} km off` : `${Math.round(n).toLocaleString("en")} km off`),
     yourPin: (text: string, points: number) => `Your pin: ${text} · +${points}`,
     noPin: "You didn't drop a pin: no points.",
     noPins: "Nobody dropped a pin.",
@@ -1100,7 +1116,8 @@ export function settingsLabels(settings: Settings, game: GameId): string[] {
       if (settings.mapZoom !== "none") void 0;
       else if (settings.mapContinents.length === 1) labels.push(S.settings.mapContinents[settings.mapContinents[0]!]);
       else if (settings.mapContinents.length < MAP_CONTINENTS.length) labels.push(S.settings.mapSomeContinents(settings.mapContinents.length));
-      if (settings.mapKinds.length === 1) labels.push(S.settings.mapKinds[settings.mapKinds[0]!]);
+      if (ZOOM_CITIES[settings.mapZoom]) void 0;
+      else if (settings.mapKinds.length === 1) labels.push(S.settings.mapKinds[settings.mapKinds[0]!]);
       else if (settings.mapKinds.length < MAP_KINDS.length) labels.push(S.settings.mapSomeKinds(settings.mapKinds.length));
     }
   } else if (game === "patch") {

@@ -1,4 +1,5 @@
 import { MAP_NORTH, MAP_SOUTH, decodeCountries, distanceKm, project, unproject, type CountryShape, type GeoBox, type LatLon, type Topology } from "@dtg/protocol";
+import { drawCredit, drawStreetMap, drawStreetNames, loadStreetMap, streetBox, streetMapOf } from "./street-map.js";
 
 /**
  * The world map: country outlines and nothing else (no names, no provinces), on a canvas that pans and
@@ -10,6 +11,9 @@ import { MAP_NORTH, MAP_SOUTH, decodeCountries, distanceKm, project, unproject, 
  *
  * Once a round's answer is out the map turns into an atlas: country names, then lakes, rivers and cities,
  * each appearing as the map gets close enough for it to mean something.
+ *
+ * In a game on a city's streets the same map shows that city's streets instead (street-map.ts), and their
+ * names once the answer is out.
  */
 
 /* ------------------------------------------------------------------ the outlines */
@@ -364,6 +368,8 @@ export interface WorldMapOptions {
   borders?: boolean;
   /** A country's states or provinces to draw over it, by the zoom's id ("us"): the game is played inside that country. */
   regions?: string;
+  /** A city's streets to draw instead of the world, by its id ("wpg"): the game is played on them. `view` is then the city. */
+  city?: string;
 }
 
 export interface WorldMap {
@@ -373,7 +379,7 @@ export interface WorldMap {
   setPin(at: LatLon | null): void;
   /** When locked, taps no longer move the pin (panning and zooming still work). */
   setLocked(locked: boolean): void;
-  /** The answer and everyone's pins; the map then flies to the answer and the nearer pins, and names what is around it. */
+  /** The answer and everyone's pins; the map then flies to the answer and the nearer pins, and names what is around it. (On a city's map, `countries` are the answer's streets.) */
   showAnswer(answer: { lat: number; lon: number; countries: readonly string[] }, markers: readonly MapMarker[]): void;
   clearAnswer(): void;
   /** Pins to show without an answer (a team's own, while it votes on one); the map moves to fit them. */
@@ -394,6 +400,8 @@ const TOP = project(0, MAP_NORTH)[1];
 const BOTTOM = project(0, MAP_SOUTH)[1];
 /** The closest zoom: the whole world would be this many pixels across (about 100 km across a phone). */
 const MAX_K = 160_000;
+/** On a city's map: about a metre and a half to a pixel. */
+const CITY_MAX_K = 2 ** 24;
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 
 export function mountWorldMap(host: HTMLElement, opts: WorldMapOptions): WorldMap {
@@ -402,7 +410,8 @@ export function mountWorldMap(host: HTMLElement, opts: WorldMapOptions): WorldMa
   const canvas = document.createElement("canvas");
   canvas.className = "wm-canvas";
   canvas.setAttribute("role", "img");
-  canvas.setAttribute("aria-label", "World map");
+  const city = opts.city;
+  canvas.setAttribute("aria-label", city === undefined ? "World map" : "Street map");
   root.append(canvas);
   host.append(root);
   const ctx = canvas.getContext("2d")!;
@@ -429,10 +438,26 @@ export function mountWorldMap(host: HTMLElement, opts: WorldMapOptions): WorldMa
   let ready = false;
   let dead = false;
 
-  const minK = (): number => Math.min(w, h / (BOTTOM - TOP));
+  /** The zoom that just fits a box on screen. */
+  const fitK = (box: GeoBox): number => {
+    const [x0, y0] = project(box.west, box.north);
+    const [x1, y1] = project(box.east, box.south);
+    return Math.min(w / Math.max(1e-9, x1 - x0), h / Math.max(1e-9, y1 - y0));
+  };
+  /** On a city's map: the city, which the map can't be zoomed out or dragged far beyond. */
+  const cityBox = opts.view;
+  const minK = (): number => (city === undefined ? Math.min(w, h / (BOTTOM - TOP)) : fitK(cityBox) * 0.6);
+  const maxK = city === undefined ? MAX_K : CITY_MAX_K;
   /** Keeps the map from being dragged off screen. */
   function settle(): void {
-    k = clamp(k, minK(), MAX_K);
+    k = clamp(k, minK(), maxK);
+    if (city !== undefined) {
+      const [x0, y0] = project(cityBox.west, cityBox.north);
+      const [x1, y1] = project(cityBox.east, cityBox.south);
+      cx = clamp(cx, x0, x1);
+      cy = clamp(cy, y0, y1);
+      return;
+    }
     const halfW = w / 2 / k;
     const halfH = h / 2 / k;
     cx = halfW >= 0.5 ? 0.5 : clamp(cx, halfW, 1 - halfW);
@@ -449,7 +474,7 @@ export function mountWorldMap(host: HTMLElement, opts: WorldMapOptions): WorldMa
   function fit(box: GeoBox): { cx: number; cy: number; k: number } {
     const [x0, y0] = project(box.west, box.north);
     const [x1, y1] = project(box.east, box.south);
-    const kk = clamp(Math.min(w / Math.max(1e-9, x1 - x0), h / Math.max(1e-9, y1 - y0)) * 0.92, minK(), MAX_K);
+    const kk = clamp(Math.min(w / Math.max(1e-9, x1 - x0), h / Math.max(1e-9, y1 - y0)) * 0.92, minK(), maxK);
     return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, k: kk };
   }
 
@@ -472,6 +497,7 @@ export function mountWorldMap(host: HTMLElement, opts: WorldMapOptions): WorldMa
 
   function draw(): void {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (city !== undefined) return drawCity(city);
     ctx.fillStyle = OCEAN;
     ctx.fillRect(0, 0, w, h);
     const level = levelForZoom();
@@ -538,6 +564,33 @@ export function mountWorldMap(host: HTMLElement, opts: WorldMapOptions): WorldMa
     ctx.restore();
     if (answer) drawNames(vx0, vy0, vx1, vy1);
     drawMarks();
+  }
+
+  /** A city's streets, and their names once the answer is out. */
+  function drawCity(id: string): void {
+    const streets = streetMapOf(id);
+    if (!streets) {
+      ctx.fillStyle = "#d3ccb8";
+      ctx.fillRect(0, 0, w, h);
+      void loadStreetMap(id).then(schedule, () => undefined);
+      return;
+    }
+    if (!ready) {
+      ready = true;
+      opts.onReady?.();
+    }
+    const view = { cx, cy, k, w, h };
+    drawStreetMap(ctx, streets, view, answer?.countries ?? []);
+    if (answer) {
+      // Names keep clear of the pins.
+      const taken: [number, number, number, number][] = markers.map((m) => {
+        const [mx, my] = toScreen(m.lat, m.lon);
+        return [mx - 13, my - 13, mx + 13, my + 13];
+      });
+      drawStreetNames(ctx, streets, view, answer.countries, taken);
+    }
+    drawMarks();
+    drawCredit(ctx, view);
   }
 
   /** The names on the map once the answer is out: countries first, then cities and rivers, each only where there is room. */
@@ -824,7 +877,8 @@ export function mountWorldMap(host: HTMLElement, opts: WorldMapOptions): WorldMa
     stop();
     wanted = box;
     const to = fit(box);
-    const broad = Math.max(k, Math.min(w, h * 1.4) / BROAD);
+    // On a city's map, the whole city is far enough out to see where in it the answer is.
+    const broad = Math.max(k, city === undefined ? Math.min(w, h * 1.4) / BROAD : fitK(cityBox));
     // Little or no zooming in to do (a big country, or the map is close in already): one move.
     if (to.k < broad * 1.5) return glide(to.cx, to.cy, to.k, 1500);
     // The zoom takes as long as it is deep: an even pace, slow enough to read the names as they come up.
@@ -867,7 +921,7 @@ export function mountWorldMap(host: HTMLElement, opts: WorldMapOptions): WorldMa
     const before = (sx - w / 2) / k;
     const beforeY = (sy - h / 2) / k;
     stop();
-    const next = clamp(k * factor, minK(), MAX_K);
+    const next = clamp(k * factor, minK(), maxK);
     cx += before - (sx - w / 2) / next;
     cy += beforeY - (sy - h / 2) / next;
     k = next;
@@ -967,7 +1021,32 @@ export function mountWorldMap(host: HTMLElement, opts: WorldMapOptions): WorldMa
   observer.observe(root);
   cleanup.push(() => observer.disconnect());
   resize();
-  void loadLevel(0).then(schedule, () => undefined);
+  if (city === undefined) void loadLevel(0).then(schedule, () => undefined);
+
+  /** On a city's map: flies to the answer's street (all of it) and the nearer pins. */
+  function showStreet(a: { lat: number; lon: number; countries: readonly string[] }, list: readonly MapMarker[]): void {
+    const streets = streetMapOf(city!);
+    if (!streets) {
+      void loadStreetMap(city!).then(() => (dead || answer !== a ? undefined : showStreet(a, list)), () => undefined);
+      return;
+    }
+    const box: GeoBox = streetBox(streets, a.countries) ?? { west: a.lon - 0.004, east: a.lon + 0.004, south: a.lat - 0.0025, north: a.lat + 0.0025 };
+    const near = [...list].sort((p, q) => distanceKm(p, a) - distanceKm(q, a)).slice(0, Math.ceil(list.length / 2));
+    for (const m of near) {
+      box.west = Math.min(box.west, m.lon);
+      box.east = Math.max(box.east, m.lon);
+      box.south = Math.min(box.south, m.lat);
+      box.north = Math.max(box.north, m.lat);
+    }
+    // Room around it, and never closer than a few blocks: close enough for the side streets' names, with some of them in view.
+    const padX = Math.max(0.006, (box.east - box.west) * 0.12);
+    const padY = Math.max(0.004, (box.north - box.south) * 0.12);
+    const dest: GeoBox = { west: box.west - padX, east: box.east + padX, south: box.south - padY, north: box.north + padY };
+    const key = JSON.stringify(dest);
+    if (key === flown) return schedule();
+    flown = key;
+    flyTo(dest);
+  }
 
   return {
     setView: (box, ms = 0) => moveTo(box, ms),
@@ -981,6 +1060,7 @@ export function mountWorldMap(host: HTMLElement, opts: WorldMapOptions): WorldMa
     showAnswer(a, list) {
       answer = a;
       markers = list;
+      if (city !== undefined) return showStreet(a, list);
       if (!features) void loadFeatures().then(schedule, () => undefined);
       // A country's place on the map comes from its outline: wait for the outlines if this is the first thing asked of the map.
       if (!loaded[0] && a.countries.length > 0) {
@@ -1018,9 +1098,9 @@ export function mountWorldMap(host: HTMLElement, opts: WorldMapOptions): WorldMa
       markers = list;
       if (list.length === 0) return schedule();
       const box: GeoBox = { west: Math.min(...list.map((m) => m.lon)), east: Math.max(...list.map((m) => m.lon)), south: Math.min(...list.map((m) => m.lat)), north: Math.max(...list.map((m) => m.lat)) };
-      // Room around the pins, and never closer than a small country's width.
-      const padX = Math.max(4, (box.east - box.west) * 0.25);
-      const padY = Math.max(3, (box.north - box.south) * 0.25);
+      // Room around the pins, and never closer than a small country's width (on a city's map, a few blocks').
+      const padX = Math.max(city === undefined ? 4 : 0.008, (box.east - box.west) * 0.25);
+      const padY = Math.max(city === undefined ? 3 : 0.005, (box.north - box.south) * 0.25);
       moveTo({ west: Math.max(-180, box.west - padX), east: Math.min(180, box.east + padX), south: Math.max(MAP_SOUTH, box.south - padY), north: Math.min(MAP_NORTH, box.north + padY) }, ms);
     },
     clearAnswer() {
@@ -1039,8 +1119,12 @@ export function mountWorldMap(host: HTMLElement, opts: WorldMapOptions): WorldMa
   };
 }
 
-/** Starts fetching the outlines for the whole-world view, so the map is there the moment it opens, and what the answer adds to it. */
-export function preloadWorldMap(): void {
+/** Starts fetching the outlines for the whole-world view (or a city's streets), so the map is there the moment it opens, and what the answer adds to it. */
+export function preloadWorldMap(city?: string): void {
+  if (city !== undefined) {
+    void loadStreetMap(city).catch(() => undefined);
+    return;
+  }
   void loadLevel(0).catch(() => undefined);
   void loadFeatures().catch(() => undefined);
 }

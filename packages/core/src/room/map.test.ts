@@ -1,4 +1,4 @@
-import { FLAG_CODES, FLAG_TWINS, MAP, MAP_CONTINENTS, MAP_DECKS, MAP_KINDS, MAP_VIEWS, ZOOM_COUNTRIES, ZOOM_KINDS, dealTeams, distanceKm, insideCountry, mainBox, mapPoints, nearestOnCountry, project, unproject, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type MapScoring, type MapTeamMode, type MapZoom } from "@dtg/protocol";
+import { FLAG_CODES, FLAG_TWINS, MAP, MAP_CONTINENTS, MAP_DECKS, MAP_KINDS, MAP_VIEWS, ZOOM_CITIES, ZOOM_COUNTRIES, ZOOM_KINDS, dealTeams, distanceKm, insideCountry, mainBox, mapPoints, nearestOnCountry, project, unproject, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type MapScoring, type MapTeamMode, type MapZoom } from "@dtg/protocol";
 import { describe, expect, it } from "vitest";
 import { COUNTRIES, countryOf, shapeOf } from "../lib/geo/countries.js";
 import { BUILDINGS, CITIES, EVENTS, PEOPLE } from "../lib/geo/places.js";
@@ -8,14 +8,16 @@ import { DECKS } from "../lib/geo/decks.js";
 import { LEVEL_LISTS } from "../lib/geo/difficulty.js";
 import { allQuestions, dealQuestions, deckQuestions, questionsOf, zoomQuestionsOf } from "../lib/geo/questions.js";
 import { regionShapes, regionsOf } from "../lib/geo/regions.js";
+import { streetQuestionsOf, streetShapeOf } from "../lib/geo/streets.js";
 import { ZOOM_PLACES } from "../lib/geo/zoom-places.js";
 import { createRng } from "../shared/rng.js";
+import { mapBotMove } from "./map-bot.js";
 import { Harness } from "../testing/harness.js";
 
 const THREE = ["a", "b", "c"];
 
 /** A room that has voted for Pinpoint and started it: the first place is up. */
-function game(names: string[] = THREE, settings: { mapRounds?: number; mapKinds?: MapKind[]; mapContinents?: MapContinent[]; mapPauseSeconds?: number; mapSpeedBonus?: boolean; mapDifficulty?: MapDifficulty; mapDeck?: MapDeck; mapScoring?: MapScoring; mapElimination?: boolean; mapHints?: boolean; mapTeams?: MapTeamMode; mapTeamCount?: number; mapTeamSeed?: number; mapZoom?: MapZoom } = {}, seed = 3): Harness {
+function game(names: string[] = THREE, settings: { mapRounds?: number; mapKinds?: MapKind[]; mapContinents?: MapContinent[]; mapPauseSeconds?: number; mapSpeedBonus?: boolean; mapDifficulty?: MapDifficulty; mapDeck?: MapDeck; mapScoring?: MapScoring; mapElimination?: boolean; mapHints?: boolean; mapTeams?: MapTeamMode; mapTeamCount?: number; mapTeamSeed?: number; mapZoom?: MapZoom; mapBorders?: boolean } = {}, seed = 3): Harness {
   const h = new Harness(seed);
   for (const n of names) h.join(n);
   h.send(names[0]!, { type: "updateSettings", settings: { mapRounds: 3, ...settings } });
@@ -918,5 +920,74 @@ describe("zooming in on a country", () => {
     expect(cluesOf(texas)).toEqual([{ title: "A state of the United States", detail: null, image: null }, { title: "A state of the United States", detail: "Its name starts with T", image: null }, { title: "Texas", detail: null, image: null }]);
     const banff = zoomQuestionsOf(ZOOM_COUNTRIES.canada!, "city").find((x) => x.title === "Banff")!;
     expect(cluesOf(banff).map((c) => [c.title, c.detail])).toEqual([["A city in Canada", null], ["A city in Canada", "Its name starts with B"], ["Banff", null]]);
+  });
+});
+
+describe("the streets of a city", () => {
+  const cities = Object.entries(ZOOM_CITIES) as [MapZoom, NonNullable<(typeof ZOOM_CITIES)[MapZoom]>][];
+
+  it("has enough streets of every difficulty for the longest game, each once, on the city's map", () => {
+    expect(cities.map(([z]) => z).sort()).toEqual(["brandon", "winnipeg"]);
+    for (const [, city] of cities) {
+      const all = streetQuestionsOf(city);
+      expect(new Set(all.map((x) => x.title)).size, city.id).toBe(all.length);
+      for (const level of [1, 2, 3]) expect(all.filter((x) => x.level === level).length, `${city.id} level ${level}`).toBeGreaterThanOrEqual(MAP.maxRounds);
+      for (const x of all) {
+        expect(x).toMatchObject({ kind: "street", answer: x.title, countries: [`${city.id}:${x.title}`], local: `A street in ${city.name}` });
+        // Its middle is on the street, and on the map the game opens on.
+        expect(nearestOnCountry(streetShapeOf(x.countries[0]!)!, x).km, x.title).toBeLessThan(0.01);
+        expect(x.lon >= city.view.west - 0.02 && x.lon <= city.view.east + 0.02 && x.lat >= city.view.south - 0.02 && x.lat <= city.view.north + 0.02, x.title).toBe(true);
+      }
+    }
+    const wpg = streetQuestionsOf(ZOOM_CITIES.winnipeg!);
+    expect(wpg.find((x) => x.title === "Portage Avenue")?.level).toBe(1);
+    expect(streetQuestionsOf(ZOOM_CITIES.brandon!).find((x) => x.title === "18th Street")?.level).toBe(1);
+    // Numbered highways aren't street names anyone is asked for.
+    expect(wpg.filter((x) => /^(Provincial|Highway|Road \d)/.test(x.title)).map((x) => x.title)).toEqual([]);
+  });
+
+  it("plays on the city's own map and scale, asking only for its streets", () => {
+    const h = game(THREE, { mapZoom: "winnipeg", mapRounds: 20, mapKinds: ["flag"], mapContinents: ["asia"], mapDeck: "sport", mapBorders: false });
+    const city = ZOOM_CITIES.winnipeg!;
+    expect(g(h)).toMatchObject({ view: city.view, scaleKm: city.scaleKm, freeKm: city.freeKm });
+    expect(g(h).deck).toHaveLength(20);
+    expect(g(h).deck.every((x) => x.kind === "street" && x.countries[0]!.startsWith("wpg:"))).toBe(true);
+    expect(h.last("a", "roomUpdate")!.settings).toMatchObject({ mapZoom: "winnipeg", mapDeck: "none" });
+    expect(h.last("a", "mapRound")!.prompt).toMatchObject({ kind: "street", title: q(h).title, ask: null });
+    // Easy is the main roads.
+    const easy = game(THREE, { mapZoom: "brandon", mapRounds: 10, mapDifficulty: "easy" });
+    expect(g(easy).deck.every((x) => x.level === 1)).toBe(true);
+  });
+
+  it("scores a pin by how far it is from the nearest stretch of the street, in metres", () => {
+    const h = game(THREE, { mapZoom: "brandon", mapPauseSeconds: 0, mapSpeedBonus: false });
+    const x = q(h);
+    const street = streetShapeOf(x.countries[0]!)!;
+    pin(h, "a", x.lat, x.lon);
+    pin(h, "b", x.lat + 0.004, x.lon); // about 450 m north of its middle
+    pin(h, "c", x.lat + 0.03, x.lon + 0.03); // a few kilometres off
+    const reveal = h.last("a", "mapReveal")!;
+    expect(reveal.answer).toMatchObject({ name: x.title, countries: x.countries });
+    const of = (n: string) => reveal.guesses.find((y) => y.player === id(h, n))!;
+    expect(of("a")).toMatchObject({ km: 0, points: MAP.points });
+    const b = nearestOnCountry(street, { lat: x.lat + 0.004, lon: x.lon });
+    expect(of("b").km).toBe(b.km <= 0.03 ? 0 : Math.round(b.km * 100) / 100);
+    expect(of("b").km).toBeLessThan(0.5);
+    // Measured to the street, not to the middle of it.
+    expect(nearestOnCountry(street, of("b").to).km).toBeLessThan(0.001);
+    expect(of("b").points).toBe(mapPoints(b.km, ZOOM_CITIES.brandon!.scaleKm, 0, 1, 0.03).distance);
+    expect(of("c").points).toBeLessThan(of("b").points);
+    expect(of("c").km).toBeGreaterThan(1);
+  });
+
+  it("gives clues that fit a city's game, and keeps its bots in town", () => {
+    const portage = streetQuestionsOf(ZOOM_CITIES.winnipeg!).find((x) => x.title === "Portage Avenue")!;
+    expect(cluesOf(portage).map((c) => [c.title, c.detail])).toEqual([["A street in Winnipeg", null], ["A street in Winnipeg", "Its name starts with P"], ["Portage Avenue", null]]);
+    const h = game(THREE, { mapZoom: "winnipeg", mapRounds: 10 });
+    for (let i = 0; i < 40; i++) {
+      const move = mapBotMove(h.state, h.state.players[1]!, createRng(i))!;
+      expect(move.type).toBe("mapGuess");
+      if (move.type === "mapGuess") expect(distanceKm(move, q(h))).toBeLessThan(6);
+    }
   });
 });

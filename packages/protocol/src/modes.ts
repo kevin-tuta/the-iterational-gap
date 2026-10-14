@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { GameId } from "./games.js";
-import { MAP, MAP_DECKS, MAP_DIFFICULTIES, MAP_SCORINGS, MAP_TEAM_MODES, MAP_ZOOMS } from "./map.js";
+import { MAP, MAP_DECKS, MAP_DIFFICULTIES, MAP_SCORINGS, MAP_TEAM_MODES, MAP_ZOOMS, ZOOM_CITIES } from "./map.js";
 import type { Settings } from "./settings.js";
 
 /**
@@ -62,7 +62,7 @@ export const isSwitch = (mode: Mode): boolean => typeof mode.values[0] === "bool
 export const modeOf = (game: GameId, key: ModeKey): Mode | undefined => GAME_MODES[game].find((m) => m.key === key);
 
 /** Why a setting can't be changed just now. */
-export const MODE_LOCKS = ["needsGrid", "gridDeals", "deckSets", "needsThree", "lastIn", "closestOnly", "cluesReward", "needsFour", "teamsPlay", "averageNeeds", "teamVote", "zoomSets", "zoomOwn"] as const;
+export const MODE_LOCKS = ["needsGrid", "gridDeals", "deckSets", "needsThree", "lastIn", "closestOnly", "cluesReward", "needsFour", "teamsPlay", "averageNeeds", "teamVote", "zoomSets", "zoomOwn", "streetsOnly"] as const;
 export type ModeLock = (typeof MODE_LOCKS)[number];
 
 /**
@@ -87,6 +87,9 @@ export const MODE_RULES: readonly ModeRule[] = [
   // whole world, so there is none in a game zoomed in on a continent or a country.
   { game: "map", key: "mapContinents", when: (s) => s.mapZoom !== "none", reason: "zoomSets" },
   { game: "map", key: "mapDeck", when: (s) => s.mapZoom !== "none", value: "none", reason: "zoomOwn" },
+  // A city's game asks for its streets, on a street map: there are no other kinds to pick, and no countries to draw borders between.
+  { game: "map", key: "mapKinds", when: (s) => ZOOM_CITIES[s.mapZoom] !== undefined, reason: "streetsOnly" },
+  { game: "map", key: "mapBorders", when: (s) => ZOOM_CITIES[s.mapZoom] !== undefined, reason: "streetsOnly" },
   // A preset deck is its own set of places: the host's kinds, continents and difficulty don't apply to it.
   ...(["mapKinds", "mapContinents", "mapDifficulty"] as const).map((key): ModeRule => ({ game: "map", key, when: (s) => s.mapDeck !== "none", reason: "deckSets" })),
   // Teams need two a side.

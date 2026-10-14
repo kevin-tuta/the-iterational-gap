@@ -35,6 +35,15 @@ describe("modes", () => {
     }
   });
 
+  it("locks the kinds and the borders in a game on a city's streets, and keeps the difficulty", () => {
+    for (const mapZoom of ["winnipeg", "brandon"] as const) {
+      const { settings, locked } = resolveModes("map", { ...DEFAULT_SETTINGS, mapDeck: "arts" as const, mapZoom }, 4);
+      expect(settings.mapDeck, mapZoom).toBe("none");
+      expect(locked).toMatchObject({ mapDeck: "zoomOwn", mapContinents: "zoomSets", mapKinds: "streetsOnly", mapBorders: "streetsOnly" });
+      expect(locked.mapDifficulty).toBeUndefined();
+    }
+  });
+
   it("works through Pinpoint's modes that clash, and gives each back when what locked it goes", () => {
     const all = { ...DEFAULT_SETTINGS, mapTeams: "vote" as const, mapElimination: true, mapScoring: "closest" as const, mapHints: true, mapSpeedBonus: true };
     // Teams play: elimination is off, so nothing it would lock is locked. Closest wins switches hints off, and the team vote the speed bonus.

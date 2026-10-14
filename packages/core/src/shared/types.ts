@@ -149,7 +149,7 @@ export interface MapQuestion {
 export interface MapGuess {
   lat: number;
   lon: number;
-  /** Whole kilometres off (0 when it counts as on the answer). */
+  /** Whole kilometres off (0 when it counts as on the answer); on a city's streets, to ten metres. */
   km: number;
   /** The spot the distance was measured to. */
   to: LatLon;
@@ -188,8 +188,9 @@ export interface MapState {
   picks: Record<PlayerId, PlayerId>;
   /** The round just scored, by team: its points, and whose pin counted when one pin does. */
   teamRound: { team: number; points: number; pin: PlayerId | null }[] | null;
-  /** How fast points fall away with distance, and the map every round opens on, for the continents in play. */
+  /** How fast points fall away with distance, how close counts as on the answer, and the map every round opens on, for where the game is played. */
   scaleKm: number;
+  freeKm: number;
   view: GeoBox;
   deck: MapQuestion[];
   /** Players in the current round (those who leave are taken out). */
