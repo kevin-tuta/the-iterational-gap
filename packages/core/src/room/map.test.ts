@@ -1,4 +1,4 @@
-import { FLAG_CODES, FLAG_TWINS, MAP, MAP_CONTINENTS, MAP_DECKS, MAP_KINDS, MAP_VIEWS, ZOOM_COUNTRIES, ZOOM_KINDS, dealTeams, distanceKm, insideCountry, mapPoints, nearestOnCountry, project, unproject, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type MapScoring, type MapTeamMode, type MapZoom } from "@dtg/protocol";
+import { FLAG_CODES, FLAG_TWINS, MAP, MAP_CONTINENTS, MAP_DECKS, MAP_KINDS, MAP_VIEWS, ZOOM_COUNTRIES, ZOOM_KINDS, dealTeams, distanceKm, insideCountry, mainBox, mapPoints, nearestOnCountry, project, unproject, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type MapScoring, type MapTeamMode, type MapZoom } from "@dtg/protocol";
 import { describe, expect, it } from "vitest";
 import { COUNTRIES, countryOf, shapeOf } from "../lib/geo/countries.js";
 import { BUILDINGS, CITIES, EVENTS, PEOPLE } from "../lib/geo/places.js";
@@ -153,7 +153,8 @@ describe("the places", () => {
     expect(pavlova).toMatchObject({ answer: "Australia or New Zealand", countries: ["Australia", "New Zealand"], continents: ["oceania"], detail: "Meringue topped with cream and fruit" });
     expect(questionsOf("food").find((x) => x.title === "Kava")!.answer).toBe("Fiji, Vanuatu, Tonga and 1 more");
     const cassowary = questionsOf("animal").find((x) => x.title === "Southern cassowary")!;
-    expect(cassowary.continents).toEqual(["oceania", "asia"]);
+    // Two of its three countries are in Oceania, so that is where it is asked for; a pin in Indonesia still counts.
+    expect(cassowary.continents).toEqual(["oceania"]);
     expect(questionsOf("animal").find((x) => x.title === "Giant panda")!).toMatchObject({ answer: "China", countries: ["China"] });
   });
 
@@ -862,6 +863,46 @@ describe("zooming in on a country", () => {
     expect(g(h).view).toEqual(MAP_VIEWS.europe);
     expect(g(h).scaleKm).toBe(MAP.scaleKm.europe);
     expect(g(h).deck.every((x) => x.continents.includes("europe"))).toBe(true);
+  });
+
+  it("plays no preset deck zoomed in on a continent: the decks are of the whole world", () => {
+    for (const deck of ["ancient", "battles", "science"] as const) {
+      const h = game(THREE, { mapZoom: "europe", mapDeck: deck, mapRounds: 10 });
+      expect(g(h).view).toEqual(MAP_VIEWS.europe);
+      expect(g(h).deck).toHaveLength(10);
+      expect(g(h).deck.filter((x) => !x.continents.includes("europe")).map((x) => x.title), deck).toEqual([]);
+    }
+    const dealt = dealQuestions(20, { kinds: MAP_KINDS, continents: ["africa"], deck: "arts", zoom: "africa" }, createRng(5));
+    expect(dealt.filter((x) => !x.continents.includes("africa")).map((x) => x.title)).toEqual([]);
+  });
+
+  it("asks, in a game on one continent, only for what is on that continent's map", () => {
+    const inView = (box: (typeof MAP_VIEWS)[MapContinent], lat: number, lon: number): boolean => lon >= box.west && lon <= box.east && lat >= box.south && lat <= box.north;
+    // East of the date line, where the map ends: these three are on the far side of it from the rest of Oceania.
+    const farSide = ["Kiribati", "Samoa", "Tonga"];
+    const off: string[] = [];
+    for (const c of MAP_CONTINENTS) {
+      const box = MAP_VIEWS[c];
+      for (const x of dealQuestions(5000, { kinds: MAP_KINDS, continents: [c] }, createRng(1))) {
+        if (x.countries.length === 0) {
+          if (!inView(box, x.lat, x.lon) && !farSide.some((f) => x.answer.includes(f))) off.push(`${c}: ${x.title} is off the map`);
+          continue;
+        }
+        // Most of the countries that count are on this continent (all of them, for a flag), and one at least can be seen.
+        const here = x.countries.filter((n) => countryOf(n)!.continents.includes(c));
+        if (here.length * 2 < x.countries.length || (x.kind === "flag" && here.length < x.countries.length)) off.push(`${c}: ${x.title} is mostly elsewhere (${x.answer})`);
+        const seen = here.some((n) => {
+          const m = mainBox(shapeOf(n)!);
+          return m.west <= box.east && m.east >= box.west && m.south <= box.north && m.north >= box.south;
+        });
+        if (!seen && !here.every((n) => farSide.includes(n))) off.push(`${c}: none of ${x.answer} is on the map`);
+      }
+    }
+    expect(off).toEqual([]);
+    // A flag two countries fly is, on one's continent, that country's.
+    const romania = dealQuestions(5000, { kinds: ["flag"], continents: ["europe"] }, createRng(1)).find((x) => x.countries.includes("Romania"))!;
+    expect(romania).toMatchObject({ countries: ["Romania"], answer: "Romania", continents: ["europe"] });
+    expect(questionsOf("animal").find((x) => x.title === "Snow leopard")!.continents).toEqual(["asia"]);
   });
 
   it("gives clues that fit a game inside one country", () => {

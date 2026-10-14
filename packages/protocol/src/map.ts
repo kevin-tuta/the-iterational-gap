@@ -94,9 +94,9 @@ export const MAP = {
 
 /** The map each continent's rounds open on (the whole map when more than one is in play). */
 export const MAP_VIEWS: Record<MapContinent | "world", GeoBox> = {
-  world: { west: -170, south: -56, east: 180, north: 78 },
-  africa: { west: -22, south: -37, east: 54, north: 39 },
-  asia: { west: 24, south: -12, east: 150, north: 62 },
+  world: { west: -180, south: -56, east: 180, north: 78 },
+  africa: { west: -27, south: -37, east: 60, north: 39 },
+  asia: { west: 24, south: -12, east: 165, north: 62 },
   europe: { west: -26, south: 33, east: 48, north: 72 },
   northAmerica: { west: -170, south: 5, east: -50, north: 75 },
   southAmerica: { west: -93, south: -57, east: -30, north: 15 },

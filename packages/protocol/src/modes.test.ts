@@ -25,6 +25,16 @@ describe("modes", () => {
     expect(resolveModes("map", { ...host, mapDeck: "none" }, 4).locked).toEqual({});
   });
 
+  it("switches Pinpoint's preset deck off in a game zoomed in anywhere, and locks nothing on the deck's account", () => {
+    for (const mapZoom of ["europe", "africa", "canada"] as const) {
+      const { settings, locked } = resolveModes("map", { ...DEFAULT_SETTINGS, mapDeck: "ancient" as const, mapZoom }, 4);
+      expect(settings.mapDeck, mapZoom).toBe("none");
+      expect(locked).toMatchObject({ mapDeck: "zoomOwn", mapContinents: "zoomSets" });
+      expect(locked.mapKinds).toBeUndefined();
+      expect(locked.mapDifficulty).toBeUndefined();
+    }
+  });
+
   it("works through Pinpoint's modes that clash, and gives each back when what locked it goes", () => {
     const all = { ...DEFAULT_SETTINGS, mapTeams: "vote" as const, mapElimination: true, mapScoring: "closest" as const, mapHints: true, mapSpeedBonus: true };
     // Teams play: elimination is off, so nothing it would lock is locked. Closest wins switches hints off, and the team vote the speed bonus.

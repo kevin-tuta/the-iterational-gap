@@ -158,7 +158,7 @@ export const EVENTS: readonly Happening[] = [
   ["Gandhi's Salt March reaches the sea", "1930", "India", 20.95, 72.9], ["The Bhopal gas disaster", "1984", "India", 23.281, 77.41],
   ["The first ascent of Mount Everest", "1953", "Nepal", 27.988, 86.925], ["The Mongol sack of Baghdad", "1258", "Iraq", 33.34, 44.4],
   ["The Tunguska explosion", "1908", "Russia", 60.886, 101.894, "asia"], ["The launch of Sputnik", "1957", "Kazakhstan", 45.92, 63.342],
-  ["The signing of the Korean armistice", "1953", "South Korea", 37.956, 126.677],
+  ["The signing of the Korean armistice", "1953", "North Korea", 37.961, 126.665],
   // Africa
   ["Nelson Mandela walks free from prison", "1990", "South Africa", -33.73, 18.99], ["The Battle of Isandlwana", "1879", "South Africa", -28.359, 30.652],
   ["The Soweto uprising", "1976", "South Africa", -26.24, 27.91], ["The first human heart transplant", "1967", "South Africa", -33.941, 18.462],

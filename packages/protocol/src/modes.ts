@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { GameId } from "./games.js";
-import { MAP, MAP_DECKS, MAP_DIFFICULTIES, MAP_SCORINGS, MAP_TEAM_MODES, MAP_ZOOMS, ZOOM_COUNTRIES } from "./map.js";
+import { MAP, MAP_DECKS, MAP_DIFFICULTIES, MAP_SCORINGS, MAP_TEAM_MODES, MAP_ZOOMS } from "./map.js";
 import type { Settings } from "./settings.js";
 
 /**
@@ -84,9 +84,9 @@ export const MODE_RULES: readonly ModeRule[] = [
   // With a grid the room deals the words: nobody picks a category.
   { game: "imposter", key: "imposterCategories", when: (s) => s.imposterSource === "grid", reason: "gridDeals" },
   // A zoom says where the game is played, so the continents aren't the host's to pick. And the preset decks are of the
-  // whole world, so there is none inside one country.
+  // whole world, so there is none in a game zoomed in on a continent or a country.
   { game: "map", key: "mapContinents", when: (s) => s.mapZoom !== "none", reason: "zoomSets" },
-  { game: "map", key: "mapDeck", when: (s) => ZOOM_COUNTRIES[s.mapZoom] !== undefined, value: "none", reason: "zoomOwn" },
+  { game: "map", key: "mapDeck", when: (s) => s.mapZoom !== "none", value: "none", reason: "zoomOwn" },
   // A preset deck is its own set of places: the host's kinds, continents and difficulty don't apply to it.
   ...(["mapKinds", "mapContinents", "mapDifficulty"] as const).map((key): ModeRule => ({ game: "map", key, when: (s) => s.mapDeck !== "none", reason: "deckSets" })),
   // Teams need two a side.

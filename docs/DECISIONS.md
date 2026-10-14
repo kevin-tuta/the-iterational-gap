@@ -768,7 +768,7 @@ asked for under the kind "country" with their own wording ("Where is this state?
 `ask`), and spots inside it: the world lists' places that are in the country, plus a deeper list of its own
 (`lib/geo/zoom-places.ts`). People, dishes, animals, flags and capitals have no questions there; if the
 host's kinds leave nothing a country has, all of its kinds are used. Preset decks are of the whole world,
-so a rule switches them off. Clues, with hints over time, are what it is, then its first letter, then the name.
+so a rule switches them off in any zoomed game, a continent's as well as a country's. Clues, with hints over time, are what it is, then its first letter, then the name.
 
 **The outlines** are Natural Earth's 1:50m states and provinces (public domain), which cover these five
 countries among nine. `scripts/build-region-data.mjs` turns the GeoJSON (not kept in the repository) into

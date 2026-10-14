@@ -67,9 +67,20 @@ const thing = (kind: MapKind, t: Thing): MapQuestion => ({
   image: null,
   level: levelOf(kind, t[0]),
   ...centreOf(t[2][0]!),
-  continents: [...new Set(t[2].flatMap((c) => continentsOf(c)))],
+  continents: homeContinents(t[2]),
   weight: 1,
 });
+
+/**
+ * The continents a dish or an animal of several countries is asked for on: those that hold at least half
+ * of its countries. So the snow leopard, with one of its twelve countries in Europe, isn't asked for in a
+ * game on Europe, where the answer would be a list of countries that aren't on the map.
+ */
+function homeContinents(countries: readonly string[]): MapContinent[] {
+  const count = new Map<MapContinent, number>();
+  for (const c of countries) for (const k of continentsOf(c)) count.set(k, (count.get(k) ?? 0) + 1);
+  return [...count].filter(([, n]) => n * 2 >= countries.length).map(([k]) => k);
+}
 
 /** A flag for every country that has one here; flags that look alike are one question, and either country counts. */
 function flags(): MapQuestion[] {
@@ -176,7 +187,17 @@ function poolsFor(opts: DealOptions): Map<MapKind, MapQuestion[]> {
   }
   const continent = ZOOM_CONTINENTS[opts.zoom ?? "none"];
   const continents = continent ? [continent] : opts.continents;
-  return new Map(opts.kinds.map((k) => [k, questionsOf(k).filter((q) => q.continents.some((c) => continents.includes(c)))]));
+  return new Map(opts.kinds.map((k) => [k, questionsOf(k).filter((q) => q.continents.some((c) => continents.includes(c))).map((q) => (q.kind === "flag" ? flagIn(q, continents) : q))]));
+}
+
+/**
+ * A flag two countries share (Chad's and Romania's), in a game on only one of their continents: the answer
+ * is the country that is in play, and the map goes to it rather than to both.
+ */
+function flagIn(q: MapQuestion, continents: readonly MapContinent[]): MapQuestion {
+  const here = q.countries.filter((c) => countryOf(c)?.continents.some((k) => continents.includes(k)));
+  if (here.length === 0 || here.length === q.countries.length) return q;
+  return { ...q, countries: here, answer: namesOf(here), ...centreOf(here[0]!), continents: q.continents.filter((k) => continents.includes(k)) };
 }
 
 /**
@@ -187,7 +208,8 @@ function poolsFor(opts: DealOptions): Map<MapKind, MapQuestion[]> {
  */
 export function dealQuestions(count: number, opts: DealOptions, rng: Rng): MapQuestion[] {
   const deck = opts.deck ?? "none";
-  if (deck !== "none") return deal(count, new Map([["deck", deckQuestions(deck)]]), rng);
+  // A deck is of the whole world, so it is not played zoomed in (the settings switch it off there; this is the same rule, kept here too).
+  if (deck !== "none" && (opts.zoom ?? "none") === "none") return deal(count, new Map([["deck", deckQuestions(deck)]]), rng);
   const inPlay = poolsFor(opts);
   const widenings = MAP_LEVELS[opts.difficulty ?? "mixed"];
   for (const levels of widenings) {
