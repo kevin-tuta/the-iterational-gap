@@ -244,7 +244,7 @@ async function play(phone: (typeof PHONES)[number], errors: string[]): Promise<v
   check(who, await eventually(async () => player in (state().map?.guesses ?? {})), "Pinpoint: the room has the pin");
   check(who, await eventually(async () => state().phase === "mapReveal" && (await p.locator(".map-guess").count()) === 4, 30_000), "Pinpoint: the answer shows all four pins");
   check(who, await fitsWidth(p), "Pinpoint: the answer is no wider than the screen");
-  await sleep(2200); // let the map finish moving to the answer
+  await sleep(6500); // let the map finish flying to the answer
   await shot("10-map-answer");
   await ctx.close();
 }

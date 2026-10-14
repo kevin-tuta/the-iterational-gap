@@ -786,6 +786,28 @@ Columbia and Jervis Bay (too small to pin), and Crimea and Sevastopol, which the
 **Not yet:** state capitals; and Russia's region borders stop at the date line, so the tip of Chukotka past
 180° shows as country only.
 
+## Pinpoint: the answer's flight, and an atlas once it is out (2026-10-13)
+
+**The map flies to the answer in two parts.** One move that pans and zooms together loses the viewer: a few
+frames in, the screen is a stretch of coast nobody can place. So the map first centres on the answer from
+far out (about a fifth of the world across the screen) and stays there half a second, then zooms in with
+the answer held in the middle, at an even pace (about 0.75 s for each halving of the view, 1.4 to 3.6 s).
+In both parts the target slides in a straight line across the screen, so it is never off it. An answer
+that needs little zooming (a big country) gets one move. The same answer told to the map twice (a name
+changes mid-reveal) doesn't start the flight again.
+
+**Once the answer is out, the map has names on it** (`drawNames` in `world-map.ts`); before that it stays
+blank, as the game needs. Country names come first, largest first, each when its country is big enough on
+screen to hold it; a country that fills the screen is named in the part that shows. Then lakes, rivers and
+cities come in by rank as the zoom passes each one's threshold, fading in, and a name is only drawn where
+it overlaps nothing already placed (the answer's star and the pins are placed first). In a game zoomed in
+on a country, its states and provinces are named as well.
+
+**The data** is Natural Earth's 1:50m rivers, lakes and populated places (public domain).
+`scripts/build-feature-data.mjs` turns the GeoJSON (not kept in the repository) into
+`public/map/features.json` (about 580 KB, 210 KB over the wire): 347 rivers, 411 lakes, 1,210 cities. It
+is fetched while the first pin is being placed. Country names are the outline data's own.
+
 ## Pinpoint: teams (2026-10-13)
 
 `mapTeams` is a mode with four values: off, nearest pin, average, vote on a pin. Everyone still drops their

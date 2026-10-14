@@ -7,6 +7,9 @@ import { MAP_NORTH, MAP_SOUTH, decodeCountries, distanceKm, project, unproject, 
  * The outlines come in three levels of detail, loaded as they are needed: a light one for the whole
  * world, a middle one, and a detailed one that keeps coasts and borders sharp when zoomed right in.
  * Only what is on screen is drawn.
+ *
+ * Once a round's answer is out the map turns into an atlas: country names, then lakes, rivers and cities,
+ * each appearing as the map gets close enough for it to mean something.
  */
 
 /* ------------------------------------------------------------------ the outlines */
@@ -141,6 +144,201 @@ function pathOf(piece: Piece): Path2D {
   return p;
 }
 
+/* ------------------------------------------------------------------ rivers, lakes and cities */
+
+/** What the map adds once the answer is out. Everything is in map units. */
+interface River {
+  name: string;
+  /** 1 (the Amazon) to 6 (shown only close in). */
+  rank: number;
+  box: Piece["box"];
+  path: Path2D;
+  /** Where its name can go, one for each stretch: a point on the river and the way it runs there. */
+  anchors: { x: number; y: number; angle: number }[];
+}
+interface Lake {
+  name: string;
+  box: Piece["box"];
+  path: Path2D;
+}
+interface City {
+  name: string;
+  x: number;
+  y: number;
+  /** 0 (the largest) upwards; a capital counts as one more prominent than its size. */
+  rank: number;
+  capital: boolean;
+}
+interface Features {
+  rivers: River[];
+  lakes: Lake[];
+  cities: City[];
+}
+/** The file scripts/build-feature-data.mjs writes. */
+interface FeatureFile {
+  rivers: [name: string, rank: number, lines: number[][]][];
+  lakes: [name: string, rank: number, polygons: number[][][]][];
+  cities: [name: string, lat: number, lon: number, rank: number, capital: number][];
+}
+
+let features: Features | null = null;
+let featuresLoading: Promise<Features> | null = null;
+
+function toFeatures(file: FeatureFile): Features {
+  const grow = (box: Piece["box"], x: number, y: number): void => {
+    box[0] = Math.min(box[0], x);
+    box[1] = Math.min(box[1], y);
+    box[2] = Math.max(box[2], x);
+    box[3] = Math.max(box[3], y);
+  };
+  const rivers = file.rivers.map(([name, rank, lines]): River => {
+    const box: Piece["box"] = [1, 1, 0, 0];
+    const path = new Path2D();
+    const anchors: River["anchors"] = [];
+    for (const line of lines) {
+      const xy: number[] = [];
+      let length = 0;
+      for (let i = 0; i < line.length; i += 2) {
+        const [x, y] = project(line[i]!, line[i + 1]!);
+        if (i > 0) length += Math.hypot(x - xy[i - 2]!, y - xy[i - 1]!);
+        xy.push(x, y);
+        grow(box, x, y);
+        if (i === 0) path.moveTo(x, y);
+        else path.lineTo(x, y);
+      }
+      // The name sits halfway along the stretch, turned the way the river runs there (and never upside down).
+      let run = 0;
+      for (let i = 2; i < xy.length; i += 2) {
+        run += Math.hypot(xy[i]! - xy[i - 2]!, xy[i + 1]! - xy[i - 1]!);
+        if (run < length / 2) continue;
+        const a = Math.max(0, i - 4);
+        const b = Math.min(xy.length - 2, i + 4);
+        let angle = Math.atan2(xy[b + 1]! - xy[a + 1]!, xy[b]! - xy[a]!);
+        if (angle > Math.PI / 2) angle -= Math.PI;
+        if (angle < -Math.PI / 2) angle += Math.PI;
+        anchors.push({ x: xy[i]!, y: xy[i + 1]!, angle });
+        break;
+      }
+    }
+    return { name, rank, box, path, anchors };
+  });
+  const lakes = file.lakes.map(([name, , polygons]): Lake => {
+    const box: Piece["box"] = [1, 1, 0, 0];
+    const path = new Path2D();
+    for (const poly of polygons) {
+      poly.forEach((ring, r) => {
+        for (let i = 0; i < ring.length; i += 2) {
+          const [x, y] = project(ring[i]!, ring[i + 1]!);
+          if (r === 0) grow(box, x, y);
+          if (i === 0) path.moveTo(x, y);
+          else path.lineTo(x, y);
+        }
+        path.closePath();
+      });
+    }
+    return { name, box, path };
+  });
+  const cities = file.cities.map(([name, lat, lon, rank, capital]): City => {
+    const [x, y] = project(lon, lat);
+    return { name, x, y, rank: capital ? Math.max(0, rank - 1) : rank, capital: capital === 1 };
+  });
+  return { rivers, lakes, cities };
+}
+
+function loadFeatures(): Promise<Features> {
+  featuresLoading ??= fetch("/map/features.json")
+    .then((r) => {
+      if (!r.ok) throw new Error(`map data ${r.status}`);
+      return r.json() as Promise<FeatureFile>;
+    })
+    .then((file) => (features = toFeatures(file)))
+    .catch((e: unknown) => {
+      featuresLoading = null;
+      throw e;
+    });
+  return featuresLoading;
+}
+
+/** The zoom (pixels across the whole world) from which a river of each rank is drawn; its name comes in closer still. */
+const RIVER_FROM = [1400, 1400, 2400, 3800, 6000, 9000, 14_000];
+/** The same for a city of each rank (capitals count as one rank more prominent). */
+const CITY_FROM = [1300, 2300, 3800, 6500, 11_000, 16_000, 20_000];
+/** How visible something is that appears at zoom `from`: it fades in over the next third. */
+const shown = (k: number, from: number): number => clamp((k / from - 1) / 0.33, 0, 1);
+
+/* ------------------------------------------------------------------ names */
+
+/** Where a country's (or a state's) name goes: on its largest piece. */
+interface Label {
+  /** The name the outline data uses, and the one to show. */
+  name: string;
+  text: string;
+  /** The outline of the largest piece, and the box around it. */
+  ring: Float64Array;
+  box: Piece["box"];
+  x: number;
+  y: number;
+}
+const labelsFor = new WeakMap<Level, Label[]>();
+/** Names too long to sit on their country. */
+const SHORT: Record<string, string> = { "United States of America": "United States" };
+
+/** The widest stretch of a ring along the line at `y`, kept within lo…hi. */
+function widestSpan(ring: Float64Array, y: number, lo: number, hi: number): [number, number] | null {
+  const xs: number[] = [];
+  for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+    const y0 = ring[j + 1]!;
+    const y1 = ring[i + 1]!;
+    if (y0 > y !== y1 > y) xs.push(ring[j]! + ((y - y0) / (y1 - y0)) * (ring[i]! - ring[j]!));
+  }
+  xs.sort((a, b) => a - b);
+  let best: [number, number] | null = null;
+  for (let i = 0; i + 1 < xs.length; i += 2) {
+    const a = Math.max(xs[i]!, lo);
+    const b = Math.min(xs[i + 1]!, hi);
+    if (b - a > (best ? best[1] - best[0] : 0)) best = [a, b];
+  }
+  return best;
+}
+
+function labelsOf(level: Level): Label[] {
+  let out = labelsFor.get(level);
+  if (out) return out;
+  out = [];
+  for (const land of level) {
+    // The largest piece by area, and the height its weight sits at.
+    let best: Piece | null = null;
+    let bestArea = 0;
+    let bestY = 0;
+    for (const piece of land.pieces) {
+      const ring = piece.rings[0]!;
+      let area = 0;
+      let cy = 0;
+      for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+        const cross = ring[j]! * ring[i + 1]! - ring[i]! * ring[j + 1]!;
+        area += cross;
+        cy += (ring[j + 1]! + ring[i + 1]!) * cross;
+      }
+      if (Math.abs(area) > bestArea) {
+        best = piece;
+        bestArea = Math.abs(area);
+        bestY = cy / (3 * area);
+      }
+    }
+    if (!best) continue;
+    const ring = best.rings[0]!;
+    // The name goes in the middle of the widest stretch at that height, so it lands inside a country shaped like a horseshoe too.
+    const span = widestSpan(ring, bestY, -1, 2);
+    if (!span) continue;
+    // A state is filed under its country ("us:Texas").
+    out.push({ name: land.name, text: SHORT[land.name] ?? land.name.replace(/^[a-z]+:/, ""), ring, box: best.box, x: (span[0] + span[1]) / 2, y: bestY });
+  }
+  labelsFor.set(level, out);
+  return out;
+}
+
+const widths = new Map<string, number>();
+
 /* ------------------------------------------------------------------ the map */
 
 export interface MapMarker {
@@ -175,8 +373,8 @@ export interface WorldMap {
   setPin(at: LatLon | null): void;
   /** When locked, taps no longer move the pin (panning and zooming still work). */
   setLocked(locked: boolean): void;
-  /** The answer and everyone's pins; the map then moves to show the answer and the nearer pins. */
-  showAnswer(answer: { lat: number; lon: number; countries: readonly string[] }, markers: readonly MapMarker[], ms?: number): void;
+  /** The answer and everyone's pins; the map then flies to the answer and the nearer pins, and names what is around it. */
+  showAnswer(answer: { lat: number; lon: number; countries: readonly string[] }, markers: readonly MapMarker[]): void;
   clearAnswer(): void;
   /** Pins to show without an answer (a team's own, while it votes on one); the map moves to fit them. */
   showPins(markers: readonly MapMarker[], ms?: number): void;
@@ -187,6 +385,10 @@ const OCEAN = "#12202e";
 const LAND = "#e9e4d6";
 const BORDER = "#8d8a7c";
 const ANSWER = "#ff7a45";
+const RIVER = "#7aa6c8";
+const HALO = "rgba(233,228,214,.9)";
+/** When the map flies to an answer it first centres on it from this far out: this much of the world's width across the screen. */
+const BROAD = 0.2;
 /** Map units from the top of the map to its bottom edge. */
 const TOP = project(0, MAP_NORTH)[1];
 const BOTTOM = project(0, MAP_SOUTH)[1];
@@ -220,6 +422,10 @@ export function mountWorldMap(host: HTMLElement, opts: WorldMapOptions): WorldMa
   let markers: readonly MapMarker[] = [];
   let frame = 0;
   let tween = 0;
+  /** A pause between two parts of a move. */
+  let pause: ReturnType<typeof setTimeout> | undefined;
+  /** Where the map last flew to for an answer, so the same answer told twice doesn't start the flight again. */
+  let flown = "";
   let ready = false;
   let dead = false;
 
@@ -311,8 +517,187 @@ export function mountWorldMap(host: HTMLElement, opts: WorldMapOptions): WorldMa
       ctx.strokeStyle = "#b8431a";
       for (const path of lit) ctx.stroke(path);
     }
+    if (answer && features) {
+      const seen = (b: Piece["box"]): boolean => !(b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1);
+      ctx.fillStyle = OCEAN;
+      for (const lake of features.lakes) {
+        // A lake of a couple of pixels is only a smudge.
+        if (seen(lake.box) && (lake.box[2] - lake.box[0]) * k >= 3) ctx.fill(lake.path, "evenodd");
+      }
+      ctx.strokeStyle = RIVER;
+      ctx.lineCap = "round";
+      for (const river of features.rivers) {
+        const a = shown(k, RIVER_FROM[river.rank] ?? 14_000);
+        if (a <= 0 || !seen(river.box)) continue;
+        ctx.globalAlpha = a;
+        ctx.lineWidth = (river.rank <= 2 ? 1.8 : river.rank <= 4 ? 1.4 : 1.1) / k;
+        ctx.stroke(river.path);
+      }
+      ctx.globalAlpha = 1;
+    }
     ctx.restore();
+    if (answer) drawNames(vx0, vy0, vx1, vy1);
     drawMarks();
+  }
+
+  /** The names on the map once the answer is out: countries first, then cities and rivers, each only where there is room. */
+  function drawNames(vx0: number, vy0: number, vx1: number, vy1: number): void {
+    const taken: [number, number, number, number][] = [];
+    const free = (x0: number, y0: number, x1: number, y1: number): boolean => taken.every((t) => x1 < t[0] || x0 > t[2] || y1 < t[1] || y0 > t[3]);
+    const sx = (x: number): number => (x - cx) * k + w / 2;
+    const sy = (y: number): number => (y - cy) * k + h / 2;
+    const widthOf = (text: string): number => {
+      const key = `${ctx.font}|${text}`;
+      let v = widths.get(key);
+      if (v === undefined) widths.set(key, (v = ctx.measureText(text).width));
+      return v;
+    };
+    // Names keep clear of the answer's star and of the pins.
+    if (answer && answer.countries.length === 0) {
+      const [ax, ay] = toScreen(answer.lat, answer.lon);
+      taken.push([ax - 17, ay - 17, ax + 17, ay + 17]);
+    }
+    for (const m of markers) {
+      const [mx, my] = toScreen(m.lat, m.lon);
+      taken.push([mx - 13, my - 13, mx + 13, my + 13]);
+    }
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = HALO;
+    ctx.lineWidth = 3;
+
+    /** The names of countries, or of states (smaller, and not in capitals). */
+    const lands = (labels: readonly Label[], state: boolean): void => {
+      // The answer first, then the largest on screen, so a big country keeps its name when a small neighbour's would overlap it.
+      const list: { l: Label; size: number }[] = [];
+      for (const l of labels) {
+        const b = l.box;
+        if (b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1) continue;
+        const size = Math.sqrt((b[2] - b[0]) * (b[3] - b[1])) * k;
+        if (size >= 30) list.push({ l, size });
+      }
+      const first = (l: Label): number => (answer?.countries.includes(l.name) ? 1 : 0);
+      list.sort((p, q) => first(q.l) - first(p.l) || q.size - p.size);
+      for (const { l, size } of list) {
+        const px = state ? clamp(size * 0.07, 10, 13) : clamp(size * 0.085, 10, 17);
+        ctx.font = `${state ? 600 : 700} ${px.toFixed(1)}px Sora, system-ui, sans-serif`;
+        const text = state ? l.text : l.text.toUpperCase();
+        const tw = widthOf(text) + (state ? 0 : text.length);
+        let x = sx(l.x);
+        let y = sy(l.y);
+        const mx = Math.min(tw / 2 + 6, w / 2);
+        if (x < mx || x > w - mx || y < 12 || y > h - 12) {
+          // Its usual spot is off screen. A country that fills much of the screen is named where it can be seen instead.
+          if (size < Math.min(w, h) * 0.5) continue;
+          const my = clamp(l.y, vy0 + 14 / k, vy1 - 14 / k);
+          const span = widestSpan(l.ring, my, vx0 + 6 / k, vx1 - 6 / k);
+          if (!span || (span[1] - span[0]) * k < tw + 12) continue;
+          x = sx((span[0] + span[1]) / 2);
+          y = sy(my);
+        }
+        // If the star or a pin is in the way, just below it or just above will do.
+        const at = y;
+        const shift = [0, 26, -26].find((d) => free(x - tw / 2 - 4, at + d - px / 2 - 3, x + tw / 2 + 4, at + d + px / 2 + 3));
+        if (shift === undefined) continue;
+        y += shift;
+        taken.push([x - tw / 2, y - px / 2, x + tw / 2, y + px / 2]);
+        ctx.globalAlpha = (0.5 + 0.5 * clamp((size - 30) / 14, 0, 1)) * (state ? 0.8 : 0.9);
+        if (!state) ctx.letterSpacing = "1px";
+        ctx.strokeText(text, x, y);
+        ctx.fillStyle = state ? "#6b6657" : "#4a463a";
+        ctx.fillText(text, x, y);
+        if (!state) ctx.letterSpacing = "0px";
+      }
+    };
+    const regions = opts.regions === undefined ? undefined : regionsLoaded.get(opts.regions);
+    if (regions) lands(labelsOf(regions), true);
+    // The middle level of detail has every small country; the lightest will do until it is here.
+    const countries = loaded[1] ?? loaded[0];
+    if (countries) lands(labelsOf(countries), false);
+
+    if (features) {
+      // Cities: a dot with the name beside it, the largest first.
+      for (const c of features.cities) {
+        const a = shown(k, CITY_FROM[c.rank] ?? 20_000);
+        if (a <= 0 || c.x < vx0 || c.x > vx1 || c.y < vy0 || c.y > vy1) continue;
+        const x = sx(c.x);
+        const y = sy(c.y);
+        const big = c.rank <= 1;
+        const px = big ? 12.5 : 11.5;
+        ctx.font = `${big ? 700 : 600} ${px}px Sora, system-ui, sans-serif`;
+        const tw = widthOf(c.name);
+        // To the right of the dot, or else to the left of it.
+        const side = [1, -1].find((s) => free(s > 0 ? x - 4 : x - 9 - tw, y - px / 2 - 2, s > 0 ? x + 9 + tw : x + 4, y + px / 2 + 2));
+        if (side === undefined) continue;
+        taken.push(side > 0 ? [x - 4, y - px / 2, x + 8 + tw, y + px / 2] : [x - 8 - tw, y - px / 2, x + 4, y + px / 2]);
+        ctx.globalAlpha = a;
+        ctx.fillStyle = "#23221f";
+        ctx.beginPath();
+        ctx.arc(x, y, big ? 3.2 : 2.6, 0, Math.PI * 2);
+        ctx.fill();
+        if (c.capital) {
+          // A capital's dot has a light middle.
+          ctx.fillStyle = LAND;
+          ctx.beginPath();
+          ctx.arc(x, y, 1.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#23221f";
+        }
+        ctx.textAlign = side > 0 ? "left" : "right";
+        ctx.strokeText(c.name, x + side * 7, y + 0.5);
+        ctx.fillText(c.name, x + side * 7, y + 0.5);
+      }
+      ctx.textAlign = "center";
+      // Rivers: the name along the stretch nearest the middle of the screen.
+      ctx.font = "italic 600 11px Sora, system-ui, sans-serif";
+      for (const river of features.rivers) {
+        const a = shown(k, (RIVER_FROM[river.rank] ?? 14_000) * 1.8);
+        if (a <= 0 || !river.name || river.box[2] < vx0 || river.box[0] > vx1 || river.box[3] < vy0 || river.box[1] > vy1) continue;
+        let at: River["anchors"][number] | null = null;
+        let near = Number.POSITIVE_INFINITY;
+        for (const anchor of river.anchors) {
+          const d = Math.hypot(anchor.x - cx, anchor.y - cy);
+          if (d < near && anchor.x > vx0 && anchor.x < vx1 && anchor.y > vy0 && anchor.y < vy1) {
+            near = d;
+            at = anchor;
+          }
+        }
+        if (!at) continue;
+        const x = sx(at.x);
+        const y = sy(at.y);
+        const tw = widthOf(river.name);
+        // The box around the turned name.
+        const bw = (Math.abs(Math.cos(at.angle)) * tw + Math.abs(Math.sin(at.angle)) * 12) / 2 + 2;
+        const bh = (Math.abs(Math.sin(at.angle)) * tw + Math.abs(Math.cos(at.angle)) * 12) / 2 + 2;
+        if (!free(x - bw, y - bh, x + bw, y + bh)) continue;
+        taken.push([x - bw, y - bh, x + bw, y + bh]);
+        ctx.globalAlpha = a;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(at.angle);
+        ctx.strokeText(river.name, 0, -7);
+        ctx.fillStyle = "#3d6c92";
+        ctx.fillText(river.name, 0, -7);
+        ctx.restore();
+      }
+      // Lakes: the name on the water, once the lake is wide enough to hold it.
+      ctx.fillStyle = "#9cc0db";
+      for (const lake of features.lakes) {
+        const b = lake.box;
+        if (!lake.name || b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1) continue;
+        const tw = widthOf(lake.name);
+        if ((b[2] - b[0]) * k < tw + 14 || (b[3] - b[1]) * k < 18) continue;
+        const x = sx((b[0] + b[2]) / 2);
+        const y = sy((b[1] + b[3]) / 2);
+        if (!free(x - tw / 2 - 3, y - 8, x + tw / 2 + 3, y + 8)) continue;
+        taken.push([x - tw / 2, y - 6, x + tw / 2, y + 6]);
+        ctx.globalAlpha = 0.9;
+        ctx.fillText(lake.name, x, y);
+      }
+    }
+    ctx.restore();
   }
 
   function drawMarks(): void {
@@ -399,8 +784,58 @@ export function mountWorldMap(host: HTMLElement, opts: WorldMapOptions): WorldMa
     draw();
   }
 
-  function moveTo(box: GeoBox, ms: number): void {
+  /** Stops a move that is under way. */
+  function stop(): void {
     cancelAnimationFrame(tween);
+    clearTimeout(pause);
+  }
+
+  const ease = (t: number): number => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+
+  /**
+   * Zooms to `toK` while the map point (x, y) slides in a straight line across the screen to its middle.
+   * The point is on screen all the way, which a plain move of the centre can't promise while zooming in.
+   */
+  function glide(x: number, y: number, toK: number, ms: number, then?: () => void): void {
+    const fromK = k;
+    const offX = (x - cx) * k;
+    const offY = (y - cy) * k;
+    const start = performance.now();
+    const step = (): void => {
+      const t = clamp((performance.now() - start) / ms, 0, 1);
+      const e = ease(t);
+      k = fromK * (toK / fromK) ** e;
+      cx = x - (offX * (1 - e)) / k;
+      cy = y - (offY * (1 - e)) / k;
+      settle();
+      draw();
+      if (dead) return;
+      if (t < 1) tween = requestAnimationFrame(step);
+      else then?.();
+    };
+    tween = requestAnimationFrame(step);
+  }
+
+  /**
+   * Flies to an answer in two parts, so nobody loses track of where in the world it is: first the map
+   * centres on it from far enough out to see the lands around it and stays a moment, then it zooms in.
+   */
+  function flyTo(box: GeoBox): void {
+    stop();
+    wanted = box;
+    const to = fit(box);
+    const broad = Math.max(k, Math.min(w, h * 1.4) / BROAD);
+    // Little or no zooming in to do (a big country, or the map is close in already): one move.
+    if (to.k < broad * 1.5) return glide(to.cx, to.cy, to.k, 1500);
+    // The zoom takes as long as it is deep: an even pace, slow enough to read the names as they come up.
+    const zoom = clamp(Math.log2(to.k / broad) * 750, 1400, 3600);
+    glide(to.cx, to.cy, broad, 1500, () => {
+      pause = setTimeout(() => glide(to.cx, to.cy, to.k, zoom), 500);
+    });
+  }
+
+  function moveTo(box: GeoBox, ms: number): void {
+    stop();
     wanted = box;
     const to = fit(box);
     if (ms <= 0) {
@@ -431,6 +866,7 @@ export function mountWorldMap(host: HTMLElement, opts: WorldMapOptions): WorldMa
   function zoomAt(factor: number, sx: number, sy: number): void {
     const before = (sx - w / 2) / k;
     const beforeY = (sy - h / 2) / k;
+    stop();
     const next = clamp(k * factor, minK(), MAX_K);
     cx += before - (sx - w / 2) / next;
     cy += beforeY - (sy - h / 2) / next;
@@ -452,7 +888,7 @@ export function mountWorldMap(host: HTMLElement, opts: WorldMapOptions): WorldMa
       return { x: e.clientX - r.left, y: e.clientY - r.top };
     };
     const onDown = (e: PointerEvent): void => {
-      cancelAnimationFrame(tween);
+      stop();
       canvas.setPointerCapture(e.pointerId);
       if (down.size === 0) {
         moved = 0;
@@ -542,12 +978,13 @@ export function mountWorldMap(host: HTMLElement, opts: WorldMapOptions): WorldMa
     setLocked(value) {
       locked = value;
     },
-    showAnswer(a, list, ms = 1800) {
+    showAnswer(a, list) {
       answer = a;
       markers = list;
+      if (!features) void loadFeatures().then(schedule, () => undefined);
       // A country's place on the map comes from its outline: wait for the outlines if this is the first thing asked of the map.
       if (!loaded[0] && a.countries.length > 0) {
-        void loadLevel(0).then(() => (dead || answer !== a ? undefined : this.showAnswer(a, list, ms)), () => undefined);
+        void loadLevel(0).then(() => (dead || answer !== a ? undefined : this.showAnswer(a, list)), () => undefined);
         return;
       }
       // Show the answer and the nearer half of the pins; a pin on the far side of the world would shrink everything to dots.
@@ -570,7 +1007,12 @@ export function mountWorldMap(host: HTMLElement, opts: WorldMapOptions): WorldMa
       }
       const padX = Math.max(0.6, (box.east - box.west) * 0.18);
       const padY = Math.max(0.4, (box.north - box.south) * 0.18);
-      moveTo({ west: Math.max(-180, box.west - padX), east: Math.min(180, box.east + padX), south: Math.max(MAP_SOUTH, box.south - padY), north: Math.min(MAP_NORTH, box.north + padY) }, ms);
+      const dest: GeoBox = { west: Math.max(-180, box.west - padX), east: Math.min(180, box.east + padX), south: Math.max(MAP_SOUTH, box.south - padY), north: Math.min(MAP_NORTH, box.north + padY) };
+      // Told the same answer again (someone's name changed, say): the pins are redrawn where the map already is.
+      const key = JSON.stringify(dest);
+      if (key === flown) return schedule();
+      flown = key;
+      flyTo(dest);
     },
     showPins(list, ms = 900) {
       markers = list;
@@ -582,6 +1024,7 @@ export function mountWorldMap(host: HTMLElement, opts: WorldMapOptions): WorldMa
       moveTo({ west: Math.max(-180, box.west - padX), east: Math.min(180, box.east + padX), south: Math.max(MAP_SOUTH, box.south - padY), north: Math.min(MAP_NORTH, box.north + padY) }, ms);
     },
     clearAnswer() {
+      flown = "";
       answer = null;
       markers = [];
       schedule();
@@ -589,14 +1032,15 @@ export function mountWorldMap(host: HTMLElement, opts: WorldMapOptions): WorldMa
     destroy() {
       dead = true;
       cancelAnimationFrame(frame);
-      cancelAnimationFrame(tween);
+      stop();
       for (const fn of cleanup) fn();
       root.remove();
     },
   };
 }
 
-/** Starts fetching the outlines for the whole-world view, so the map is there the moment it opens. */
+/** Starts fetching the outlines for the whole-world view, so the map is there the moment it opens, and what the answer adds to it. */
 export function preloadWorldMap(): void {
   void loadLevel(0).catch(() => undefined);
+  void loadFeatures().catch(() => undefined);
 }

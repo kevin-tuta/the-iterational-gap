@@ -282,6 +282,7 @@ Client pass:
 - [x] Pinpoint modes: closest wins, elimination (3 or more players, lasts until one is left), hints over time (three clues, worth ×3, ×2, ×1), borders off; the ones that clash switch each other off and say why
 - [x] Pinpoint teams (4 or more players, 2 to 4 teams): nearest pin, average, or a vote on which pin counts; dealt at random, shown in setup, and the host can shuffle them
 - [x] Pinpoint zoom: Europe and Africa (the continent), and the United States, Canada, China, Russia and Australia with their states and provinces drawn and asked for, and a deeper list of each country's own places
+- [x] Pinpoint reveal: the map centres on the answer from far out, then zooms in; country names, then lakes, rivers and cities appear on the way
 - [ ] You review the regions and the countries' own places (`packages/core/src/lib/geo/regions.ts`, `zoom-places.ts`)
 - [ ] Not yet: state and province capitals; the part of Russia past the date line has no region borders drawn
 
