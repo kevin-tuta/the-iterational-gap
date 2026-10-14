@@ -1,8 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
-import { RoomHost, type Sockets } from "./room-host.js";
+import type { AccessEnv } from "./access.js";
+import { RoomHost, type SocketKind, type Sockets } from "./room-host.js";
 import { ChunkedStore, type Rows } from "./store.js";
 
-export interface Env {
+export interface Env extends AccessEnv {
   ROOM: DurableObjectNamespace<RoomDO>;
 }
 
@@ -11,9 +12,12 @@ const MAX_SOCKETS = 64;
 
 interface Attachment {
   conn: string;
+  /** Came in on the host-only path (behind Cloudflare Access), so it may join as a big screen. */
+  screen?: boolean;
 }
 
-const connOf = (ws: WebSocket): string | null => (ws.deserializeAttachment() as Attachment | null)?.conn ?? null;
+const attachmentOf = (ws: WebSocket): Attachment | null => ws.deserializeAttachment() as Attachment | null;
+const connOf = (ws: WebSocket): string | null => attachmentOf(ws)?.conn ?? null;
 
 /**
  * One game room. A thin adapter: the game lives in `@dtg/core`, the bookkeeping in `RoomHost`;
@@ -86,13 +90,16 @@ export class RoomDO extends DurableObject<Env> {
     const client = pair[0];
     const server = pair[1];
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ conn: crypto.randomUUID() } satisfies Attachment);
+    // The Worker forwards the request as it came, so this is the path the browser asked for.
+    const screen = url.pathname.startsWith("/api/host/");
+    server.serializeAttachment({ conn: crypto.randomUUID(), screen } satisfies Attachment);
     return new Response(null, { status: 101, webSocket: client });
   }
 
   override webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): void {
-    const conn = connOf(ws);
-    if (conn) this.host.message(conn, message);
+    const att = attachmentOf(ws);
+    const kind: SocketKind = att?.screen ? "screen" : "player";
+    if (att) this.host.message(att.conn, message, kind);
   }
 
   override webSocketClose(ws: WebSocket): void {

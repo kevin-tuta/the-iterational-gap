@@ -14,6 +14,9 @@ export interface Sockets {
   live(): string[];
 }
 
+/** Which path a socket came in on: a big screen's (behind Cloudflare Access) or a player's (open to all). */
+export type SocketKind = "player" | "screen";
+
 /** The single alarm a Durable Object has. */
 export interface AlarmClock {
   set(at: number): void;
@@ -77,10 +80,15 @@ export class RoomHost {
     this.reschedule();
   }
 
-  message(conn: string, data: string | ArrayBuffer): void {
+  message(conn: string, data: string | ArrayBuffer, socket: SocketKind = "player"): void {
     if (!this.room) return;
     if (typeof data !== "string") {
       this.deps.sockets.send(conn, errorJson("badMessage", "Text messages only"));
+      return;
+    }
+    // A big screen hosts, so it may only join on the host-only socket; that socket is for big screens alone.
+    if (!joinFitsSocket(data, socket)) {
+      this.deps.sockets.close(conn, closeCodeFor("notAllowed"), socket === "player" ? "Big screens join from the host page" : "Players join from their own page");
       return;
     }
     if (!this.limiter.take(conn)) {
@@ -143,6 +151,19 @@ export class RoomHost {
     this.room = null;
     this.idleSince = null;
   }
+}
+
+/** False for a `join` whose role does not match the socket it came on. Anything else is left to the room. */
+function joinFitsSocket(data: string, socket: SocketKind): boolean {
+  if (!data.includes('"join"')) return true;
+  let msg: unknown;
+  try {
+    msg = JSON.parse(data);
+  } catch {
+    return true;
+  }
+  if (typeof msg !== "object" || msg === null || (msg as { type?: unknown }).type !== "join") return true;
+  return ((msg as { role?: unknown }).role === "display") === (socket === "screen");
 }
 
 function errorJson(code: ErrorCode, message: string): string {

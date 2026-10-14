@@ -70,10 +70,10 @@ pnpm client:build
 pnpm server:dev
 ```
 
-Open `http://localhost:8787` and choose **Try Drawing Telephone with bots**, **Try Word Tiles with bots**, **Try Imposter with bots** or **Try Letter Probe with bots**: you
+Open `http://localhost:8787/host` and choose **Try Drawing Telephone with bots**, **Try Word Tiles with bots**, **Try Imposter with bots** or **Try Letter Probe with bots**: you
 get a room with bots, already voted for that game, and are its host. Press **Next: game options**, then **Start game**. Bots write prompts, draw quick doodles (sometimes little animations), make (often wrong) guesses, vote
 👍/👎 and judge matches, a few seconds after each round starts, so a round ends as soon as you hand in. As host you can add or remove bots any time in the
-lobby under **Testing**. Open `http://localhost:8787/CODE/screen` in a second window to watch the
+lobby under **Testing**. Open `http://localhost:8787/screen/CODE` in a second window to watch the
 big screen too.
 
 ### Trying the lobby
@@ -93,6 +93,12 @@ Note: this snapshot was built and verified in an environment without npm registr
 there is no `pnpm-lock.yaml` yet; `pnpm install` creates it. Tests were run with Bun's
 Vitest-compatible runner and type-checked with TypeScript 6; ESLint itself was not run (the
 boundary script enforces the same import rules).
+
+## Who can host
+
+Starting a room, the "try with bots" rooms and the big screen are host only; joining as a player is open to
+anyone with the code. When deployed, Cloudflare Access decides who counts as a host: see `docs/ACCESS.md`.
+Locally (`pnpm server:dev`) there is no sign-in.
 
 ## Using the core from an adapter
 

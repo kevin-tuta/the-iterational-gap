@@ -13,7 +13,7 @@ try {
   const ctx = await browser.newContext({ ...devices["iPhone 15"] });
   await backend.wire(ctx);
   const p = await ctx.newPage();
-  await p.goto(backend.origin);
+  await p.goto(`${backend.origin}/host`);
   await p.getByRole("button", { name: "Try Drawing Telephone with bots" }).click();
   await p.getByLabel("Your name").fill("Kev");
   await p.getByRole("button", { name: "Join room" }).click();

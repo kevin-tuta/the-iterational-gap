@@ -10,9 +10,17 @@ describe("routes", () => {
     expect(parseRoute("/ABCD")).toEqual({ kind: "player", code: "ABCD" });
     expect(parseRoute("/bcdf/")).toEqual({ kind: "player", code: "BCDF" });
   });
-  it("/CODE/screen is the big screen", () => {
-    expect(parseRoute("/ABCD/screen")).toEqual({ kind: "screen", code: "ABCD" });
-    expect(parseRoute("/abcd/screen/")).toEqual({ kind: "screen", code: "ABCD" });
+  it("/screen/CODE is the big screen", () => {
+    expect(parseRoute("/screen/ABCD")).toEqual({ kind: "screen", code: "ABCD" });
+    expect(parseRoute("/screen/abcd/")).toEqual({ kind: "screen", code: "ABCD" });
+  });
+  it("the old /CODE/screen address moves to the new one", () => {
+    expect(parseRoute("/abcd/screen")).toEqual({ kind: "moved", to: "/screen/ABCD" });
+  });
+  it("/host starts a room", () => {
+    expect(parseRoute("/host")).toEqual({ kind: "host" });
+    expect(parseRoute("/host/")).toEqual({ kind: "host" });
+    expect(parseRoute("/HOST")).toEqual({ kind: "player", code: "HOST" });
   });
   it("anything else is unknown", () => {
     expect(parseRoute("/abc").kind).toBe("unknown");
@@ -20,6 +28,9 @@ describe("routes", () => {
     expect(parseRoute("/ab1d").kind).toBe("unknown");
     expect(parseRoute("/ABCD/nope").kind).toBe("unknown");
     expect(parseRoute("/ABCD/screen/more").kind).toBe("unknown");
+    expect(parseRoute("/screen/ABCD/more").kind).toBe("unknown");
+    expect(parseRoute("/screen").kind).toBe("unknown");
+    expect(parseRoute("/host/ABCD").kind).toBe("unknown");
   });
   it("builds paths that parse back", () => {
     expect(parseRoute(playerPath("QRST"))).toEqual({ kind: "player", code: "QRST" });

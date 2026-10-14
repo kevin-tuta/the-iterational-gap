@@ -52,9 +52,9 @@ async function open(opts: Parameters<typeof browser.newContext>[0], url: string)
 const text = (p: Page, selector = "body"): Promise<string> => p.locator(selector).first().innerText();
 
 try {
-  await fetch(`${origin}/api/rooms`, { method: "POST" });
+  await fetch(`${origin}/api/host/rooms`, { method: "POST" });
   const state = () => rooms.get(CODE)!.room.state;
-  const screen = await open({ viewport: { width: 1600, height: 900 } }, `${origin}/${CODE}/screen`);
+  const screen = await open({ viewport: { width: 1600, height: 900 } }, `${origin}/screen/${CODE}`);
   const seat = async (name: string): Promise<Page> => {
     const p = await open({ ...devices["iPhone 13"] }, `${origin}/${CODE}`);
     await p.getByLabel("Your name").fill(name);

@@ -1,29 +1,48 @@
 import { useEffect, useState } from "react";
 
 /**
- * Three real pages and a fallback, no router library:
- *   /            home: host, join or big screen
- *   /ABCD        a player's page for room ABCD (name form, then the lobby and game)
- *   /ABCD/screen the big-screen view of room ABCD
+ * Four real pages and a fallback, no router library:
+ *   /             home: join a room
+ *   /ABCD         a player's page for room ABCD (name form, then the lobby and game)
+ *   /host         start a room: host on this device, be the big screen, or try a game with bots   (host only)
+ *   /screen/ABCD  the big-screen view of room ABCD                                                 (host only)
+ *
+ * "Host only" pages sit behind Cloudflare Access (docs/ACCESS.md), which signs people in on a full page load.
+ * So reach them with `goToHostOnly`, never `navigate`, from a page that is open to everyone.
+ * The big screen used to live at /ABCD/screen; that address moves to the new one.
  */
 export type Route =
   | { kind: "home" }
+  | { kind: "host" }
   | { kind: "player"; code: string }
   | { kind: "screen"; code: string }
+  | { kind: "moved"; to: string }
   | { kind: "unknown" };
+
+const CODE = /^[A-Za-z]{4}$/;
 
 export function parseRoute(pathname: string): Route {
   const parts = pathname.split("/").filter((p) => p !== "");
   if (parts.length === 0) return { kind: "home" };
-  const code = parts[0] ?? "";
-  if (!/^[A-Za-z]{4}$/.test(code)) return { kind: "unknown" };
-  if (parts.length === 1) return { kind: "player", code: code.toUpperCase() };
-  if (parts.length === 2 && parts[1] === "screen") return { kind: "screen", code: code.toUpperCase() };
+  const first = parts[0] ?? "";
+  // "HOST" can't be a room code: codes have no vowels.
+  if (parts.length === 1 && first === "host") return { kind: "host" };
+  if (parts.length === 2 && first === "screen" && CODE.test(parts[1]!)) return { kind: "screen", code: parts[1]!.toUpperCase() };
+  if (!CODE.test(first)) return { kind: "unknown" };
+  if (parts.length === 1) return { kind: "player", code: first.toUpperCase() };
+  if (parts.length === 2 && parts[1] === "screen") return { kind: "moved", to: screenPath(first.toUpperCase()) };
   return { kind: "unknown" };
 }
 
 export const playerPath = (code: string): string => `/${code}`;
-export const screenPath = (code: string): string => `/${code}/screen`;
+export const screenPath = (code: string): string => `/screen/${code}`;
+export const HOST_PATH = "/host";
+
+/** Opens a host-only page with a full page load, so Cloudflare Access can ask who is there. */
+export function goToHostOnly(path: string, opts: { replace?: boolean } = {}): void {
+  if (opts.replace) window.location.replace(path);
+  else window.location.assign(path);
+}
 
 const NAV_EVENT = "dtg:navigate";
 

@@ -84,8 +84,10 @@ try {
   check((await screen.getByLabel("Room code").inputValue()) === "AB", "room code field upper-cases and strips non-letters");
 
   // Big screen creates the room
+  await screen.getByRole("button", { name: "Host a game" }).click();
+  await screen.waitForURL(/\/host$/);
   await screen.getByRole("button", { name: "Use this screen as the big screen" }).click();
-  await screen.waitForURL(/\/BCDF\/screen$/);
+  await screen.waitForURL(/\/screen\/BCDF$/);
   const code = "BCDF";
   await screen.getByText("This screen is the host", { exact: false }).waitFor();
   check(true, "the big screen that creates the room is its host");
@@ -191,7 +193,7 @@ try {
   check(await allTilesVisible(screen), "25 players: every tile is fully visible at 1080p (none clipped)");
   const small = await newContext({ viewport: { width: 1366, height: 768 } });
   const screen2 = await small.newPage();
-  await screen2.goto(`${origin}/${code}/screen`);
+  await screen2.goto(`${origin}/screen/${code}`);
   await screen2.getByText("Players").first().waitFor();
   await screen2.screenshot({ path: join(shots, "08-screen-25-players-768p.png") });
   await sleep(700);

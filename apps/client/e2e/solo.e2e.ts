@@ -81,7 +81,7 @@ async function scribble(p: Page): Promise<void> {
 
 try {
   /* ---------------------------------------------------------------- solo start from the home page */
-  const phone = await open({ ...devices["iPhone 13"] }, origin);
+  const phone = await open({ ...devices["iPhone 13"] }, `${origin}/host`);
   await phone.getByRole("button", { name: "Try Drawing Telephone with bots" }).click();
   await phone.waitForURL(/\/SLWB\?game=telephone&bots=3$/);
   await phone.getByLabel("Your name").fill("Kevin");
@@ -122,7 +122,7 @@ try {
   check((await phone.locator(".options").innerText()).includes("(5 steps)"), "the options explain how long stories will be");
   await shot(phone, "21-phone-lobby-bots.png");
 
-  const screen = await open({ viewport: { width: 1600, height: 900 } }, `${origin}/SLWB/screen`);
+  const screen = await open({ viewport: { width: 1600, height: 900 } }, `${origin}/screen/SLWB`);
   await screen.getByRole("button", { name: "Start game" }).waitFor();
   check((await screen.locator("body").innerText()).includes("4 players"), "a big screen that joins during setup shows the chosen game and counts the person and the bots");
 

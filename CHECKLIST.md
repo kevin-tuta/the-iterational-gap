@@ -80,7 +80,7 @@ Client pass:
 - [x] QR code for the room link (SVG, drawn from the `qrcode` package's matrix; decodes in the browser check)
 - [x] Client network layer (`apps/client/src/net`): clock sync (lowest-latency of ~5 `timeSync` round-trips; 4 tests, logic checked with Node) and `RoomConnection` (join, reconnect token, backoff reconnect, `wake()` for iOS resume, fatal close codes). Type-checks against `protocol`
 - [x] Client: lobby screens and joining with names (React app, `apps/client`): home, name form, live player list, host Start and Remove, leave, invite sheet, reconnect banner, and a full-page message for each way a connection can end
-- [x] Big-screen view (`/CODE/screen`): code, QR, live roster up to 30 players, status line, screen kept awake
+- [x] Big-screen view (`/screen/CODE`, was `/CODE/screen`): code, QR, live roster up to 30 players, status line, screen kept awake
 - [x] Host settings editor (rounds, timers, prompt source and pack, voting, family mode): changes go to the room at once and every lobby and the big screen update live
 - [x] Testing bots: the host adds or removes computer players in the lobby (Settings → Testing), or starts with **Play solo with bots** on the home page
 - [ ] **Gate:** several devices join one room and see each other appear live (automated version passes against the real room logic; waiting for your phones and a real big screen)
