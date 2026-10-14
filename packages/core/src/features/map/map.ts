@@ -1,15 +1,16 @@
-import { DEFAULT_SETTINGS, MAP, MAP_CONTINENTS, MAP_VIEWS, ZOOM_CONTINENTS, ZOOM_COUNTRIES, dealTeams, distanceKm, insideCountry, mapPoints, mapRegion, mapScaleKm, nearestOnCountry, type LatLon, type PlayerId, type ScoreLine, type ServerMessageBody } from "@dtg/protocol";
+import { DEFAULT_SETTINGS, MAP, MAP_CONTINENTS, MAP_VIEWS, ZOOM_CITIES, ZOOM_CONTINENTS, ZOOM_COUNTRIES, dealTeams, distanceKm, insideCountry, mapPoints, mapRegion, mapScaleKm, nearestOnCountry, type LatLon, type PlayerId, type ScoreLine, type ServerMessageBody } from "@dtg/protocol";
 import { shapeOf } from "../../lib/geo/countries.js";
 import { cluesOf } from "../../lib/geo/clues.js";
 import { dealQuestions } from "../../lib/geo/questions.js";
+import { streetShapeOf } from "../../lib/geo/streets.js";
 import type { Ctx, Feature } from "../../shared/context.js";
 import type { MapGuess, MapState } from "../../shared/types.js";
 import { canHost, playingPlayers, roomUpdate, setPhase } from "../../shared/view.js";
 
 /**
  * Pinpoint. Each round the room names something to find (a country, a city, a building, where an event
- * happened, the country a famous person was born in) and everyone drops one pin on a map with no names
- * on it. The prompt shows alone for a moment before the map opens. A pin scores for how close it is and,
+ * happened, the country a famous person was born in, or in a city's game one of its streets) and everyone
+ * drops one pin on a map with no names on it. The prompt shows alone for a moment before the map opens. A pin scores for how close it is and,
  * a little, for how soon it was dropped (the host can switch that off); a country counts as hit anywhere inside it. The round ends when
  * everyone has pinned or time runs out, and the answer is shown with every pin.
  *
@@ -64,7 +65,8 @@ export const map: Feature = {
     gameStarting(ctx, e) {
       if (e.game !== "map") return;
       const st = { ...DEFAULT_SETTINGS, ...ctx.state.settings };
-      // A preset deck plays on the whole world, whatever continents the host had picked. A zoom plays on its own continent or country.
+      // A preset deck plays on the whole world, whatever continents the host had picked. A zoom plays on its own continent, country or city.
+      const city = ZOOM_CITIES[st.mapZoom];
       const country = ZOOM_COUNTRIES[st.mapZoom];
       const zoomed = ZOOM_CONTINENTS[st.mapZoom];
       const continents = zoomed ? [zoomed] : st.mapDeck === "none" ? st.mapContinents : MAP_CONTINENTS;
@@ -87,8 +89,9 @@ export const map: Feature = {
         voters: [],
         picks: {},
         teamRound: null,
-        scaleKm: country?.scaleKm ?? mapScaleKm(continents),
-        view: country?.view ?? MAP_VIEWS[mapRegion(continents)],
+        scaleKm: city?.scaleKm ?? country?.scaleKm ?? mapScaleKm(continents),
+        freeKm: city?.freeKm ?? MAP.freeKm,
+        view: city?.view ?? country?.view ?? MAP_VIEWS[mapRegion(continents)],
         deck: dealQuestions(rounds, { kinds: st.mapKinds, continents, difficulty: st.mapDifficulty, deck: st.mapDeck, zoom: st.mapZoom }, ctx.rng),
         players: [],
         openAt: 0,
@@ -170,10 +173,14 @@ function clueAt(g: MapState): number | null {
 /** How far a pin is from the round's answer, and what it earns for that. Closest wins and elimination settle their points when the round ends. */
 function score(g: MapState, pin: LatLon, now: number): MapGuess {
   const q = g.deck[g.round]!;
-  const shapes = q.countries.flatMap((c) => shapeOf(c) ?? []);
   let km: number;
   let to: LatLon;
-  if (shapes.length > 0) {
+  const street = q.kind === "street" ? streetShapeOf(q.countries[0]!) : undefined;
+  const shapes = street ? [] : q.countries.flatMap((c) => shapeOf(c) ?? []);
+  if (street) {
+    // A street is open lines, with no inside: the distance is to its nearest stretch.
+    ({ km, at: to } = nearestOnCountry(street, pin));
+  } else if (shapes.length > 0) {
     // Anywhere inside the country (or any of them) is on it; outside, it is the distance to the nearest border.
     const edge = shapes.some((shape) => insideCountry(shape, pin))
       ? { km: 0, at: pin }
@@ -185,9 +192,11 @@ function score(g: MapState, pin: LatLon, now: number): MapGuess {
     km = distanceKm(pin, to);
   }
   const ms = Math.max(0, now - g.openAt);
-  const base = { lat: pin.lat, lon: pin.lon, km: km <= MAP.freeKm ? 0 : Math.round(km), to, ms, clue: g.clue === 0 ? null : g.clue };
+  // On a city's streets a kilometre is a long way: the distance is kept to ten metres.
+  const shown = g.freeKm < 1 ? Math.round(km * 100) / 100 : Math.round(km);
+  const base = { lat: pin.lat, lon: pin.lon, km: km <= g.freeKm ? 0 : shown, to, ms, clue: g.clue === 0 ? null : g.clue };
   if (g.closest || g.alive) return { ...base, points: 0, speed: 0 };
-  const earned = mapPoints(km, g.scaleKm, ms, g.seconds * 1000);
+  const earned = mapPoints(km, g.scaleKm, ms, g.seconds * 1000, g.freeKm);
   const speed = g.speedBonus ? earned.speed : 0;
   const worth = g.clue === 0 ? 1 : MAP.clueWorth[g.clue - 1]!;
   return { ...base, points: (earned.distance + speed) * worth, speed };

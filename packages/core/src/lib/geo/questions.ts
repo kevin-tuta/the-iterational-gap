@@ -1,4 +1,4 @@
-import { FLAG_CODES, FLAG_TWINS, MAP_KINDS, MAP_LEVELS, MAP_VIEWS, type GeoBox, ZOOM_CONTINENTS, ZOOM_COUNTRIES, ZOOM_KINDS, flagPath, type MapZoom, type ZoomCountry, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, mainBox } from "@dtg/protocol";
+import { FLAG_CODES, FLAG_TWINS, MAP_KINDS, MAP_LEVELS, MAP_VIEWS, type GeoBox, ZOOM_CITIES, ZOOM_CONTINENTS, ZOOM_COUNTRIES, ZOOM_KINDS, flagPath, type MapZoom, type ZoomCountry, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, mainBox } from "@dtg/protocol";
 import type { Rng } from "../../shared/rng.js";
 import type { MapQuestion } from "../../shared/types.js";
 import { COUNTRIES, countryOf, shapeOf } from "./countries.js";
@@ -7,6 +7,7 @@ import { levelOf } from "./difficulty.js";
 import { ANIMALS, CAPITALS, FOOD, NATURE, type Thing } from "./categories.js";
 import { BUILDINGS, CITIES, EVENTS, PEOPLE, type Spot } from "./places.js";
 import { regionsOf } from "./regions.js";
+import { streetQuestionsOf } from "./streets.js";
 import { ZOOM_PLACES } from "./zoom-places.js";
 
 const display = (atlas: string): string => countryOf(atlas)?.name ?? atlas;
@@ -106,6 +107,8 @@ function flags(): MapQuestion[] {
 
 /** Every question of one kind. */
 export function questionsOf(kind: MapKind): MapQuestion[] {
+  // Streets belong to a city's game (streets.ts), not to the world's.
+  if (kind === "street") return [];
   if (kind === "flag") return flags();
   if (kind === "city") return CITIES.map((s) => ({ ...spot("city", s), group: `place:${s[0]}` }));
   if (kind === "capital") return CAPITALS.flatMap(capital);
@@ -177,8 +180,11 @@ export interface DealOptions {
   zoom?: MapZoom;
 }
 
-/** The questions each kind in play has to offer: from the world, one continent, or one country. */
+/** The questions each kind in play has to offer: from the world, one continent, one country, or one city's streets. */
 function poolsFor(opts: DealOptions): Map<MapKind, MapQuestion[]> {
+  // A city's game asks for its streets, whatever kinds the host had picked.
+  const city = ZOOM_CITIES[opts.zoom ?? "none"];
+  if (city) return new Map([["street", streetQuestionsOf(city)]]);
   const country = ZOOM_COUNTRIES[opts.zoom ?? "none"];
   if (country) {
     // The kinds a country has of its own, among those the host picked; all of them if the host picked none of them.

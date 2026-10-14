@@ -2,7 +2,7 @@ import { z } from "zod";
 import { BLUFF } from "./bluff.js";
 import { IMPOSTER, IMPOSTER_CATEGORY_MODES, IMPOSTER_SOURCES } from "./imposter.js";
 import { LIMITS } from "./limits.js";
-import { MAP, MAP_CONTINENTS, MAP_KINDS, MapContinentSchema, MapDeckSchema, MapDifficultySchema, MapKindSchema, MapScoringSchema, MapTeamModeSchema, MapZoomSchema } from "./map.js";
+import { MAP, MAP_CONTINENTS, MAP_KINDS, MapContinentSchema, MapDeckSchema, MapDifficultySchema, MapPickedKindSchema, MapScoringSchema, MapTeamModeSchema, MapZoomSchema } from "./map.js";
 import { PATCH, PATCH_GRIDS } from "./patch.js";
 import { THINGS } from "./things.js";
 
@@ -57,7 +57,7 @@ export const SettingsSchema = z.object({
   /** Pinpoint: a quick pin earns a bonus. Off, only how close the pin is counts; the time to pin still applies. */
   mapSpeedBonus: z.boolean(),
   /** Pinpoint: the kinds of place asked for, and the continents they come from. */
-  mapKinds: z.array(MapKindSchema).min(1).max(MAP_KINDS.length),
+  mapKinds: z.array(MapPickedKindSchema).min(1).max(MAP_KINDS.length),
   mapContinents: z.array(MapContinentSchema).min(1).max(MAP_CONTINENTS.length),
   /** Pinpoint: the whole game on one continent or one country. */
   mapZoom: MapZoomSchema,

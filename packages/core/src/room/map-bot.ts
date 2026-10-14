@@ -21,8 +21,9 @@ export function mapBotMove(state: RoomState, bot: PlayerState, rng: Rng): Client
   }
   const q = g?.deck[g.round];
   if (!g || !q) return null;
-  // Degrees off: usually a few, now and then a wild miss.
-  const spread = rng.next() < 0.2 ? 40 : 6;
+  // Degrees off: usually a third of the distance that costs most of a pin's points, now and then a wild miss (on the
+  // world map, 6° and 40°; on a city's streets, a few hundred metres and a few kilometres).
+  const spread = (g.scaleKm * (rng.next() < 0.2 ? 2.2 : 0.33)) / 111;
   const lat = Math.max(-58, Math.min(82, q.lat + (rng.next() - 0.5) * 2 * spread));
   let lon = q.lon + (rng.next() - 0.5) * 2 * spread;
   if (lon > 180) lon -= 360;

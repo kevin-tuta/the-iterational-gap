@@ -1011,3 +1011,34 @@ can't go on and the other wins.
 bots ends).
 
 **Not yet:** the co-operative two-player game, a log of past clues on the big screen, and sounds.
+
+## Pinpoint: the streets of Winnipeg and Brandon (2026-10-14)
+
+**Two more places to play: a city's streets.** "Where" gains Streets of Winnipeg and Streets of Brandon
+(`ZOOM_CITIES` in `protocol/src/map.ts`). Each round names a street; the map is that city's street map with
+no names on it. The kinds and the borders setting are locked there (`streetsOnly`): it is streets, on a
+street map. Difficulty, scoring modes, elimination, teams and hints over time all work as elsewhere; the
+clues are "A street in Winnipeg", then its first letter, then the name. Streets are a new kind, `street`,
+which the host never picks (`MAP_KINDS` stays the host's list; `MapKindSchema` adds it).
+
+**Scoring.** A street is every stretch with that name, kept as open lines, so a pin is measured to the
+nearest point of any of them (`nearestOnCountry` already measures to the nearest segment; a street has no
+inside). Within 30 m counts as on it. Points fall away with a scale of 1.5 km in Winnipeg and 0.8 km in
+Brandon, and distances are kept to ten metres and shown in metres under a kilometre (the reveal's `km` is
+no longer a whole number). Bots aim relative to the scale in play, so they pin within the city.
+
+**The map** is drawn by `client/src/map/street-map.ts`, inside the world map's own canvas, so panning,
+pins, the two-part flight to the answer and the names-once-it-is-out all carry over: the land (a shade
+lighter inside the city limits), rivers about as wide as they are, railways, and the streets by class,
+widening with the zoom. Once the answer is out it lights up the whole street and names the streets along
+straight stretches long enough to hold the name: highways and main roads at once, the rest as the map gets
+close, never overlapping. The flight starts from the whole city rather than a fifth of the world.
+
+**The data** is OpenStreetMap's (ODbL; the map carries "© OpenStreetMap contributors", and the rule book
+says so). `scripts/build-street-data.mjs` turns Overpass API downloads (not kept in the repository) into
+`public/map/streets-<id>.json` for the client, every street simplified to about 2.5 m, and
+`streets-atlas.ts` for the room: only the streets asked for, named and at least 400 m long inside the city
+limits, numbered highways left out. Easy is a hand list of streets everyone in the city knows plus the main
+roads; medium the other through roads and long streets; hard the rest.
+
+**Not yet:** other cities; a neighbourhood as a middle clue.

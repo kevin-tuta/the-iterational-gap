@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { MAP, ZOOM_COUNTRIES, type GeoBox, type LatLon, type PlayerId, type ScoreLine } from "@dtg/protocol";
+import { MAP, ZOOM_CITIES, ZOOM_COUNTRIES, type GeoBox, type LatLon, type MapZoom, type PlayerId, type ScoreLine } from "@dtg/protocol";
 import { useDeadline, useTimeLeft } from "../game-hooks.js";
 import { mountWorldMap, preloadWorldMap, type MapMarker, type WorldMap } from "../map/world-map.js";
 import { hostOf, isHost, playerName, screenHosts, type MapView, type RoomView } from "../room-state.js";
@@ -56,8 +56,8 @@ function Board(props: {
   className?: string;
   /** Whether the map draws the borders between countries (the host's setting). */
   borders: boolean;
-  /** In a game zoomed in on one country: the id of its states or provinces, drawn over it. */
-  regions: string | undefined;
+  /** Where the game is played: in one country its states or provinces are drawn over it, and in a city the map is its streets. */
+  zoom: MapZoom;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<WorldMap | null>(null);
@@ -68,7 +68,17 @@ function Board(props: {
   useEffect(() => {
     const el = host.current;
     if (!el) return;
-    const m = mountWorldMap(el, { view: props.box, interactive: props.interactive, borders: props.borders, ...(props.regions !== undefined ? { regions: props.regions } : {}), onPin: (at) => onPin.current?.(at), onReady: () => setReady(true) });
+    const regions = ZOOM_COUNTRIES[props.zoom]?.id;
+    const city = ZOOM_CITIES[props.zoom]?.id;
+    const m = mountWorldMap(el, {
+      view: props.box,
+      interactive: props.interactive,
+      borders: props.borders,
+      ...(regions !== undefined ? { regions } : {}),
+      ...(city !== undefined ? { city } : {}),
+      onPin: (at) => onPin.current?.(at),
+      onReady: () => setReady(true),
+    });
     map.current = m;
     return () => {
       map.current = null;
@@ -154,7 +164,7 @@ export function MapGuessScreen({ room, onLeave }: { room: UseRoom; onLeave: () =
   const pinRef = useRef(pin);
   pinRef.current = pin;
   const sent = useRef(false);
-  useEffect(preloadWorldMap, []);
+  useEffect(() => preloadWorldMap(ZOOM_CITIES[view.settings.mapZoom]?.id), []);
   const untilOpen = useTimeLeft(r?.openAt ?? null, room.serverNow);
   const playing = r !== undefined && r !== null && view.you !== null && r.players.includes(view.you);
   const mine = r?.mine ?? null;
@@ -186,7 +196,7 @@ export function MapGuessScreen({ room, onLeave }: { room: UseRoom; onLeave: () =
         </p>
       ) : (
         <>
-          <Board borders={view.settings.mapBorders} regions={ZOOM_COUNTRIES[view.settings.mapZoom]?.id} box={r.view} interactive pin={mine ?? pin} locked={!playing || mine !== null} onPin={playing && !mine ? setPin : undefined} />
+          <Board borders={view.settings.mapBorders} zoom={view.settings.mapZoom} box={r.view} interactive pin={mine ?? pin} locked={!playing || mine !== null} onPin={playing && !mine ? setPin : undefined} />
           {!playing ? (
             <p className="muted center-text">{S.map.watching}</p>
           ) : mine ? (
@@ -225,7 +235,7 @@ export function MapTeamVoteScreen({ room, onLeave }: { room: UseRoom; onLeave: (
       <GameHeader label={S.map.roundOf(v.round + 1, v.totalRounds)} deadline={v.deadline} totalMs={VOTE_MS} serverNow={room.serverNow} />
       <Prompt prompt={v.prompt} />
       <TeamLine view={view} teams={v.teams} />
-      {v.pins.length > 0 ? <Board borders={view.settings.mapBorders} regions={ZOOM_COUNTRIES[view.settings.mapZoom]?.id} box={v.view} interactive locked pins={pins} className="short" /> : null}
+      {v.pins.length > 0 ? <Board borders={view.settings.mapBorders} zoom={view.settings.mapZoom} box={v.view} interactive locked pins={pins} className="short" /> : null}
       {voting ? (
         <section className="map-foot" aria-labelledby="map-vote-title">
           <h2 id="map-vote-title" className="lbl section-lbl">
@@ -264,7 +274,7 @@ export function BigMapTeamVote({ view, serverNow }: { view: RoomView; serverNow:
         <Countdown deadline={v.deadline} totalMs={VOTE_MS} serverNow={serverNow} size={96} />
       </header>
       <Prompt prompt={v.prompt} big />
-      <Board borders={view.settings.mapBorders} regions={ZOOM_COUNTRIES[view.settings.mapZoom]?.id} box={v.view} interactive={false} />
+      <Board borders={view.settings.mapBorders} zoom={view.settings.mapZoom} box={v.view} interactive={false} />
       <div className="map-big-foot">
         <span className="big-status muted">{S.map.voteBig}</span>
         <Progress done={v.voted.length} total={v.voters.length} big />
@@ -362,7 +372,7 @@ export function MapRevealScreen({ room, onLeave }: { room: UseRoom; onLeave: () 
   return (
     <main className="page game">
       <GameHeader label={S.map.answerLabel(reveal.round + 1, reveal.totalRounds, reveal.prompt.title)} title={reveal.answer.name} serverNow={room.serverNow} />
-      <Board borders={view.settings.mapBorders} regions={ZOOM_COUNTRIES[view.settings.mapZoom]?.id} box={reveal.view} interactive locked answer={reveal.answer} markers={markers} className="short" />
+      <Board borders={view.settings.mapBorders} zoom={view.settings.mapZoom} box={reveal.view} interactive locked answer={reveal.answer} markers={markers} className="short" />
       {played ? <p className="map-mine">{mine ? S.map.yourPin(offText(mine.km), mine.points) : S.map.noPin}</p> : null}
       <section aria-labelledby="map-round-title">
         <h2 id="map-round-title" className="lbl section-lbl">
@@ -439,7 +449,7 @@ export function BigMapGuess({ view, serverNow }: { view: RoomView; serverNow: ()
         {waiting ? <span className="big-status muted">{S.map.opensIn(Math.ceil((untilOpen ?? 0) / 1000))}</span> : <Countdown deadline={r.deadline} totalMs={view.settings.mapSeconds * 1000} serverNow={serverNow} size={96} />}
       </header>
       <Prompt prompt={r.prompt} big clueAt={r.clueAt} serverNow={serverNow} />
-      <Board borders={view.settings.mapBorders} regions={ZOOM_COUNTRIES[view.settings.mapZoom]?.id} box={r.view} interactive={false} />
+      <Board borders={view.settings.mapBorders} zoom={view.settings.mapZoom} box={r.view} interactive={false} />
       <div className="map-big-foot">
         <span className="big-status muted">{S.map.bigHint}</span>
         <Progress done={waitedFor(r).filter((p) => r.done.includes(p)).length} total={waitedFor(r).length} big />
@@ -467,7 +477,7 @@ export function BigMapReveal({ view, onNext }: { view: RoomView; onNext: (() => 
       </header>
       <h1 className="big-title pr-big-title">{reveal.answer.name}</h1>
       <div className="map-big-split">
-        <Board borders={view.settings.mapBorders} regions={ZOOM_COUNTRIES[view.settings.mapZoom]?.id} box={reveal.view} interactive={false} answer={reveal.answer} markers={markers} />
+        <Board borders={view.settings.mapBorders} zoom={view.settings.mapZoom} box={reveal.view} interactive={false} answer={reveal.answer} markers={markers} />
         <aside className="map-side">
           <h2 className="lbl section-lbl">{S.map.roundTitle}</h2>
           <GuessList view={view} reveal={reveal} big />

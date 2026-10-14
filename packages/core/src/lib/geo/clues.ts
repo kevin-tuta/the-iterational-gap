@@ -23,6 +23,7 @@ const OPENING: Record<MapKind, (where: string) => string> = {
   building: (w) => `A building or landmark in ${w}`,
   nature: (w) => `A natural feature in ${w}`,
   capital: (w) => `A capital city in ${w}`,
+  street: (w) => `A street in ${w}`,
 };
 
 const initial = (name: string): string => name.replace(/^The /, "").charAt(0).toUpperCase();

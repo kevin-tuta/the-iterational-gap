@@ -1,4 +1,4 @@
-import type { MapKind, MapLevel } from "@dtg/protocol";
+import type { MapKind, MapLevel, MapPickedKind } from "@dtg/protocol";
 
 /**
  * How hard each of Pinpoint's places is to find: 1 easy, 2 medium, 3 hard. Only the easy and the hard ones
@@ -7,7 +7,7 @@ import type { MapKind, MapLevel } from "@dtg/protocol";
  * the country they were born in is, not how famous they are. A capital, and a flag, is as hard as its country
  * (see questions.ts), so none are listed here.
  */
-const EASY: Record<MapKind, readonly string[]> = {
+const EASY: Record<MapPickedKind, readonly string[]> = {
   country: [
     "Egypt", "South Africa", "Madagascar", "China", "India", "Japan", "Russia", "Saudi Arabia", "Turkey", "Indonesia", "Mongolia", "France", "Germany", "Italy",
     "Spain", "United Kingdom", "Ireland", "Iceland", "Norway", "Sweden", "Finland", "Greece", "Portugal", "Poland", "Ukraine", "Canada", "United States",
@@ -57,7 +57,7 @@ const EASY: Record<MapKind, readonly string[]> = {
   ],
 };
 
-const HARD: Record<MapKind, readonly string[]> = {
+const HARD: Record<MapPickedKind, readonly string[]> = {
   // Every very small state and island nation is hard as well (see `levelOf`).
   country: [
     "Benin", "Burkina Faso", "Burundi", "Central African Republic", "Republic of the Congo", "Djibouti", "Equatorial Guinea", "Eritrea", "Eswatini", "Gabon",
@@ -129,9 +129,9 @@ const HARD: Record<MapKind, readonly string[]> = {
 
 export const LEVEL_LISTS = { easy: EASY, hard: HARD };
 
-const sets = (lists: Record<MapKind, readonly string[]>) => Object.fromEntries(Object.entries(lists).map(([k, v]) => [k, new Set(v)])) as Record<MapKind, Set<string>>;
+const sets = (lists: Record<MapPickedKind, readonly string[]>) => Object.fromEntries(Object.entries(lists).map(([k, v]) => [k, new Set(v)])) as Partial<Record<MapKind, Set<string>>>;
 const easy = sets(EASY);
 const hard = sets(HARD);
 
 /** How hard one question is, by its kind and the name it shows. */
-export const levelOf = (kind: MapKind, title: string): MapLevel => (easy[kind].has(title) ? 1 : hard[kind].has(title) ? 3 : 2);
+export const levelOf = (kind: MapKind, title: string): MapLevel => (easy[kind]?.has(title) ? 1 : hard[kind]?.has(title) ? 3 : 2);
