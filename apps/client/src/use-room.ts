@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
-import type { CodesTeam, Drawing, Emoji, GameId, ModeKey, ModeValue, PlayerId, Reaction, Settings, StepId, TileCell } from "@dtg/protocol";
+import type { CodesTeam, ShadeSquare, Drawing, Emoji, GameId, ModeKey, ModeValue, PlayerId, Reaction, Settings, StepId, TileCell } from "@dtg/protocol";
 import { lookupRoom, roomSocketUrl } from "./api.js";
 import { RoomConnection } from "./net/connection.js";
 import { initialView, roomReducer, type RoomView } from "./room-state.js";
@@ -48,6 +48,10 @@ export interface RoomActions {
   dialClue(round: number, text: string): void;
   dialGuess(round: number, dial: number): void;
   dialNext(): void;
+  /** Shade Hunt: the cue giver's clue, a pick for the clue the round is on, move on (host). */
+  shadeClue(round: number, text: string): void;
+  shadePick(round: number, stage: number, square: ShadeSquare): void;
+  shadeNext(): void;
   /** Who Wrote That?: send an answer, match an answer to a player, move on to the next prompt. */
   thingsAnswer(text: string): void;
   thingsGuess(answer: number, player: PlayerId): void;
@@ -226,6 +230,9 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
   const dialClue = useCallback((round: number, text: string) => void send({ type: "dialClue", round, text }), [send]);
   const dialGuess = useCallback((round: number, dial: number) => void send({ type: "dialGuess", round, dial }), [send]);
   const dialNext = useCallback(() => void send({ type: "dialNext" }), [send]);
+  const shadeClue = useCallback((round: number, text: string) => void send({ type: "shadeClue", round, text }), [send]);
+  const shadePick = useCallback((round: number, stage: number, square: ShadeSquare) => void send({ type: "shadePick", round, stage, square }), [send]);
+  const shadeNext = useCallback(() => void send({ type: "shadeNext" }), [send]);
   const thingsAnswer = useCallback((text: string) => void send({ type: "thingsAnswer", text }), [send]);
   const thingsGuess = useCallback((answer: number, player: PlayerId) => void send({ type: "thingsGuess", answer, player }), [send]);
   const thingsNext = useCallback(() => void send({ type: "thingsNext" }), [send]);
@@ -313,6 +320,9 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
     dialClue,
     dialGuess,
     dialNext,
+    shadeClue,
+    shadePick,
+    shadeNext,
     thingsAnswer,
     thingsGuess,
     thingsNext,

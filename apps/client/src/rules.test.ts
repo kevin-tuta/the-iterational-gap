@@ -1,4 +1,4 @@
-import { BLUFF, CODES, DEFAULT_SETTINGS, GAMES, GAME_MAX_PLAYERS, GAME_MIN_PLAYERS, IMPOSTER, MAP, mapPoints, MIND, mindLevels, mindLives, PATCH, PATCH_GRIDS, PROBE, THINGS, TILES, TIMELINE, DIAL, TILE_VALUES, tilesHandSize, type GameId } from "@dtg/protocol";
+import { BLUFF, CODES, DEFAULT_SETTINGS, GAMES, GAME_MAX_PLAYERS, GAME_MIN_PLAYERS, IMPOSTER, MAP, mapPoints, MIND, mindLevels, mindLives, PATCH, PATCH_GRIDS, PROBE, THINGS, TILES, TIMELINE, DIAL, SHADE, TILE_VALUES, tilesHandSize, type GameId } from "@dtg/protocol";
 import { describe, expect, it } from "vitest";
 import { RULES, findRules, searchTerms } from "./rules.js";
 
@@ -161,6 +161,21 @@ describe("the rule book", () => {
     expect(text("map-bets")).toContain(`scores ${MAP.betPoints} points`);
     expect(text("map-bets")).toContain(`it scores ${MAP.roundPoint} point`);
     expect(text("map-bets")).toContain(`at least ${MAP.betPlayers} players`);
+  });
+
+  it("states the numbers Shade Hunt actually uses", () => {
+    const text = (id: string) => RULES.find((r) => r.id === id)!.text.join(" ");
+    expect(text("shade-goal")).toContain(`${SHADE.cols * SHADE.rows} colours`);
+    expect(text("shade-players")).toContain(`${GAME_MIN_PLAYERS.shade} to ${GAME_MAX_PLAYERS.shade} players`);
+    expect(text("shade-players")).toContain(`${SHADE.minRounds} to ${SHADE.maxRounds} rounds`);
+    expect(text("shade-players")).toContain(`a game is ${DEFAULT_SETTINGS.shadeRounds} rounds unless`);
+    expect(text("shade-players")).toContain(`${SHADE.clueSeconds} seconds for each clue`);
+    expect(text("shade-players")).toContain(`${SHADE.secondsOptions.slice(0, -1).join(", ")} or ${SHADE.secondsOptions.at(-1)} seconds`);
+    expect(text("shade-players")).toContain(`it is ${DEFAULT_SETTINGS.shadeSeconds} seconds unless`);
+    expect(SHADE.words).toEqual([1, 2]); // "one word", "up to two words"
+    expect(text("shade-clues")).toContain(`${SHADE.banned.slice(0, -1).join(", ")} or ${SHADE.banned.at(-1)}`);
+    expect(text("shade-scoring")).toContain(`on the colour scores ${SHADE.points[0]} points, a pick on one of the 8 squares around it scores ${SHADE.points[1]}, and a pick one square further out scores ${SHADE.points[2]}`);
+    expect(text("shade-scoring")).toContain(`scores ${SHADE.cuePoint} point for each pick`);
   });
 
   it("states the numbers On the Dial actually uses", () => {

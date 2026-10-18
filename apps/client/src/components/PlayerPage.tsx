@@ -20,6 +20,7 @@ import { ReconnectBanner, Toast } from "./Feedback.js";
 import { ThingsGuessScreen, ThingsResultsScreen, ThingsRevealScreen, ThingsWriteScreen } from "./ThingsScreens.js";
 import { MapBetScreen, MapGuessScreen, MapResultsScreen, MapRevealScreen, MapTeamVoteScreen } from "./MapScreens.js";
 import { CodesScreen, CodesTeamsScreen } from "./CodesScreens.js";
+import { ShadeClueScreen, ShadePickScreen, ShadeResultsScreen, ShadeRevealScreen } from "./ShadeScreens.js";
 import { DialClueScreen, DialGuessScreen, DialResultsScreen, DialRevealScreen } from "./DialScreens.js";
 import { TimelineBetScreen, TimelineGuessScreen, TimelineResultsScreen, TimelineRevealScreen } from "./TimelineScreens.js";
 import { MindLevelScreen, MindResultsScreen, MindScreen } from "./MindScreens.js";
@@ -285,6 +286,12 @@ function GameScreen({ room, onLeave }: { room: UseRoom; onLeave: () => void }) {
       return <CodesTeamsScreen room={room} onLeave={onLeave} />;
     case "codes":
       return <CodesScreen room={room} onLeave={onLeave} />;
+    case "shadeClue":
+      return <ShadeClueScreen key={`sc-${view.shade?.round?.round ?? 0}-${view.shade?.round?.stage ?? 1}`} room={room} onLeave={onLeave} />;
+    case "shadePick":
+      return <ShadePickScreen key={`sp-${view.shade?.round?.round ?? 0}-${view.shade?.round?.stage ?? 1}`} room={room} onLeave={onLeave} />;
+    case "shadeReveal":
+      return <ShadeRevealScreen room={room} onLeave={onLeave} />;
     case "dialClue":
       return <DialClueScreen key={`dc-${view.dial?.round?.round ?? 0}`} room={room} onLeave={onLeave} />;
     case "dialGuess":
@@ -330,6 +337,7 @@ function GameScreen({ room, onLeave }: { room: UseRoom; onLeave: () => void }) {
       if (view.game === "codes") return <CodesScreen room={room} onLeave={onLeave} />;
       if (view.game === "timeline") return <TimelineResultsScreen room={room} onLeave={onLeave} />;
       if (view.game === "dial") return <DialResultsScreen room={room} onLeave={onLeave} />;
+      if (view.game === "shade") return <ShadeResultsScreen room={room} onLeave={onLeave} />;
       return <ResultsScreen room={room} onLeave={onLeave} />;
   }
 }

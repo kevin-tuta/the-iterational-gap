@@ -1,4 +1,4 @@
-import type { Avatar, CodesClue, CodesEvent, CodesKind, CodesTeam, CodesTurn, Drawing, Emoji, GameId, GeoBox, LatLon, MapContinent, MapKind, MapLevel, MapTeamMode, MindEvent, ModeKey, ModeValue, Phase, PlayerId, ProbeEvent, Reaction, Settings, StepId, ThingsEvent, Tile, TileCell, TimelineCard, TimelineGuess } from "@dtg/protocol";
+import type { Avatar, CodesClue, CodesEvent, CodesKind, CodesTeam, CodesTurn, Drawing, Emoji, GameId, GeoBox, LatLon, MapContinent, MapKind, MapLevel, MapTeamMode, MindEvent, ModeKey, ModeValue, Phase, PlayerId, ProbeEvent, Reaction, Settings, StepId, ThingsEvent, Tile, TileCell, TimelineCard, TimelineGuess, ShadeSquare } from "@dtg/protocol";
 
 /**
  * The whole room state. Plain JSON (no Maps, Sets or classes) so an adapter can persist it
@@ -63,8 +63,33 @@ export interface RoomState {
   timeline?: TimelineState | null;
   /** On the Dial's state while a game of it is being played or its results are showing. */
   dial?: DialState | null;
+  /** Shade Hunt's state while a game of it is being played or its results are showing. */
+  shade?: ShadeState | null;
   /** Testing bots: what each bot will do next and when (absent in rooms saved before bots existed). */
   bots?: BotsState;
+}
+
+/** Shade Hunt: a square of the colour grid a round, a cue giver who knows which, and everyone else's picks. */
+export interface ShadeState {
+  round: number;
+  rounds: number;
+  /** Seconds to pick a square, and how many clues a round has (2 with a second clue): the host's settings when the game started. */
+  seconds: number;
+  stages: number;
+  /** Who gives the clues, in turn (players who join later go on the end), and where the turn has got to. */
+  order: PlayerId[];
+  turn: number;
+  cue: PlayerId;
+  target: ShadeSquare;
+  /** Which clue the round is on (1 or 2), and the clues given. */
+  stage: number;
+  clues: string[];
+  /** Everyone in the round but the cue giver (those who leave are taken out), and the picks, one a player for each clue. */
+  players: PlayerId[];
+  picks: { player: PlayerId; stage: number; square: ShadeSquare }[];
+  /** The round just scored: what the cue giver earned. */
+  cuePoints: number | null;
+  scores: Record<PlayerId, number>;
 }
 
 /** On the Dial: a scale a round, a reader who knows where the target is, and everyone else's dials. */

@@ -206,6 +206,15 @@ export interface DialView {
 
 const emptyDial = (): DialView => ({ round: null, reveal: null, results: null });
 
+/** Shade Hunt as this device sees it: the round (with the target, for its cue giver), the answer, the results. */
+export interface ShadeView {
+  round: Body<"shadeRound"> | null;
+  reveal: Body<"shadeReveal"> | null;
+  results: Body<"shadeResults"> | null;
+}
+
+const emptyShade = (): ShadeView => ({ round: null, reveal: null, results: null });
+
 const emptyPatch = (): PatchView => ({ prompts: null, turn: null, edges: {}, sheet: null, squares: {}, voting: null, score: null, results: null });
 
 const emptyImposter = (): ImposterView => ({ writing: null, card: null, round: null, result: null, results: null });
@@ -269,6 +278,8 @@ export interface RoomView {
   timeline: TimelineView | null;
   /** On the Dial, while one is being played or its results are showing. */
   dial: DialView | null;
+  /** Shade Hunt, while one is being played or its results are showing. */
+  shade: ShadeView | null;
   /** Every story step seen this game (for the favourite vote and results) and every author unmasked. */
   seenSteps: Record<StepId, StoryStep>;
   authors: Record<StepId, PlayerId | null>;
@@ -311,6 +322,7 @@ export function initialView(): RoomView {
     codes: null,
     timeline: null,
     dial: null,
+    shade: null,
     seenSteps: {},
     authors: {},
     emoji: null,
@@ -387,6 +399,7 @@ function applyMessage(state: RoomView, m: ServerMessage): RoomView {
       if (m.phase === "lobby" || m.game !== "codes") next.codes = null;
       if (m.phase === "lobby" || m.game !== "timeline") next.timeline = null;
       if (m.phase === "lobby" || m.game !== "dial") next.dial = null;
+      if (m.phase === "lobby" || m.game !== "shade") next.shade = null;
       return next;
     }
     case "imposterWriting": {
@@ -417,6 +430,12 @@ function applyMessage(state: RoomView, m: ServerMessage): RoomView {
       return { ...state, things: { ...emptyThings(), reveal: m } };
     case "thingsResults":
       return { ...state, things: { ...(state.things ?? emptyThings()), results: m } };
+    case "shadeRound":
+      return { ...state, shade: { ...emptyShade(), round: m } };
+    case "shadeReveal":
+      return { ...state, shade: { ...emptyShade(), reveal: m } };
+    case "shadeResults":
+      return { ...state, shade: { ...(state.shade ?? emptyShade()), results: m } };
     case "dialRound":
       return { ...state, dial: { ...emptyDial(), round: m } };
     case "dialReveal":

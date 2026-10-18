@@ -29,9 +29,10 @@ import { THINGS, ThingsEventSchema } from "./things.js";
 import { TileSchema, TilesGridSchema, TilesRefusalSchema } from "./tiles.js";
 import { TimelineCardSchema, TimelineGuessSchema, TimelineYearSchema } from "./timeline.js";
 import { DIAL, DialValueSchema } from "./dial.js";
+import { SHADE, ShadeSquareSchema } from "./shade.js";
 
 /** Bump on any incompatible change. A client on an older version is asked to refresh. */
-export const PROTOCOL_VERSION = 23;
+export const PROTOCOL_VERSION = 24;
 
 const v = z.literal(PROTOCOL_VERSION);
 const msg = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
@@ -172,6 +173,12 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   msg("dialGuess", { round: z.number().int().min(0), dial: DialValueSchema }),
   /** On the Dial: the host moves on from an answer to the next round, or to the final results. */
   msg("dialNext", {}),
+  /** Shade Hunt, the cue giver: the clue (one word for the first, up to two for the second). */
+  msg("shadeClue", { round: z.number().int().min(0), text: z.string().max(SHADE.clueMax) }),
+  /** Shade Hunt, everyone but the cue giver: the square this player picks for this clue. */
+  msg("shadePick", { round: z.number().int().min(0), stage: z.number().int().min(1).max(2), square: ShadeSquareSchema }),
+  /** Shade Hunt: the host moves on from an answer to the next round, or to the final results. */
+  msg("shadeNext", {}),
   /** Testing: the host adds a computer player to the lobby (it prompts, draws, guesses and votes by itself). */
   msg("addBot", {}),
   /** Testing: the host removes every computer player from the lobby. */
@@ -754,6 +761,33 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     scores: z.array(ScoreLineSchema),
     last: z.boolean(),
   }),
+  /** Shade Hunt, while clues are given and squares picked: the cue giver, the clues so far, which clue this is, who has picked for it, and this recipient's own picks. Only the cue giver is sent the target. */
+  msg("shadeRound", {
+    round: z.number().int().min(0),
+    totalRounds: z.number().int().min(1),
+    cue: PlayerIdSchema,
+    stage: z.number().int().min(1).max(2),
+    stages: z.number().int().min(1).max(2),
+    clues: z.array(z.string()),
+    target: ShadeSquareSchema.nullable(),
+    players: z.array(PlayerIdSchema),
+    done: z.array(PlayerIdSchema),
+    mine: z.array(ShadeSquareSchema),
+  }),
+  /** Shade Hunt: the target, every pick with what it scored, and what the cue giver scored. */
+  msg("shadeReveal", {
+    round: z.number().int().min(0),
+    totalRounds: z.number().int().min(1),
+    cue: PlayerIdSchema,
+    clues: z.array(z.string()),
+    target: ShadeSquareSchema,
+    picks: z.array(z.object({ player: PlayerIdSchema, stage: z.number().int().min(1).max(2), square: ShadeSquareSchema, distance: z.number().int().min(0), points: z.number().int().min(0) })),
+    cuePoints: z.number().int().min(0),
+    scores: z.array(ScoreLineSchema),
+    last: z.boolean(),
+  }),
+  /** Shade Hunt: the game is over. */
+  msg("shadeResults", { scores: z.array(ScoreLineSchema) }),
   /** On the Dial: the game is over. */
   msg("dialResults", { scores: z.array(ScoreLineSchema) }),
   /** Then & Now: the game is over, with the whole timeline it built. */
