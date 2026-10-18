@@ -161,11 +161,13 @@ export interface MapView {
   round: Body<"mapRound"> | null;
   /** Teams voting on a pin: this device's team's pins and who has voted. */
   vote: Body<"mapTeamVote"> | null;
+  /** Bets: every pin, and who has bet. */
+  bets: Body<"mapBets"> | null;
   reveal: Body<"mapReveal"> | null;
   results: Body<"mapResults"> | null;
 }
 
-const emptyMap = (): MapView => ({ round: null, vote: null, reveal: null, results: null });
+const emptyMap = (): MapView => ({ round: null, vote: null, bets: null, reveal: null, results: null });
 
 /** In Sync as this device sees it: its own hand, the table, and the result of a level or of the game. */
 export interface MindView {
@@ -427,6 +429,8 @@ function applyMessage(state: RoomView, m: ServerMessage): RoomView {
       return { ...state, map: { ...emptyMap(), round: m } };
     case "mapTeamVote":
       return { ...state, map: { ...emptyMap(), vote: m } };
+    case "mapBets":
+      return { ...state, map: { ...emptyMap(), bets: m } };
     case "mapReveal":
       return { ...state, map: { ...emptyMap(), reveal: m } };
     case "mapResults":

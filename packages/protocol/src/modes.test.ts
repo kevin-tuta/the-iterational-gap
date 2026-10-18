@@ -62,7 +62,12 @@ describe("modes", () => {
       locked: { mapTeams: "needsFour", mapElimination: "needsThree", mapHints: "closestOnly", mapSpeedBonus: "closestOnly" },
     });
     expect(resolveModes("map", { ...all, mapTeams: "average", mapElimination: false }, 6)).toMatchObject({ settings: { mapScoring: "distance", mapHints: true, mapSpeedBonus: false }, locked: { mapScoring: "averageNeeds", mapSpeedBonus: "cluesReward" } });
-    expect(resolveModes("map", { ...DEFAULT_SETTINGS, mapTeams: "vote" }, 6).locked).toEqual({ mapElimination: "teamsPlay", mapSpeedBonus: "teamVote" });
+    expect(resolveModes("map", { ...DEFAULT_SETTINGS, mapTeams: "vote" }, 6).locked).toEqual({ mapElimination: "teamsPlay", mapSpeedBonus: "teamVote", mapBets: "betsSolo" });
+    // Bets need three players, everyone for themselves, and points to play for.
+    const bets = { ...DEFAULT_SETTINGS, mapBets: true };
+    expect(resolveModes("map", bets, 3)).toMatchObject({ settings: { mapBets: true }, locked: {} });
+    expect(resolveModes("map", bets, 2).locked.mapBets).toBe("betsNeedThree");
+    expect(resolveModes("map", { ...bets, mapElimination: true }, 5)).toMatchObject({ settings: { mapBets: false }, locked: { mapBets: "lastIn" } });
   });
 
   it("holds a locked mode at the rule's value and leaves the host's settings alone", () => {

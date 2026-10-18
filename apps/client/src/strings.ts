@@ -164,6 +164,7 @@ export const S = {
       streetsOnly: "Not used: a city's game asks for its streets, on a street map.",
       betsNeedYears: "Off: bets are on whose year is closest, so they need years to be guessed.",
       betsNeedThree: `Off: bets need at least ${TIMELINE.betPlayers} players.`,
+      betsSolo: "Off: with teams, each pin is the team's, so there is nothing to bet on.",
     } satisfies Record<ModeLock, string>,
   },
 
@@ -320,6 +321,9 @@ export const S = {
     mapHintsHint: `Each place starts as a vague clue and gets two more as the clock runs. A pin on the first clue is worth ${MAP.clueWorth[0]} times as much, on the second ${MAP.clueWorth[1]} times.`,
     mapBordersLabel: "Country borders",
     mapBordersHint: (on: boolean) => (on ? "The map shows the borders between countries." : "The map shows coastlines only. Harder."),
+    mapBetsLabel: "Bets",
+    mapBetsHint: `Once the pins are in, everyone sees them all, before the answer, and bets on the one they think is closest, their own included. Backing the closest pin scores ${MAP.betPoints} (with closest wins, ${plural(MAP.roundPoint, "point", "points")}).`,
+    mapBetsChip: "Bets",
     mapClosest: "Closest wins",
     mapElimination: "Elimination",
     mapHints: "Hints over time",
@@ -431,6 +435,7 @@ export const S = {
       patchScore: "The sheet's score",
       mapGuess: "Dropping pins",
       mapTeamVote: "Teams choosing a pin",
+      mapBet: "Betting on a pin",
       mapReveal: "The answer",
       codesTeams: "Picking teams",
       codes: "Cover Names",
@@ -1072,6 +1077,15 @@ export const S = {
     voteWatching: "The teams are choosing their pins.",
     voteBig: "Each team is choosing which of its pins counts",
     votedCount: (done: number, total: number) => `${done} of ${total} voted`,
+    betTitle: "Whose pin is closest?",
+    betBody: "Back the pin you think is closest to the answer. You can back your own.",
+    betFor: (name: string) => `${name}'s pin`,
+    betYours: "Your pin",
+    betWatching: "Everyone is betting on the closest pin.",
+    betBig: "Whose pin is closest? Bet on your phone",
+    betsTitle: "Bets",
+    backed: (who: string, on: string) => `${who} backed ${on}`,
+    backedOwn: (who: string) => `${who} backed their own pin`,
     teamWinner: (teams: number[]) => (teams.length === 1 ? `Team ${teams[0]! + 1} wins` : `${teams.map((t) => `Team ${t + 1}`).join(" & ")} tie`),
     teamNote: {
       nearest: " Each team scored its closest pin.",
@@ -1089,7 +1103,9 @@ export const S = {
                 : s.mapSpeedBonus
                   ? ` Up to ${MAP.speedBonus} more for a quick pin, scaled by how close it was.`
                   : " Speed didn't count."
-            }`) + (s.mapTeams === "off" ? "" : S.map.teamNote[s.mapTeams]),
+            }`) +
+      (s.mapTeams === "off" ? "" : S.map.teamNote[s.mapTeams]) +
+      (s.mapBets && s.mapTeams === "off" && !s.mapElimination ? ` Backing the closest pin scored ${s.mapScoring === "closest" ? plural(MAP.roundPoint, "point", "points") : MAP.betPoints}.` : ""),
     clue: (stage: number, of: number, worth: number) => (worth > 1 ? `Clue ${stage} of ${of} · a pin now is worth ×${worth}` : `Clue ${stage} of ${of}`),
     nextClue: (s: number) => `Next clue in ${s}`,
     onClue: (stage: number) => `clue ${stage}`,
@@ -1191,6 +1207,7 @@ export function settingsLabels(settings: Settings, game: GameId): string[] {
     if (settings.mapScoring === "closest") labels.push(S.settings.mapClosest);
     if (settings.mapHints) labels.push(S.settings.mapHints);
     if (!settings.mapBorders) labels.push(S.settings.mapNoBorders);
+    if (settings.mapBets && settings.mapTeams === "off" && !settings.mapElimination) labels.push(S.settings.mapBetsChip);
     // Worth saying only when nothing else has switched the bonus off.
     if (!settings.mapSpeedBonus && !settings.mapElimination && settings.mapScoring === "distance" && !settings.mapHints && settings.mapTeams !== "vote") labels.push(S.settings.mapNoSpeed);
     if (settings.mapZoom !== "none") labels.push(S.settings.mapZooms[settings.mapZoom]);
@@ -1244,6 +1261,7 @@ export const MODE_TEXT: Record<ModeKey, { label: string; hint?: (value: ModeValu
   mapHints: { label: S.settings.mapHintsLabel, hint: () => S.settings.mapHintsHint },
   mapBorders: { label: S.settings.mapBordersLabel, hint: (v) => S.settings.mapBordersHint(v === true) },
   mapSpeedBonus: { label: S.settings.mapSpeedLabel, hint: (v) => S.settings.mapSpeedHint(v === true) },
+  mapBets: { label: S.settings.mapBetsLabel, hint: () => S.settings.mapBetsHint },
   timelineLevel: { label: S.settings.timelineLevelLabel, names: S.settings.timelineLevels, hint: (v) => S.settings.timelineLevelHint[v as TimelineLevel] ?? "" },
   timelineGuess: { label: S.settings.timelineGuessLabel, names: S.settings.timelineGuesses, hint: (v) => S.settings.timelineGuessHint[v as TimelineGuess] ?? "" },
   timelineBets: { label: S.settings.timelineBetsLabel, hint: () => S.settings.timelineBetsHint },

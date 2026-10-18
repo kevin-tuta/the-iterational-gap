@@ -17,7 +17,7 @@ import { Harness } from "../testing/harness.js";
 const THREE = ["a", "b", "c"];
 
 /** A room that has voted for Pinpoint and started it: the first place is up. */
-function game(names: string[] = THREE, settings: { mapRounds?: number; mapKinds?: MapKind[]; mapContinents?: MapContinent[]; mapPauseSeconds?: number; mapSpeedBonus?: boolean; mapDifficulty?: MapDifficulty; mapDeck?: MapDeck; mapScoring?: MapScoring; mapElimination?: boolean; mapHints?: boolean; mapTeams?: MapTeamMode; mapTeamCount?: number; mapTeamSeed?: number; mapZoom?: MapZoom; mapBorders?: boolean } = {}, seed = 3): Harness {
+function game(names: string[] = THREE, settings: { mapRounds?: number; mapKinds?: MapKind[]; mapContinents?: MapContinent[]; mapPauseSeconds?: number; mapSpeedBonus?: boolean; mapDifficulty?: MapDifficulty; mapDeck?: MapDeck; mapScoring?: MapScoring; mapElimination?: boolean; mapHints?: boolean; mapTeams?: MapTeamMode; mapTeamCount?: number; mapTeamSeed?: number; mapZoom?: MapZoom; mapBorders?: boolean; mapBets?: boolean } = {}, seed = 3): Harness {
   const h = new Harness(seed);
   for (const n of names) h.join(n);
   h.send(names[0]!, { type: "updateSettings", settings: { mapRounds: 3, ...settings } });
@@ -767,6 +767,92 @@ describe("teams", () => {
     expect(h.last("a", "mapResults")).toMatchObject({ teams: g(h).teams, teamScores: [{ team: 0, points: 0 }, { team: 1, points: 0 }] });
   });
   const h3 = (h: Harness): string => h.last("a", "roomUpdate")!.settings.mapTeams;
+});
+
+describe("bets", () => {
+  /** Ann on the answer, Ben a little off, Cal a long way off. */
+  const pinAll = (h: Harness): void => {
+    pin(h, "a", q(h).lat, q(h).lon);
+    pin(h, "b", Math.max(-50, Math.min(70, q(h).lat + 12)), q(h).lon);
+    pin(h, "c", Math.max(-50, Math.min(70, q(h).lat - 35)), q(h).lon > 0 ? q(h).lon - 90 : q(h).lon + 90);
+  };
+
+  it("show every pin once they are in, with no answer, and take one bet each on a pin that was dropped", () => {
+    const h = game(THREE, { mapBets: true });
+    expect(g(h).bets).toBe(true);
+    pinAll(h);
+    expect(h.state.phase).toBe("mapBet");
+    const b = h.last("b", "mapBets")!;
+    expect(b.pins.map((p) => p.player).sort()).toEqual(THREE.map((n) => id(h, n)).sort());
+    expect(b).toMatchObject({ done: [], mine: null });
+    expect(h.last("a", "phase")).toMatchObject({ deadline: h.now + MAP.betSeconds * 1000 });
+    expect(h.messages("a", "mapReveal")).toHaveLength(0);
+    h.send("b", { type: "mapBet", round: 0, player: id(h, "a") });
+    expect(h.last("b", "mapBets")).toMatchObject({ done: [id(h, "b")], mine: id(h, "a") });
+    h.send("b", { type: "mapBet", round: 0, player: id(h, "c") });
+    expect(h.last("b", "error")).toMatchObject({ code: "notAllowed" });
+  });
+
+  it("pay those who backed the closest pin, on top of their own pin's points", () => {
+    const h = game(THREE, { mapBets: true });
+    pinAll(h);
+    const before = { a: g(h).guesses[id(h, "a")]!.points, b: g(h).guesses[id(h, "b")]!.points };
+    h.send("a", { type: "mapBet", round: 0, player: id(h, "a") });
+    h.send("b", { type: "mapBet", round: 0, player: id(h, "a") });
+    h.send("c", { type: "mapBet", round: 0, player: id(h, "b") });
+    expect(h.state.phase).toBe("mapReveal");
+    const r = h.last("c", "mapReveal")!;
+    expect(r.bets).toEqual(expect.arrayContaining([
+      { player: id(h, "a"), on: id(h, "a"), points: MAP.betPoints },
+      { player: id(h, "b"), on: id(h, "a"), points: MAP.betPoints },
+      { player: id(h, "c"), on: id(h, "b"), points: 0 },
+    ]));
+    expect(g(h).scores[id(h, "a")]).toBe(before.a + MAP.betPoints);
+    expect(g(h).scores[id(h, "b")]).toBe(before.b + MAP.betPoints);
+  });
+
+  it("are worth a round's point with closest wins, close when time runs out, and are skipped with only one pin", () => {
+    const h = game(THREE, { mapBets: true, mapScoring: "closest" });
+    pinAll(h);
+    h.send("c", { type: "mapBet", round: 0, player: id(h, "a") });
+    h.runToAlarm();
+    expect(h.state.phase).toBe("mapReveal");
+    expect(g(h).scores[id(h, "c")]).toBe(MAP.roundPoint);
+    expect(h.last("a", "mapReveal")!.bets).toEqual([{ player: id(h, "c"), on: id(h, "a"), points: MAP.roundPoint }]);
+    h.send("a", { type: "mapNext" });
+    pin(h, "a", 0, 0);
+    h.runToAlarm();
+    expect(h.state.phase).toBe("mapReveal");
+  });
+
+  it("are off without them, and a leaver's bet goes with them", () => {
+    const off = game(THREE);
+    pinAll(off);
+    expect(off.state.phase).toBe("mapReveal");
+    expect(off.last("a", "mapReveal")!.bets).toBeNull();
+    const h = game(THREE, { mapBets: true });
+    pinAll(h);
+    h.send("a", { type: "mapBet", round: 0, player: id(h, "b") });
+    h.send("b", { type: "mapBet", round: 0, player: id(h, "b") });
+    h.send("c", { type: "leave" });
+    expect(h.state.phase).toBe("mapReveal");
+  });
+
+  it("are placed by bots", () => {
+    const h = new Harness(4);
+    h.join("me");
+    for (let i = 0; i < 3; i++) h.send("me", { type: "addBot" });
+    h.send("me", { type: "updateSettings", settings: { mapRounds: 3, mapBets: true } });
+    h.send("me", { type: "voteGame", game: "map" });
+    h.start("me");
+    pin(h, "me", q(h).lat, q(h).lon);
+    for (let i = 0; i < 20 && h.state.phase === "mapGuess"; i++) h.runToAlarm();
+    expect(h.state.phase).toBe("mapBet");
+    h.send("me", { type: "mapBet", round: 0, player: id(h, "me") });
+    for (let i = 0; i < 20 && h.state.phase === "mapBet"; i++) h.runToAlarm();
+    expect(h.state.phase).toBe("mapReveal");
+    expect(h.last("me", "mapReveal")!.bets).toHaveLength(4);
+  });
 });
 
 describe("zooming in on a country", () => {

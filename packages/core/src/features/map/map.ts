@@ -23,6 +23,9 @@ import { canHost, playingPlayers, roomUpdate, setPhase } from "../../shared/view
  * With teams, a round's score belongs to the team, three ways. Nearest: the team's closest pin counts.
  * Average: the average of its members' points (a member who doesn't pin counts as nothing). Vote: once the
  * pins are in, each team sees its own and votes on the one to count. Everyone on a team has the team's score.
+ *
+ * Bets (players for themselves, not in elimination): once the pins are in, everyone sees them all, with no
+ * answer yet, and backs the one they think is closest, their own included. Backing the closest pin scores.
  */
 export const map: Feature = {
   name: "map",
@@ -49,6 +52,19 @@ export const map: Feature = {
       g.picks[id] = msg.player;
       if (g.voters.every((p) => p in g.picks)) settle(ctx, g);
       else sendVote(ctx);
+    },
+
+    mapBet(ctx, from, msg) {
+      const s = ctx.state;
+      const g = s.map;
+      if (!g || s.phase !== "mapBet" || msg.round !== g.round) return ctx.error(from.conn, "wrongPhase", "There are no bets on");
+      const id = from.player?.id;
+      if (!id || !g.players.includes(id)) return ctx.error(from.conn, "notAllowed", "You're watching this round");
+      if (id in g.backs) return ctx.error(from.conn, "notAllowed", "Your bet is already in");
+      if (!(msg.player in g.guesses)) return ctx.error(from.conn, "notAllowed", "That player didn't drop a pin");
+      g.backs[id] = msg.player;
+      if (g.players.every((p) => p in g.backs)) settle(ctx, g);
+      else sendBets(ctx);
     },
 
     mapNext(ctx, from) {
@@ -89,6 +105,9 @@ export const map: Feature = {
         voters: [],
         picks: {},
         teamRound: null,
+        bets: st.mapBets && st.mapTeams === "off" && !st.mapElimination,
+        backs: {},
+        betPoints: null,
         scaleKm: city?.scaleKm ?? country?.scaleKm ?? mapScaleKm(continents),
         freeKm: city?.freeKm ?? MAP.freeKm,
         view: city?.view ?? country?.view ?? MAP_VIEWS[mapRegion(continents)],
@@ -106,7 +125,7 @@ export const map: Feature = {
     deadline(ctx) {
       const g = ctx.state.map;
       if (g && ctx.state.phase === "mapGuess") endRound(ctx, g);
-      else if (g && ctx.state.phase === "mapTeamVote") settle(ctx, g);
+      else if (g && (ctx.state.phase === "mapTeamVote" || ctx.state.phase === "mapBet")) settle(ctx, g);
     },
 
     tick(ctx) {
@@ -138,6 +157,13 @@ export const map: Feature = {
       g.players = g.players.filter((p) => p !== e.player);
       if (g.alive) g.alive = g.alive.filter((p) => p !== e.player);
       if (g.teams) g.teams = g.teams.map((t) => t.filter((p) => p !== e.player));
+      if (s.phase === "mapBet") {
+        delete g.backs[e.player];
+        if (g.players.length === 0) return finish(ctx, g);
+        if (g.players.every((p) => p in g.backs)) settle(ctx, g);
+        else sendBets(ctx);
+        return;
+      }
       if (s.phase === "mapTeamVote") {
         g.voters = g.voters.filter((p) => p !== e.player);
         delete g.picks[e.player];
@@ -224,6 +250,8 @@ function startRound(ctx: Ctx, g: MapState, round: number): void {
   g.voters = [];
   g.picks = {};
   g.teamRound = null;
+  g.backs = {};
+  g.betPoints = null;
   g.round = round;
   g.guesses = {};
   g.winner = null;
@@ -246,6 +274,11 @@ function endRound(ctx: Ctx, g: MapState): void {
       setPhase(ctx, "mapTeamVote", MAP.teamVoteSeconds);
       return sendVote(ctx);
     }
+  }
+  // With bets on, and more than one pin to choose between, the betting comes next.
+  if (g.bets && Object.keys(g.guesses).length > 1) {
+    setPhase(ctx, "mapBet", MAP.betSeconds);
+    return sendBets(ctx);
   }
   settle(ctx, g);
 }
@@ -295,6 +328,15 @@ function settle(ctx: Ctx, g: MapState): void {
     if (g.winner !== null) g.guesses[g.winner]!.points = MAP.roundPoint;
   }
   for (const [p, guess] of pins) g.scores[p] = (g.scores[p] ?? 0) + guess.points;
+  if (g.bets) {
+    // Backing a pin as close as the closest wins the bet (two pins equally close both count).
+    const best = Math.min(...pins.map(([, x]) => x.km));
+    g.betPoints = {};
+    for (const [p, on] of Object.entries(g.backs)) {
+      g.betPoints[p] = g.guesses[on]?.km === best ? (g.closest ? MAP.roundPoint : MAP.betPoints) : 0;
+      g.scores[p] = (g.scores[p] ?? 0) + g.betPoints[p];
+    }
+  }
   setPhase(ctx, "mapReveal", null);
   ctx.broadcast(revealMessage(g));
 }
@@ -359,6 +401,7 @@ function revealMessage(g: MapState): ServerMessageBody {
     teams: g.teams,
     teamRound: g.teamRound,
     teamScores: teamScoreLines(g),
+    bets: g.betPoints ? Object.entries(g.backs).map(([player, on]) => ({ player, on, points: g.betPoints![player] ?? 0 })) : null,
   };
 }
 
@@ -383,6 +426,26 @@ function voteMessage(ctx: Ctx, g: MapState, player: PlayerId | null): ServerMess
   };
 }
 
+/** The bets, for one connection: every pin with no answer yet, who has bet, and this player's own bet. */
+function betsMessage(ctx: Ctx, g: MapState, player: PlayerId | null): ServerMessageBody {
+  return {
+    type: "mapBets",
+    round: g.round,
+    totalRounds: g.deck.length,
+    prompt: promptOf(g, true),
+    view: g.view,
+    deadline: ctx.state.deadline ?? ctx.now,
+    pins: Object.entries(g.guesses).map(([p, x]) => ({ player: p, lat: x.lat, lon: x.lon })),
+    players: g.players,
+    done: g.players.filter((p) => p in g.backs),
+    mine: player === null ? null : (g.backs[player] ?? null),
+  };
+}
+
+function sendBets(ctx: Ctx): void {
+  for (const [conn, player] of Object.entries(ctx.state.conns)) ctx.send(conn, betsMessage(ctx, ctx.state.map!, player));
+}
+
 function sendVote(ctx: Ctx): void {
   for (const [conn, player] of Object.entries(ctx.state.conns)) ctx.send(conn, voteMessage(ctx, ctx.state.map!, player));
 }
@@ -399,5 +462,6 @@ function sendTo(ctx: Ctx, conn: string, player: PlayerId | null): void {
   if (s.phase === "results") ctx.send(conn, resultsMessage(g));
   else if (s.phase === "mapGuess") ctx.send(conn, roundMessage(ctx, g, player));
   else if (s.phase === "mapTeamVote") ctx.send(conn, voteMessage(ctx, g, player));
+  else if (s.phase === "mapBet") ctx.send(conn, betsMessage(ctx, g, player));
   else if (s.phase === "mapReveal") ctx.send(conn, revealMessage(g));
 }

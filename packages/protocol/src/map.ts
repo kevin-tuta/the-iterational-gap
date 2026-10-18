@@ -88,6 +88,10 @@ export const MAP = {
   maxTeams: 4,
   teamPlayers: 4,
   teamVoteSeconds: 20,
+  /** Bets: once the pins are in, everyone backs the pin they think is closest. How long they have, the players it needs, and what backing the closest pin earns (with closest wins, a round's point instead). */
+  betSeconds: 20,
+  betPlayers: 3,
+  betPoints: 250,
   /** A pin this close (to the spot, or to a country's border) counts as on it. */
   freeKm: 25,
   /** The distance at which a pin has lost about 63% of its points: with the whole world in play, and with one continent. */

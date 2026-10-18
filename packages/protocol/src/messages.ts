@@ -30,7 +30,7 @@ import { TileSchema, TilesGridSchema, TilesRefusalSchema } from "./tiles.js";
 import { TimelineCardSchema, TimelineGuessSchema, TimelineYearSchema } from "./timeline.js";
 
 /** Bump on any incompatible change. A client on an older version is asked to refresh. */
-export const PROTOCOL_VERSION = 21;
+export const PROTOCOL_VERSION = 22;
 
 const v = z.literal(PROTOCOL_VERSION);
 const msg = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
@@ -135,6 +135,8 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   msg("mapNext", {}),
   /** Pinpoint, teams voting on a pin: the teammate whose pin this player wants to count. */
   msg("mapPick", { round: z.number().int().min(0), player: PlayerIdSchema }),
+  /** Pinpoint, bets: the player whose pin this player backs as the closest. */
+  msg("mapBet", { round: z.number().int().min(0), player: PlayerIdSchema }),
   /** In Sync: play this player's lowest card. `at` is the server time it was tapped, by the device's synced clock. */
   msg("mindPlay", { level: z.number().int().min(1), at: z.number().optional() }),
   /** In Sync: this player wants to use a throwing star (or no longer does). It is used when everyone holding cards agrees. */
@@ -577,6 +579,18 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     /** Whose pin this player voted for. */
     mine: PlayerIdSchema.nullable(),
   }),
+  /** Pinpoint, bets: every pin (no answer yet), who has bet, and whose pin this recipient backed. */
+  msg("mapBets", {
+    round: z.number().int().min(0),
+    totalRounds: z.number().int().min(1),
+    prompt: MapPromptSchema,
+    view: GeoBoxSchema,
+    deadline: z.number(),
+    pins: z.array(z.object({ player: PlayerIdSchema, lat: z.number(), lon: z.number() })),
+    players: z.array(PlayerIdSchema),
+    done: z.array(PlayerIdSchema),
+    mine: PlayerIdSchema.nullable(),
+  }),
   /** Pinpoint: the answer, and every pin with how far off it was and what it scored. */
   msg("mapReveal", {
     round: z.number().int().min(0),
@@ -620,6 +634,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     teams: MapTeamsSchema.nullable(),
     teamRound: z.array(z.object({ team: z.number().int().min(0), points: z.number().int().min(0), pin: PlayerIdSchema.nullable() })).nullable(),
     teamScores: MapTeamScoresSchema.nullable(),
+    /** With bets: whose pin each player backed, and what that earned (null without bets). */
+    bets: z.array(z.object({ player: PlayerIdSchema, on: PlayerIdSchema, points: z.number().int().min(0) })).nullable(),
   }),
   /** Pinpoint: the game is over. */
   msg("mapResults", { scores: z.array(ScoreLineSchema), teams: MapTeamsSchema.nullable(), teamScores: MapTeamScoresSchema.nullable() }),

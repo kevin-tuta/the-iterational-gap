@@ -273,6 +273,7 @@ Client pass:
 - [x] Easy, medium and historian levels, with cards kept 10 and 5 years apart in the first two
 - [x] 300 moments, Pinpoint's events among them (a test keeps their dates the same), none older than 5000 BC
 - [x] Testing bots, rule book entries with a numbers test, room tests, a browser check with three phones and a big screen
+- [x] Bets in Pinpoint too, as a mode: back the pin you think is closest (250, or a round's point with closest wins); off with teams and in elimination
 - [ ] You review the moments and their levels (`packages/core/src/lib/timeline/moments.ts`)
 - [ ] A final name (Then & Now is a placeholder for Timeline)
 - [ ] **Gate:** you play it with a few people

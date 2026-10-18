@@ -1116,3 +1116,24 @@ number badge rather than "3 votes", so the names keep their room; the page still
 by about a tenth of how long ago it was, now and then by far more. They back the middle guess.
 
 **Not yet:** a final name; sounds; and a review of the moments and their levels.
+
+## Pinpoint: bets (2026-10-18)
+
+**The Wits & Wagers betting, as a Pinpoint mode** (`mapBets`), the same idea as Then & Now's bets. Once
+the pins are in, every device sees all of them on the map, with no answer yet, and everyone has 20 seconds
+to back the pin they think is closest (their own included; someone who didn't pin can still bet). One bet
+each, not changeable. Backing the closest pin scores 250, about a quarter of a perfect pin, so a good bet
+matters without outweighing a good pin; with closest wins, where a round is worth 1 point, it scores 1. Two
+pins equally close (both inside the country, say) both count. With fewer than two pins there is nothing to
+bet on and the answer shows at once.
+
+**Off with teams and in elimination**, and below 3 players, by the mode rules (each says why in setup).
+With teams the pin that counts is the team's, so backing one makes little sense; in elimination there are
+no points to add a bet to.
+
+**The big screen shows the pins while the room bets**, as the phones do: the pins are no secret once they
+are all in, and the bet is about reading them.
+
+**The answer lists the bets** under the pins: who backed whose pin, and what it earned.
+
+**Bots** back the pin nearest the answer half the time, otherwise any pin.
