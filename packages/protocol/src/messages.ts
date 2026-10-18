@@ -27,9 +27,10 @@ import {
 } from "./state.js";
 import { THINGS, ThingsEventSchema } from "./things.js";
 import { TileSchema, TilesGridSchema, TilesRefusalSchema } from "./tiles.js";
+import { TimelineCardSchema, TimelineGuessSchema, TimelineYearSchema } from "./timeline.js";
 
 /** Bump on any incompatible change. A client on an older version is asked to refresh. */
-export const PROTOCOL_VERSION = 20;
+export const PROTOCOL_VERSION = 21;
 
 const v = z.literal(PROTOCOL_VERSION);
 const msg = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
@@ -154,6 +155,14 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   msg("codesGuess", { card: z.number().int().min(0).max(CODES.size - 1) }),
   /** Cover Names, a guesser on their team's turn, after at least one pick: stop there. */
   msg("codesPass", {}),
+  /** Then & Now, placing: the spot on the timeline this player puts the card (0 is before the first card). */
+  msg("timelinePlace", { round: z.number().int().min(0), slot: z.number().int().min(0).max(100) }),
+  /** Then & Now, guessing years: the year this player thinks it happened (negative is BC). */
+  msg("timelineYear", { round: z.number().int().min(0), year: TimelineYearSchema }),
+  /** Then & Now, bets: the guessed year this player backs as the closest. */
+  msg("timelineBet", { round: z.number().int().min(0), year: TimelineYearSchema }),
+  /** Then & Now: the host moves on from an answer to the next card, or to the final results. */
+  msg("timelineNext", {}),
   /** Testing: the host adds a computer player to the lobby (it prompts, draws, guesses and votes by itself). */
   msg("addBot", {}),
   /** Testing: the host removes every computer player from the lobby. */
@@ -647,6 +656,56 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     /** Set when the game is over: who won, and how. */
     over: z.object({ winner: CodesTeamSchema, reason: z.enum(["found", "assassin", "left"]) }).nullable(),
   }),
+  /** Then & Now, while everyone guesses: the card (no date yet), the timeline so far, who has guessed, and (to its author only) this recipient's guess. */
+  msg("timelineRound", {
+    round: z.number().int().min(0),
+    totalRounds: z.number().int().min(1),
+    title: z.string(),
+    line: z.array(TimelineCardSchema),
+    guess: TimelineGuessSchema,
+    bets: z.boolean(),
+    players: z.array(PlayerIdSchema),
+    done: z.array(PlayerIdSchema),
+    mine: z.object({ slot: z.number().int().nullable(), year: z.number().int().nullable() }).nullable(),
+  }),
+  /** Then & Now, bets: every year guessed, lowest first, with who guessed it; who has bet, and this recipient's bet. */
+  msg("timelineBets", {
+    round: z.number().int().min(0),
+    totalRounds: z.number().int().min(1),
+    title: z.string(),
+    line: z.array(TimelineCardSchema),
+    options: z.array(z.object({ year: z.number().int(), players: z.array(PlayerIdSchema) })),
+    players: z.array(PlayerIdSchema),
+    done: z.array(PlayerIdSchema),
+    mine: z.number().int().nullable(),
+  }),
+  /** Then & Now: the card with its date, the timeline with it in place (at `at`), everyone's guess and what it scored. */
+  msg("timelineReveal", {
+    round: z.number().int().min(0),
+    totalRounds: z.number().int().min(1),
+    card: TimelineCardSchema,
+    guess: TimelineGuessSchema,
+    /** Placing: the spots that were right, in the timeline as it was before this card. */
+    right: z.array(z.number().int()),
+    line: z.array(TimelineCardSchema),
+    at: z.number().int().min(0),
+    guesses: z.array(
+      z.object({
+        player: PlayerIdSchema,
+        slot: z.number().int().nullable(),
+        year: z.number().int().nullable(),
+        /** Spots or years from the answer. */
+        off: z.number().int().min(0),
+        points: z.number().int(),
+        bet: z.number().int().nullable(),
+        betPoints: z.number().int(),
+      }),
+    ),
+    scores: z.array(ScoreLineSchema),
+    last: z.boolean(),
+  }),
+  /** Then & Now: the game is over, with the whole timeline it built. */
+  msg("timelineResults", { scores: z.array(ScoreLineSchema), line: z.array(TimelineCardSchema) }),
   msg("mindHand", { level: z.number().int().min(1), cards: z.array(z.number().int()) }),
   /** In Sync, to everyone: the table. Nobody is told what anyone else holds, only how many. */
   msg("mindState", {

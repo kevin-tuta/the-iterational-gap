@@ -39,6 +39,11 @@ export interface RoomActions {
   bluffDefinition(text: string): void;
   bluffVote(option: number): void;
   bluffNext(): void;
+  /** Then & Now: put the card at this spot on the timeline, guess its year, back a guessed year, move on (host). */
+  timelinePlace(round: number, slot: number): void;
+  timelineYear(round: number, year: number): void;
+  timelineBet(round: number, year: number): void;
+  timelineNext(): void;
   /** Who Wrote That?: send an answer, match an answer to a player, move on to the next prompt. */
   thingsAnswer(text: string): void;
   thingsGuess(answer: number, player: PlayerId): void;
@@ -208,6 +213,10 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
   const bluffDefinition = useCallback((text: string) => void send({ type: "bluffDefinition", text }), [send]);
   const bluffVote = useCallback((option: number) => void send({ type: "bluffVote", option }), [send]);
   const bluffNext = useCallback(() => void send({ type: "bluffNext" }), [send]);
+  const timelinePlace = useCallback((round: number, slot: number) => void send({ type: "timelinePlace", round, slot }), [send]);
+  const timelineYear = useCallback((round: number, year: number) => void send({ type: "timelineYear", round, year }), [send]);
+  const timelineBet = useCallback((round: number, year: number) => void send({ type: "timelineBet", round, year }), [send]);
+  const timelineNext = useCallback(() => void send({ type: "timelineNext" }), [send]);
   const thingsAnswer = useCallback((text: string) => void send({ type: "thingsAnswer", text }), [send]);
   const thingsGuess = useCallback((answer: number, player: PlayerId) => void send({ type: "thingsGuess", answer, player }), [send]);
   const thingsNext = useCallback(() => void send({ type: "thingsNext" }), [send]);
@@ -287,6 +296,10 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
     bluffDefinition,
     bluffVote,
     bluffNext,
+    timelinePlace,
+    timelineYear,
+    timelineBet,
+    timelineNext,
     thingsAnswer,
     thingsGuess,
     thingsNext,

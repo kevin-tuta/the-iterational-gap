@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { BLUFF, CODES, GAME_MODES, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, ZOOM_COUNTRIES, dealTeams, isSwitch, teamCount, mindLevels, mindLives, PATCH, PATCH_GRIDS, THINGS, IMPOSTER, IMPOSTER_CATEGORIES, LIMITS, PROMPT_PACKS, imposterWordsEach, resolveModes, type GameId, type Mode, type ModeKey, type ModeLock, type ModeValue, type Settings } from "@dtg/protocol";
+import { BLUFF, CODES, TIMELINE, GAME_MODES, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, ZOOM_COUNTRIES, dealTeams, isSwitch, teamCount, mindLevels, mindLives, PATCH, PATCH_GRIDS, THINGS, IMPOSTER, IMPOSTER_CATEGORIES, LIMITS, PROMPT_PACKS, imposterWordsEach, resolveModes, type GameId, type Mode, type ModeKey, type ModeLock, type ModeValue, type Settings } from "@dtg/protocol";
 import { botCount, playingPlayers, presentPlayers, type RoomView } from "../room-state.js";
 import { MODE_TEXT, S, modeValueName } from "../strings.js";
 import { Icon } from "./Icon.js";
@@ -322,6 +322,26 @@ export function GameOptions(props: { view: RoomView; game: GameId; onChange: ((s
             />
             <p className="muted small">{S.settings.thingsRoundsHint}</p>
           </Section>
+        ) : game === "timeline" ? (
+          <>
+            <Section title={S.settings.timelineRoundsLabel}>
+              <Stepper
+                label={S.settings.timelineRounds(s.timelineRounds)}
+                what={S.settings.timelineRoundsLabel.toLowerCase()}
+                value={String(s.timelineRounds)}
+                onLess={s.timelineRounds > TIMELINE.minRounds ? () => onChange({ timelineRounds: s.timelineRounds - 1 }) : null}
+                onMore={s.timelineRounds < TIMELINE.maxRounds ? () => onChange({ timelineRounds: s.timelineRounds + 1 }) : null}
+              />
+              <p className="muted small">{S.settings.timelineRoundsHint}</p>
+            </Section>
+            <Segmented
+              label={S.settings.timelineSecondsLabel}
+              options={TIMELINE.secondsOptions.map(String)}
+              names={Object.fromEntries(TIMELINE.secondsOptions.map((o) => [String(o), S.settings.seconds(o)]))}
+              value={String(TIMELINE.secondsOptions.reduce((best, o) => (Math.abs(o - s.timelineSeconds) < Math.abs(best - s.timelineSeconds) ? o : best), TIMELINE.secondsOptions[0]))}
+              onPick={(v) => onChange({ timelineSeconds: Number(v) })}
+            />
+          </>
         ) : game === "codes" ? (
           <>
             <Segmented

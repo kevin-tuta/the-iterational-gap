@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { GameId } from "./games.js";
 import { MAP, MAP_DECKS, MAP_DIFFICULTIES, MAP_SCORINGS, MAP_TEAM_MODES, MAP_ZOOMS, ZOOM_CITIES } from "./map.js";
 import type { Settings } from "./settings.js";
+import { TIMELINE, TIMELINE_GUESSES, TIMELINE_LEVELS } from "./timeline.js";
 
 /**
  * Modes: the settings that change how a game plays, each a switch or one of a few choices. In setup the
@@ -9,7 +10,7 @@ import type { Settings } from "./settings.js";
  * are the host's alone. A game's modes are declared here once; the setup screen, the vote and the rules for
  * modes that don't go together all read this list.
  */
-export const MODE_KEYS = ["promptSource", "voting", "tilesScrabble", "tilesShowBoards", "imposterSource", "imposterCategories", "imposterGuess", "imposterShowVotes", "probeHideAsked", "mapZoom", "mapDifficulty", "mapDeck", "mapTeams", "mapScoring", "mapElimination", "mapHints", "mapBorders", "mapSpeedBonus"] as const satisfies readonly (keyof Settings)[];
+export const MODE_KEYS = ["promptSource", "voting", "tilesScrabble", "tilesShowBoards", "imposterSource", "imposterCategories", "imposterGuess", "imposterShowVotes", "probeHideAsked", "mapZoom", "mapDifficulty", "mapDeck", "mapTeams", "mapScoring", "mapElimination", "mapHints", "mapBorders", "mapSpeedBonus", "timelineLevel", "timelineGuess", "timelineBets"] as const satisfies readonly (keyof Settings)[];
 export const ModeKeySchema = z.enum(MODE_KEYS);
 export type ModeKey = z.infer<typeof ModeKeySchema>;
 export type ModeValue = boolean | string;
@@ -56,13 +57,18 @@ export const GAME_MODES: Record<GameId, readonly Mode[]> = {
   ],
   mind: [],
   codes: [],
+  timeline: [
+    { key: "timelineLevel", values: TIMELINE_LEVELS },
+    { key: "timelineGuess", values: TIMELINE_GUESSES },
+    { key: "timelineBets", values: SWITCH },
+  ],
 };
 
 export const isSwitch = (mode: Mode): boolean => typeof mode.values[0] === "boolean";
 export const modeOf = (game: GameId, key: ModeKey): Mode | undefined => GAME_MODES[game].find((m) => m.key === key);
 
 /** Why a setting can't be changed just now. */
-export const MODE_LOCKS = ["needsGrid", "gridDeals", "deckSets", "needsThree", "lastIn", "closestOnly", "cluesReward", "needsFour", "teamsPlay", "averageNeeds", "teamVote", "zoomSets", "zoomOwn", "streetsOnly"] as const;
+export const MODE_LOCKS = ["needsGrid", "gridDeals", "deckSets", "needsThree", "lastIn", "closestOnly", "cluesReward", "needsFour", "teamsPlay", "averageNeeds", "teamVote", "zoomSets", "zoomOwn", "streetsOnly", "betsNeedYears", "betsNeedThree"] as const;
 export type ModeLock = (typeof MODE_LOCKS)[number];
 
 /**
@@ -112,6 +118,9 @@ export const MODE_RULES: readonly ModeRule[] = [
   { game: "map", key: "mapSpeedBonus", when: (s) => s.mapScoring === "closest", value: false, reason: "closestOnly" },
   // With hints, pinning on an earlier clue is the reward for being quick.
   { game: "map", key: "mapSpeedBonus", when: (s) => s.mapHints, value: false, reason: "cluesReward" },
+  // Bets are on whose year is closest, so they need years to bet on, and enough players to make a choice of it.
+  { game: "timeline", key: "timelineBets", when: (s) => s.timelineGuess !== "year", value: false, reason: "betsNeedYears" },
+  { game: "timeline", key: "timelineBets", when: (_, players) => players < TIMELINE.betPlayers, value: false, reason: "betsNeedThree" },
 ];
 
 /**

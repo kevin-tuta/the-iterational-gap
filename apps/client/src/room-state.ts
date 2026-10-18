@@ -185,6 +185,16 @@ export interface CodesView {
 
 const emptyCodes = (): CodesView => ({ setup: null, board: null });
 
+/** Then & Now as this device sees it: the part of the round the room last sent. */
+export interface TimelineView {
+  round: Body<"timelineRound"> | null;
+  bets: Body<"timelineBets"> | null;
+  reveal: Body<"timelineReveal"> | null;
+  results: Body<"timelineResults"> | null;
+}
+
+const emptyTimeline = (): TimelineView => ({ round: null, bets: null, reveal: null, results: null });
+
 const emptyPatch = (): PatchView => ({ prompts: null, turn: null, edges: {}, sheet: null, squares: {}, voting: null, score: null, results: null });
 
 const emptyImposter = (): ImposterView => ({ writing: null, card: null, round: null, result: null, results: null });
@@ -244,6 +254,8 @@ export interface RoomView {
   mind: MindView | null;
   /** Cover Names, while one is being played or its results are showing. */
   codes: CodesView | null;
+  /** Then & Now, while one is being played or its results are showing. */
+  timeline: TimelineView | null;
   /** Every story step seen this game (for the favourite vote and results) and every author unmasked. */
   seenSteps: Record<StepId, StoryStep>;
   authors: Record<StepId, PlayerId | null>;
@@ -284,6 +296,7 @@ export function initialView(): RoomView {
     map: null,
     mind: null,
     codes: null,
+    timeline: null,
     seenSteps: {},
     authors: {},
     emoji: null,
@@ -358,6 +371,7 @@ function applyMessage(state: RoomView, m: ServerMessage): RoomView {
       if (m.phase === "lobby" || m.game !== "map") next.map = null;
       if (m.phase === "lobby" || m.game !== "mind") next.mind = null;
       if (m.phase === "lobby" || m.game !== "codes") next.codes = null;
+      if (m.phase === "lobby" || m.game !== "timeline") next.timeline = null;
       return next;
     }
     case "imposterWriting": {
@@ -388,6 +402,14 @@ function applyMessage(state: RoomView, m: ServerMessage): RoomView {
       return { ...state, things: { ...emptyThings(), reveal: m } };
     case "thingsResults":
       return { ...state, things: { ...(state.things ?? emptyThings()), results: m } };
+    case "timelineRound":
+      return { ...state, timeline: { ...emptyTimeline(), round: m } };
+    case "timelineBets":
+      return { ...state, timeline: { ...emptyTimeline(), bets: m } };
+    case "timelineReveal":
+      return { ...state, timeline: { ...emptyTimeline(), reveal: m } };
+    case "timelineResults":
+      return { ...state, timeline: { ...(state.timeline ?? emptyTimeline()), results: m } };
     case "codesSetup":
       return { ...state, codes: { ...emptyCodes(), setup: m } };
     case "codesBoard":

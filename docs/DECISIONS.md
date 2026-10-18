@@ -1064,3 +1064,55 @@ refuses everything, so a half-finished setup fails closed. The two values live i
 
 **Host pages are entered with a full page load.** Access signs people in on a page request, so a link from an
 open page to a host-only one uses `window.location`, not the in-app `navigate`.
+
+## Then & Now (2026-10-18)
+
+**The game is Timeline under a working name** (`timeline` in the code; "Then & Now" on screen is a
+placeholder), with Wits & Wagers folded in as a mode rather than a game of its own. 1 to 25 players, 3 to 20
+cards. The protocol went to version 21.
+
+**Everyone plays every card at once.** The card game is turn by turn, which drags with a room of people.
+Here each round shows one moment to everyone, without its date, and everyone answers at the same time. The
+timeline starts with one dated card and every card dealt joins it, so it grows a card a round and the gaps
+narrow. The card it starts with is always an easy one, to give the room its bearings.
+
+**Two ways to guess, as a mode.** Placing: tap the spot on the timeline where the card goes. The right spot
+scores 3; once the timeline has 5 cards, one spot off scores 1 (with fewer, one off is most of the timeline,
+so it would pay for nothing). A card from the same year as one already down is right either side of it.
+Years: type the year, AD or BC. The closest guess scores 3, the next closest 1, and the exact year 2 more.
+Closeness counts either way: unlike Wits & Wagers, going over doesn't lose.
+
+**Bets are the Wits & Wagers part**, a mode that needs the years game and 3 players (the mode rules lock it
+otherwise and say why). Once the years are in, they are laid out lowest first, the same year once with
+everyone who guessed it, and each player has 20 seconds to back one (their own included). Backing a closest
+year scores 2. One bet each, no odds: the board game's two chips and payout columns would need explaining
+and add little to a game this quick. If everyone guessed the same year there is nothing to bet on, and the
+answer shows at once. Pinpoint is to get the same mode next.
+
+**A guess can't be changed once sent**, in either way of guessing, nor can a bet. The phone asks for a spot
+and then a separate Place it, so a stray tap doesn't place the card.
+
+**The moments** are 300, in `packages/core/src/lib/timeline/moments.ts`: Pinpoint's 85 events but the
+dinosaur asteroid (nothing older than 5000 BC), and 216 new ones, more of them before 1900 to even out
+Pinpoint's lean to the twentieth century, and a few from Manitoba and Canada. Each has the date as the card
+shows it ("about 2560 BC", "1945–46") and the year it sorts by (a span sorts by the year it began). A test
+keeps Pinpoint's dates and these the same. Each moment is easy, medium or historian by how well a mixed room
+knows *when* it happened (Pinpoint's own difficulty is about *where*, so it isn't reused).
+
+**Levels deal from overlapping pools and keep cards apart.** Easy deals easy moments, medium easy and medium
+ones, historian medium and historian ones, so a hard game still has a few dates to hang the rest on. Easy
+keeps every card at least 10 years from every other and medium 5 (historian allows the same year); if the
+pool runs short the rest are dealt without the gap. The easy moments lean recent, so 10 years is about the
+most the easy pool can keep apart for a 20-card game; 20 was tried and ran short.
+
+**The answer shows only the cards around the new one** (two either side, with how many more there are),
+on phones and the big screen. The whole timeline shows while guessing, and again at the end. A 20-card
+timeline in full beside everyone's guesses doesn't fit a 1080p screen without running under the join badge.
+
+**The big-screen game menu** is three rows now. Each card is one line where it fits, and the vote count is a
+number badge rather than "3 votes", so the names keep their room; the page still fits with 25 players.
+
+**Bots** place a card on the right spot half the time and one spot off most of the rest; their years are off
+by about a tenth of how long ago it was, now and then by far more. They back the middle guess.
+
+**Not yet:** a final name; sounds; and a review of the moments and their levels.

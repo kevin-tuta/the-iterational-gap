@@ -1,4 +1,4 @@
-import { BLUFF, CODES, DEFAULT_SETTINGS, GAMES, GAME_MAX_PLAYERS, GAME_MIN_PLAYERS, IMPOSTER, MAP, mapPoints, MIND, mindLevels, mindLives, PATCH, PATCH_GRIDS, PROBE, THINGS, TILES, TILE_VALUES, tilesHandSize, type GameId } from "@dtg/protocol";
+import { BLUFF, CODES, DEFAULT_SETTINGS, GAMES, GAME_MAX_PLAYERS, GAME_MIN_PLAYERS, IMPOSTER, MAP, mapPoints, MIND, mindLevels, mindLives, PATCH, PATCH_GRIDS, PROBE, THINGS, TILES, TIMELINE, TILE_VALUES, tilesHandSize, type GameId } from "@dtg/protocol";
 import { describe, expect, it } from "vitest";
 import { RULES, findRules, searchTerms } from "./rules.js";
 
@@ -157,6 +157,26 @@ describe("the rule book", () => {
     expect(text("map-teams")).toContain(`at least ${MAP.teamPlayers} players`);
     expect(text("map-teams")).toContain(`${MAP.teamVoteSeconds} seconds to vote`);
     expect(text("map-modes")).toContain(`worth ${MAP.clueWorth[0]} times its points, on the second ${MAP.clueWorth[1]} times`);
+  });
+
+  it("states the numbers Then & Now actually uses", () => {
+    const text = (id: string) => RULES.find((r) => r.id === id)!.text.join(" ");
+    expect(text("timeline-players")).toContain(`${GAME_MIN_PLAYERS.timeline} to ${GAME_MAX_PLAYERS.timeline} players`);
+    expect(text("timeline-players")).toContain(`${TIMELINE.minRounds} to ${TIMELINE.maxRounds} cards`);
+    expect(text("timeline-players")).toContain(`a game is ${DEFAULT_SETTINGS.timelineRounds} cards unless`);
+    expect(text("timeline-players")).toContain(`${TIMELINE.secondsOptions.slice(0, -1).join(", ")} or ${TIMELINE.secondsOptions.at(-1)} seconds`);
+    expect(text("timeline-players")).toContain(`it is ${DEFAULT_SETTINGS.timelineSeconds} seconds unless`);
+    expect(text("timeline-levels")).toContain(`at least ${TIMELINE.minGap.easy} years from every other`);
+    expect(text("timeline-levels")).toContain(`at least ${TIMELINE.minGap.medium} years apart`);
+    expect(TIMELINE.minGap.historian).toBe(0); // "two can be from the same year"
+    expect(text("timeline-levels")).toContain(`older than ${-TIMELINE.minYear} BC`);
+    expect(text("timeline-place")).toContain(`The right spot scores ${TIMELINE.points.slot} points`);
+    expect(text("timeline-place")).toContain(`has ${TIMELINE.nearFrom} cards, a spot one away from the right one scores ${TIMELINE.points.nearSlot}`);
+    expect(text("timeline-years")).toContain(`closest guess scores ${TIMELINE.points.closest} points and the next closest ${TIMELINE.points.second}`);
+    expect(text("timeline-years")).toContain(`exact year scores ${TIMELINE.points.exact} more`);
+    expect(text("timeline-bets")).toContain(`${TIMELINE.betSeconds} seconds to back`);
+    expect(text("timeline-bets")).toContain(`scores ${TIMELINE.points.bet} points`);
+    expect(text("timeline-bets")).toContain(`at least ${TIMELINE.betPlayers} players`);
   });
 
   it("states the numbers Patchwork actually uses", () => {

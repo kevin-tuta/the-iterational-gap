@@ -20,6 +20,7 @@ import { ReconnectBanner, Toast } from "./Feedback.js";
 import { ThingsGuessScreen, ThingsResultsScreen, ThingsRevealScreen, ThingsWriteScreen } from "./ThingsScreens.js";
 import { MapGuessScreen, MapResultsScreen, MapRevealScreen, MapTeamVoteScreen } from "./MapScreens.js";
 import { CodesScreen, CodesTeamsScreen } from "./CodesScreens.js";
+import { TimelineBetScreen, TimelineGuessScreen, TimelineResultsScreen, TimelineRevealScreen } from "./TimelineScreens.js";
 import { MindLevelScreen, MindResultsScreen, MindScreen } from "./MindScreens.js";
 import { PatchDrawScreen, PatchPromptScreen, PatchResultsScreen, PatchSheetScreen } from "./PatchScreens.js";
 import { usePhoneSounds } from "./SoundControl.js";
@@ -281,6 +282,12 @@ function GameScreen({ room, onLeave }: { room: UseRoom; onLeave: () => void }) {
       return <CodesTeamsScreen room={room} onLeave={onLeave} />;
     case "codes":
       return <CodesScreen room={room} onLeave={onLeave} />;
+    case "timelineGuess":
+      return <TimelineGuessScreen key={`tl-${view.timeline?.round?.round ?? 0}`} room={room} onLeave={onLeave} />;
+    case "timelineBet":
+      return <TimelineBetScreen room={room} onLeave={onLeave} />;
+    case "timelineReveal":
+      return <TimelineRevealScreen room={room} onLeave={onLeave} />;
     case "mind":
       return <MindScreen room={room} onLeave={onLeave} />;
     case "mindLevel":
@@ -312,6 +319,7 @@ function GameScreen({ room, onLeave }: { room: UseRoom; onLeave: () => void }) {
       if (view.game === "map") return <MapResultsScreen room={room} onLeave={onLeave} />;
       if (view.game === "mind") return <MindResultsScreen room={room} onLeave={onLeave} />;
       if (view.game === "codes") return <CodesScreen room={room} onLeave={onLeave} />;
+      if (view.game === "timeline") return <TimelineResultsScreen room={room} onLeave={onLeave} />;
       return <ResultsScreen room={room} onLeave={onLeave} />;
   }
 }

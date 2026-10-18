@@ -13,6 +13,7 @@ import { patchBotMove, patchBotTask } from "./patch-bot.js";
 import { probeBotMove, probeBotTask } from "./probe-bot.js";
 import { thingsBotMove, thingsBotTask } from "./things-bot.js";
 import { tilesBotMove } from "./tiles-bot.js";
+import { timelineBotMove, timelineBotTask } from "./timeline-bot.js";
 
 /**
  * Testing bots: computer players the host can add in the lobby so one person can play a whole game.
@@ -50,6 +51,7 @@ function pendingTask(state: RoomState, bot: PlayerState): { key: string; min: nu
   if (state.map) return mapBotTask(state, bot);
   if (state.mind) return mindBotTask(state, bot);
   if (state.codes) return codesBotTask(state, bot);
+  if (state.timeline) return timelineBotTask(state, bot);
   const game = state.game;
   if (!game) return null;
   if ((state.phase === "prompts" || state.phase === "draw" || state.phase === "guess") && game.roundOpen) {
@@ -130,6 +132,7 @@ export function botMessage(state: RoomState, bot: PlayerState, rng: Rng): Client
   if (state.map) return mapBotMove(state, bot, rng);
   if (state.mind) return mindBotMove(state, bot);
   if (state.codes) return codesBotMove(state, bot, rng);
+  if (state.timeline) return timelineBotMove(state, bot, rng);
   const game = state.game;
   if (!game) return null;
   const task = taskFor(state, bot.id);
