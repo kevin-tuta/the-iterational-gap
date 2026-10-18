@@ -264,6 +264,19 @@ Client pass:
 - [ ] A final name (Cover Names is a placeholder for Codenames)
 - [ ] **Gate:** you play it with a few people
 
+## Then & Now (requested 2026-10-17)
+
+- [x] In the game menu, for 1 to 25 players, 3 to 20 cards (8 unless the host changes it), 15 to 90 seconds a card
+- [x] A timeline that starts with one dated card and takes every card dealt; everyone answers each card at once
+- [x] Placing (tap the spot, then Place it) or guessing the year (AD or BC), as a mode
+- [x] Bets on whose year is closest (the Wits & Wagers part), as a mode for the years game with 3 or more players
+- [x] Easy, medium and historian levels, with cards kept 10 and 5 years apart in the first two
+- [x] 300 moments, Pinpoint's events among them (a test keeps their dates the same), none older than 5000 BC
+- [x] Testing bots, rule book entries with a numbers test, room tests, a browser check with three phones and a big screen
+- [ ] You review the moments and their levels (`packages/core/src/lib/timeline/moments.ts`)
+- [ ] A final name (Then & Now is a placeholder for Timeline)
+- [ ] **Gate:** you play it with a few people
+
 ## The room: names, the vote, and setup (requested 2026-10-13)
 
 - [x] A device is asked for a name once: a new room takes the name it used last, and a name can be changed in the lobby

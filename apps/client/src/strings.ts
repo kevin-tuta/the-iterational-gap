@@ -2,7 +2,7 @@
  * Every piece of UI text lives here, so translation can be added later (English only for now).
  * Functions are used where a string has a number or a name in it.
  */
-import { CODES, type CodesTeam, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, ZOOM_CITIES, PATCH, PROBE, patchGridSize, type GameId, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type MapPickedKind, type MapScoring, type MapTeamMode, type MapZoom, type ModeKey, type ModeLock, type ModeValue, type PatchGrid, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
+import { CODES, type CodesTeam, TIMELINE, type TimelineGuess, type TimelineLevel, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, ZOOM_CITIES, PATCH, PROBE, patchGridSize, type GameId, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type MapPickedKind, type MapScoring, type MapTeamMode, type MapZoom, type ModeKey, type ModeLock, type ModeValue, type PatchGrid, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
 import type { FatalCode } from "./room-state.js";
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
@@ -13,7 +13,7 @@ export const S = {
 
   games: {
     title: "Games",
-    names: { telephone: "Drawing Telephone", tiles: "Word Tiles", imposter: "Imposter", probe: "Letter Probe", bluff: "Fake Definitions", things: "Who Wrote That?", patch: "Patchwork", map: "Pinpoint", mind: "In Sync", codes: "Cover Names" } satisfies Record<GameId, string>,
+    names: { telephone: "Drawing Telephone", tiles: "Word Tiles", imposter: "Imposter", probe: "Letter Probe", bluff: "Fake Definitions", things: "Who Wrote That?", patch: "Patchwork", map: "Pinpoint", mind: "In Sync", codes: "Cover Names", timeline: "Then & Now" } satisfies Record<GameId, string>,
     blurbs: {
       telephone: "Draw what you're told. Guess what you see. Watch the story fall apart.",
       tiles: "Race to fit all your letter tiles into your own crossword grid. Peel, dump, and be first to go out.",
@@ -25,6 +25,7 @@ export const S = {
       map: "A country, a city, a famous building, a moment in history. Drop a pin on a map with no names on it: closest and quickest wins.",
       codes: "Two teams, twenty-five words. Each spymaster gives one-word clues to help their team pick out its words, and steer clear of the assassin.",
       mind: "Everyone holds numbered cards. Play them all in rising order, together, without a word about what you hold. Needs the big screen.",
+      timeline: "Moments in history, one at a time. Put each where it belongs on a growing timeline, or guess the year and bet on whose guess is closest.",
     } satisfies Record<GameId, string>,
     players: (min: number, max: number | null = null) => (max !== null ? `${min} to ${max} players` : min <= 1 ? "Any number of players" : `${min} or more players`),
     tooMany: (name: string, max: number) => `${name} takes no more than ${max} players`,
@@ -161,6 +162,8 @@ export const S = {
       zoomSets: "Not used: the game is played where it is zoomed in.",
       zoomOwn: "Not used: the decks are of the whole world.",
       streetsOnly: "Not used: a city's game asks for its streets, on a street map.",
+      betsNeedYears: "Off: bets are on whose year is closest, so they need years to be guessed.",
+      betsNeedThree: `Off: bets need at least ${TIMELINE.betPlayers} players.`,
     } satisfies Record<ModeLock, string>,
   },
 
@@ -341,6 +344,28 @@ export const S = {
         ? "A higher card tapped any sooner than a lower one costs a life."
         : `Two cards tapped within ${(ms / 1000).toFixed(2).replace(/0$/, "")} of a second of each other count as played in the right order.`,
     mindGrace: (ms: number) => (ms === 0 ? "Close calls: strict" : ms >= 300 ? "Close calls: very forgiving" : "Close calls: forgiving"),
+    timelineRoundsLabel: "Cards",
+    timelineRounds: (n: number) => plural(n, "card", "cards"),
+    timelineRoundsHint: "Each round is one moment in history. The timeline starts with one card and takes another every round.",
+    timelineSecondsLabel: "Time to guess",
+    timelineSeconds: (s: number) => `${s}s a card`,
+    timelineLevelLabel: "Level",
+    timelineLevels: { easy: "Easy", medium: "Medium", historian: "Historian" } satisfies Record<TimelineLevel, string>,
+    timelineLevelHint: {
+      easy: `Moments most people could put a date to, never closer than ${TIMELINE.minGap.easy} years to each other.`,
+      medium: "Well-known moments, some whose dates take some thought.",
+      historian: "Lesser-known moments with some famous ones among them. Two can be from the same year.",
+    } satisfies Record<TimelineLevel, string>,
+    timelineGuessLabel: "How to guess",
+    timelineGuesses: { slot: "Place it on the timeline", year: "Guess the year" } satisfies Record<TimelineGuess, string>,
+    timelineGuessHint: {
+      slot: `Say where each card goes among the cards so far. The right spot scores ${TIMELINE.points.slot}; once there are ${TIMELINE.nearFrom} cards, one spot off scores ${TIMELINE.points.nearSlot}.`,
+      year: `Type the year. The closest guess scores ${TIMELINE.points.closest}, the next closest ${TIMELINE.points.second}, and the exact year ${TIMELINE.points.exact} more.`,
+    } satisfies Record<TimelineGuess, string>,
+    timelineBetsLabel: "Bets",
+    timelineBetsHint: `Once the years are in, everyone bets on the guess they think is closest, their own included. Backing the closest scores ${TIMELINE.points.bet}.`,
+    timelineYears: "Guess the year",
+    timelineBetsChip: "Bets",
     mindLevels: (levels: number, lives: number) => `${plural(levels, "level", "levels")}, ${plural(lives, "life", "lives")}`,
     testingHint: "Bots join as players and play whichever game starts, so you can play a whole game on your own.",
     addBot: "Add a bot",
@@ -411,6 +436,9 @@ export const S = {
       codes: "Cover Names",
       mind: "Playing cards",
       mindLevel: "Level complete",
+      timelineGuess: "Working out when",
+      timelineBet: "Betting on a year",
+      timelineReveal: "When it happened",
       results: "Results",
     } satisfies Record<Phase, string>,
   },
@@ -743,6 +771,57 @@ export const S = {
     waitNextScreen: "Waiting for the big screen to move on",
     winner: (names: string[]) => (names.length === 1 ? `${names[0]} wins` : `${names.join(" & ")} tie`),
     scoringNote: "Picking the real definition: 2. Each player who picks your fake: 1. Writing the real definition yourself: 3.",
+  },
+
+  timeline: {
+    roundOf: (r: number, total: number) => `Then & Now · Card ${r} of ${total}`,
+    // guessing
+    whenTitle: "When did it happen?",
+    placeHint: "Tap the spot on the timeline where it goes, then place it.",
+    placeHere: "It goes here",
+    spotLabel: (before: string | null, after: string | null) =>
+      before === null ? `Before ${after ?? "everything"}` : after === null ? `After ${before}` : `Between ${before} and ${after}`,
+    place: "Place it",
+    yearHint: "Type the year it happened.",
+    yearLabel: "Year",
+    bc: "BC",
+    ad: "AD",
+    sendYear: "Send my year",
+    placed: "Your card is down",
+    yourYear: (year: string) => `You said ${year}`,
+    sentHint: "Waiting for everyone else.",
+    watching: "You're watching this card. You'll play from the next one.",
+    bigHint: { slot: "Where does it go on the timeline?", year: "What year did it happen?" } satisfies Record<TimelineGuess, string>,
+    done: (n: number, total: number) => `${n} of ${total} have guessed`,
+    // bets
+    betTitle: "Whose guess is closest?",
+    betHint: `Back the year you think is closest. You can back your own. Right scores ${TIMELINE.points.bet}.`,
+    betOn: (year: string) => `Back ${year}`,
+    yourBet: "Your bet",
+    guessedBy: (names: string[]) => names.join(", "),
+    betsIn: (n: number, total: number) => `${n} of ${total} have bet`,
+    // reveal
+    it: "This card",
+    right: "Right",
+    offSlots: (n: number) => (n === 1 ? "1 spot off" : `${n} spots off`),
+    offYears: (n: number) => (n === 0 ? "Exactly right" : n === 1 ? "1 year off" : `${n} years off`),
+    noGuess: "No guess",
+    backed: (year: string) => `Backed ${year}`,
+    roundPoints: "This card",
+    scoresTitle: "Scores",
+    timelineTitle: "The timeline",
+    earlier: (n: number) => `${n} earlier`,
+    later: (n: number) => `${n} later`,
+    next: "Next card",
+    toResults: "See the results",
+    waitNext: (name: string) => `Waiting for ${name} to move on`,
+    waitNextScreen: "Waiting for the big screen to move on",
+    winner: (names: string[]) => (names.length === 1 ? `${names[0]} wins` : `${names.join(" & ")} tie`),
+    scoringNote: {
+      slot: `The right spot: ${TIMELINE.points.slot}. One spot off, once the timeline has ${TIMELINE.nearFrom} cards: ${TIMELINE.points.nearSlot}.`,
+      year: `Closest year: ${TIMELINE.points.closest}. Next closest: ${TIMELINE.points.second}. The exact year: ${TIMELINE.points.exact} more.`,
+      bets: `Closest year: ${TIMELINE.points.closest}. Next closest: ${TIMELINE.points.second}. The exact year: ${TIMELINE.points.exact} more. Backing the closest: ${TIMELINE.points.bet}.`,
+    },
   },
 
   things: {
@@ -1098,6 +1177,10 @@ export function settingsLabels(settings: Settings, game: GameId): string[] {
     labels.push(S.settings.thingsRounds(settings.thingsRounds));
   } else if (game === "codes") {
     labels.push(S.settings.codesClock(settings.codesTurnSeconds));
+  } else if (game === "timeline") {
+    labels.push(S.settings.timelineRounds(settings.timelineRounds), S.settings.timelineSeconds(settings.timelineSeconds), S.settings.timelineLevels[settings.timelineLevel]);
+    if (settings.timelineGuess === "year") labels.push(S.settings.timelineYears);
+    if (settings.timelineGuess === "year" && settings.timelineBets) labels.push(S.settings.timelineBetsChip);
   } else if (game === "mind") {
     labels.push(S.settings.mindGrace(settings.mindGraceMs));
   } else if (game === "map") {
@@ -1161,6 +1244,9 @@ export const MODE_TEXT: Record<ModeKey, { label: string; hint?: (value: ModeValu
   mapHints: { label: S.settings.mapHintsLabel, hint: () => S.settings.mapHintsHint },
   mapBorders: { label: S.settings.mapBordersLabel, hint: (v) => S.settings.mapBordersHint(v === true) },
   mapSpeedBonus: { label: S.settings.mapSpeedLabel, hint: (v) => S.settings.mapSpeedHint(v === true) },
+  timelineLevel: { label: S.settings.timelineLevelLabel, names: S.settings.timelineLevels, hint: (v) => S.settings.timelineLevelHint[v as TimelineLevel] ?? "" },
+  timelineGuess: { label: S.settings.timelineGuessLabel, names: S.settings.timelineGuesses, hint: (v) => S.settings.timelineGuessHint[v as TimelineGuess] ?? "" },
+  timelineBets: { label: S.settings.timelineBetsLabel, hint: () => S.settings.timelineBetsHint },
 };
 
 /** The name of one of a mode's values: a choice's own name, or On / Off for a switch. */

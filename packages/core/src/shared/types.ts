@@ -1,4 +1,4 @@
-import type { Avatar, CodesClue, CodesEvent, CodesKind, CodesTeam, CodesTurn, Drawing, Emoji, GameId, GeoBox, LatLon, MapContinent, MapKind, MapLevel, MapTeamMode, MindEvent, ModeKey, ModeValue, Phase, PlayerId, ProbeEvent, Reaction, Settings, StepId, ThingsEvent, Tile, TileCell } from "@dtg/protocol";
+import type { Avatar, CodesClue, CodesEvent, CodesKind, CodesTeam, CodesTurn, Drawing, Emoji, GameId, GeoBox, LatLon, MapContinent, MapKind, MapLevel, MapTeamMode, MindEvent, ModeKey, ModeValue, Phase, PlayerId, ProbeEvent, Reaction, Settings, StepId, ThingsEvent, Tile, TileCell, TimelineCard, TimelineGuess } from "@dtg/protocol";
 
 /**
  * The whole room state. Plain JSON (no Maps, Sets or classes) so an adapter can persist it
@@ -59,8 +59,31 @@ export interface RoomState {
   mind?: MindState | null;
   /** Cover Names' state while a game of it is being played or its results are showing. */
   codes?: CodesState | null;
+  /** Then & Now's state while a game of it is being played or its results are showing. */
+  timeline?: TimelineState | null;
   /** Testing bots: what each bot will do next and when (absent in rooms saved before bots existed). */
   bots?: BotsState;
+}
+
+/** Then & Now: a timeline that starts with one card and takes one more each round. */
+export interface TimelineState {
+  round: number;
+  /** Seconds to guess, placing or years, and whether bets follow the guesses: the host's settings when the game started. */
+  seconds: number;
+  guess: TimelineGuess;
+  bets: boolean;
+  /** The cards dealt for the game, one a round, and the timeline so far, sorted by year. */
+  cards: TimelineCard[];
+  line: TimelineCard[];
+  /** Players in the current round (those who leave are taken out). */
+  players: PlayerId[];
+  /** This round: where each player placed the card, or the year they guessed, and the year each backed. */
+  slots: Record<PlayerId, number>;
+  years: Record<PlayerId, number>;
+  backs: Record<PlayerId, number>;
+  /** The round just scored: the spots that were right, where the card went, and what each player earned. */
+  result: { right: number[]; at: number; points: Record<PlayerId, number>; betPoints: Record<PlayerId, number> } | null;
+  scores: Record<PlayerId, number>;
 }
 
 /** Cover Names: two teams, a table of words, and whose turn it is. */

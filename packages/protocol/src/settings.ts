@@ -5,6 +5,7 @@ import { LIMITS } from "./limits.js";
 import { MAP, MAP_CONTINENTS, MAP_KINDS, MapContinentSchema, MapDeckSchema, MapDifficultySchema, MapPickedKindSchema, MapScoringSchema, MapTeamModeSchema, MapZoomSchema } from "./map.js";
 import { PATCH, PATCH_GRIDS } from "./patch.js";
 import { THINGS } from "./things.js";
+import { TIMELINE, TimelineGuessSchema, TimelineLevelSchema } from "./timeline.js";
 
 export const PROMPT_SOURCES = ["players", "packs", "mix"] as const;
 export const VOTING_MODES = ["reactions", "favourite", "both", "none"] as const;
@@ -81,6 +82,15 @@ export const SettingsSchema = z.object({
   mindGraceMs: z.number().int().min(0).max(500),
   /** Cover Names: seconds for a clue, and again for the guessing (0 is no clock). */
   codesTurnSeconds: z.number().int().min(0).max(300),
+  /** Then & Now: cards in a game (each is a round), and the time to place one or guess its year. */
+  timelineRounds: z.number().int().min(TIMELINE.minRounds).max(TIMELINE.maxRounds),
+  timelineSeconds: z.number().int().min(10).max(120),
+  /** Then & Now: how well known the moments are. */
+  timelineLevel: TimelineLevelSchema,
+  /** Then & Now: place each card on the timeline, or guess its year. */
+  timelineGuess: TimelineGuessSchema,
+  /** Then & Now, guessing years: once the guesses are in, everyone bets on the one they think is closest. */
+  timelineBets: z.boolean(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export type PromptSource = Settings["promptSource"];
@@ -128,6 +138,11 @@ export const DEFAULT_SETTINGS: Settings = {
   mapBorders: true,
   mindGraceMs: 150,
   codesTurnSeconds: 0,
+  timelineRounds: 8,
+  timelineSeconds: 30,
+  timelineLevel: "medium",
+  timelineGuess: "slot",
+  timelineBets: false,
 };
 
 /** Steps in each story (the opening prompt, then a drawing and a guess per generation). */

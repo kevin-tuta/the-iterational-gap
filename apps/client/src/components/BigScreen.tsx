@@ -18,6 +18,7 @@ import { GameVote, startNote } from "./GameVote.js";
 import { BigImposterResult, BigImposterResults, BigImposterRound, BigImposterWords } from "./ImposterScreens.js";
 import { BigMapGuess, BigMapResults, BigMapReveal, BigMapTeamVote } from "./MapScreens.js";
 import { BigCodes, BigCodesTeams } from "./CodesScreens.js";
+import { BigTimelineBet, BigTimelineGuess, BigTimelineResults, BigTimelineReveal } from "./TimelineScreens.js";
 import { BigMind, BigMindLevel, BigMindResults } from "./MindScreens.js";
 import { BigPatchDraw, BigPatchPrompts, BigPatchResults, BigPatchSheet } from "./PatchScreens.js";
 import { BigProbe, BigProbeResults, BigProbeWords } from "./ProbeScreens.js";
@@ -224,6 +225,12 @@ function ScreenInGame({ room }: { room: UseRoom }) {
       return <BigCodesTeams view={view} onShuffle={isScreenHost(view) ? room.codesShuffle : null} onBegin={isScreenHost(view) ? room.codesBegin : null} />;
     case "codes":
       return <BigCodes view={view} serverNow={serverNow} onPlayAgain={null} />;
+    case "timelineGuess":
+      return <BigTimelineGuess view={view} serverNow={serverNow} />;
+    case "timelineBet":
+      return <BigTimelineBet view={view} serverNow={serverNow} />;
+    case "timelineReveal":
+      return <BigTimelineReveal view={view} onNext={isScreenHost(view) ? room.timelineNext : null} />;
     case "mind":
       return <BigMind view={view} serverNow={serverNow} />;
     case "mindLevel":
@@ -241,6 +248,7 @@ function ScreenInGame({ room }: { room: UseRoom }) {
     case "probe":
       return <BigProbe view={view} serverNow={serverNow} />;
     case "results":
+      if (view.game === "timeline") return <BigTimelineResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;
       if (view.game === "bluff") return <BigBluffResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;
       if (view.game === "codes") return <BigCodes view={view} serverNow={serverNow} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;
       if (view.game === "mind") return <BigMindResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;

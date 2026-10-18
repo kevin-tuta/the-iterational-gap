@@ -391,7 +391,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 /* Five to a row, so up to ten games take two rows: all of them in one row left no room for their names. */
 .vote.big .vote-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(6px,.5vw,12px);margin:0}
 .vote.big .vote-card{min-width:0;background:var(--c-raised);padding:clamp(6px,.5vw,12px) clamp(10px,.9vw,18px)}
-.vote.big .vote-main{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 10px}
+.vote.big .vote-main{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 8px}
+.vote.big .vote-count{min-width:1.6em;text-align:center;padding:0 6px;border-radius:999px;background:var(--c-panel)}
 .vote.big .vote-name{font-size:clamp(13px,.92vw,19px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vote.big .vote-meta{min-height:0}
 .vote.big .vote-count{font-size:clamp(11px,.85vw,17px);color:var(--c-text-muted)}
@@ -655,6 +656,42 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .bl-options.big .bl-num{width:clamp(30px,2.6vw,54px);height:clamp(30px,2.6vw,54px);font-size:clamp(15px,1.4vw,28px)}
 .bl-reveal.big .bl-revealed{font-size:clamp(17px,1.6vw,32px);padding:clamp(10px,1vw,20px)}
 .bl-reveal.big .small{font-size:clamp(13px,1.1vw,22px)}
+
+/* Then & Now */
+.tl-moment{font-size:clamp(24px,7vw,34px);font-weight:800;line-height:1.15;text-align:center;overflow-wrap:anywhere;padding:18px 16px;border-radius:var(--r-lg);background:var(--c-panel);border:2px dashed var(--c-accent)}
+.tl-moment.big{font-size:clamp(34px,4.4vw,96px);padding:clamp(16px,2vw,40px) clamp(20px,3vw,60px);align-self:center;max-width:min(1600px,92vw)}
+.tl-line{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;width:100%}
+.tl-line.big{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:clamp(6px,.7vw,14px)}
+.tl-card{display:flex;align-items:baseline;gap:12px;padding:10px 14px;border-radius:var(--r-md);background:var(--c-panel);border:1px solid var(--c-line);line-height:1.3}
+.tl-card.fresh{border-color:var(--c-accent);background:var(--c-accent-soft);animation:pop .4s ease-out}
+.tl-date{flex-shrink:0;min-width:5.5em;font-weight:800;color:var(--c-accent);font-variant-numeric:tabular-nums}
+.tl-title{overflow-wrap:anywhere}
+.tl-line.big .tl-card{flex-direction:column;gap:4px;width:clamp(130px,9vw,210px);height:100%;padding:clamp(8px,.7vw,14px);font-size:clamp(12px,.9vw,18px)}
+.tl-more{align-self:center;padding:4px 10px}
+.tl-line.big .tl-date{min-width:0;font-size:clamp(18px,1.6vw,34px)}
+.tl-spot{width:100%;min-height:40px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:var(--r-md);border:1px dashed var(--c-control-border);background:transparent;color:var(--c-text-muted);font-weight:700;font-size:14px}
+.tl-spot.picked{border-style:solid;border-color:var(--c-accent);background:var(--c-accent-soft);color:var(--c-accent);min-height:52px}
+.tl-place-bar{position:sticky;bottom:0;width:100%;padding:12px 0 calc(4px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--c-bg) 70%,transparent);display:flex;flex-direction:column}
+.tl-mine{font-size:20px;font-weight:700}
+.tl-year-row{display:flex;gap:10px;align-items:stretch}
+.tl-year{flex:1;font-size:24px;font-weight:700;letter-spacing:.06em;font-variant-numeric:tabular-nums}
+.tl-era{flex-shrink:0}
+.tl-option-year{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;min-width:4.5em}
+.tl-bets{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(clamp(220px,18vw,420px),1fr));gap:clamp(8px,1vw,18px);width:100%}
+.tl-bet{display:flex;flex-direction:column;gap:4px;padding:clamp(10px,1vw,22px);border-radius:var(--r-md);background:var(--c-panel);border:1px solid var(--c-line);font-size:clamp(15px,1.3vw,26px)}
+.tl-bets.big .tl-option-year{font-size:clamp(28px,2.8vw,60px)}
+.tl-answer{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:14px;border-radius:var(--r-lg);background:var(--c-accent-soft);border:1px solid var(--c-accent)}
+.tl-answer-date{font-size:clamp(34px,10vw,52px);font-weight:800;color:var(--c-accent);line-height:1}
+.tl-answer-title{font-size:18px;font-weight:700;overflow-wrap:anywhere}
+.tl-answer.big{align-self:center;padding:clamp(12px,1.4vw,28px) clamp(24px,3vw,60px)}
+.tl-answer.big .tl-answer-date{font-size:clamp(54px,6vw,140px)}
+.tl-answer.big .tl-answer-title{font-size:clamp(22px,2vw,44px)}
+.tl-guesses{list-style:none;margin:0 0 18px;padding:0;display:flex;flex-direction:column;gap:8px}
+.tl-guess{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:var(--r-md);background:var(--c-panel);border:1px solid var(--c-line);font-size:16px}
+.tl-guess.scored{border-color:var(--c-accent)}
+.tl-guess .grow{display:flex;flex-direction:column;gap:2px;min-width:0}
+.tl-guesses.big .tl-guess{font-size:clamp(16px,1.4vw,30px);padding:clamp(8px,.8vw,18px)}
+.tl-guesses.big .small{font-size:clamp(13px,1.05vw,22px)}
 
 /* who wrote that? */
 .th-prompt{font-size:clamp(24px,7vw,34px);font-weight:800;line-height:1.2;text-align:center;overflow-wrap:anywhere}

@@ -92,6 +92,7 @@ function roundOf(state: RoomState): { round: number; totalRounds: number } {
   if (state.patch) return { round: state.patch.game, totalRounds: state.patch.games };
   if (state.map) return { round: state.map.round, totalRounds: state.map.deck.length };
   if (state.mind) return { round: state.mind.level - 1, totalRounds: state.mind.levels };
+  if (state.timeline) return { round: state.timeline.round, totalRounds: state.timeline.cards.length };
   return { round: 0, totalRounds: 0 };
 }
 

@@ -31,8 +31,8 @@ export function GameVote({ view, onVote, big }: { view: RoomView; onVote: ((game
                 <span className="vote-name">{name}</span>
                 {big ? null : <span className="muted small">{S.games.blurbs[g]}</span>}
                 <span className="vote-meta">
-                  <span className="vote-count" aria-live="polite">
-                    {S.games.votes(counts[g])}
+                  <span className="vote-count" aria-live="polite" aria-label={S.games.votes(counts[g])}>
+                    {big ? counts[g] : S.games.votes(counts[g])}
                   </span>
                   {lead ? <span className="tag host">{leaders.length > 1 ? S.games.tied : S.games.leading}</span> : null}
                   <span className="vote-faces">

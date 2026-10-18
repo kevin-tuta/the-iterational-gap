@@ -716,6 +716,103 @@ export const RULES: readonly Rule[] = [
     words: "late disconnect reconnect quit refresh leave",
   },
 
+  /* ------------------------------------------------------------------ Then & Now */
+  {
+    game: "timeline",
+    id: "timeline-goal",
+    title: "The aim",
+    text: [
+      "The timeline starts with one moment in history, dated. Each round the room shows another moment without its date, and everyone works out when it happened, all at the same time.",
+      "Then the date is shown and the card joins the timeline, so each round there is more to go by and less room between the cards. The most points after the last card wins.",
+    ],
+    words: "objective how to play timeline history dates wits wagers",
+  },
+  {
+    game: "timeline",
+    id: "timeline-players",
+    title: "Players, rounds and the clock",
+    text: [
+      "1 to 25 players. The host sets 3 to 20 cards; a game is 8 cards unless they change it.",
+      "Everyone has the same time to guess: 15, 20, 30, 45, 60 or 90 seconds, set by the host; it is 30 seconds unless they change it. The round ends when everyone has guessed or time runs out. A guess, once sent, can't be changed.",
+    ],
+    option: "The host sets the number of cards and the time to guess",
+    words: "minimum maximum how many length timer time limit change",
+  },
+  {
+    game: "timeline",
+    id: "timeline-levels",
+    title: "Levels",
+    text: [
+      "Easy deals moments most people could put a date to, and keeps every card in a game at least 10 years from every other. Medium mixes those with well-known moments whose dates take more thought, at least 5 years apart. Historian deals lesser-known moments with some of the well-known ones among them, and two can be from the same year.",
+      "The card the timeline starts with is always a well-known one. No moment comes up twice in a game, and none is older than 5000 BC.",
+    ],
+    option: "The level is a mode",
+    words: "difficulty easy medium historian hard gap same year",
+  },
+  {
+    game: "timeline",
+    id: "timeline-place",
+    title: "Placing a card",
+    text: [
+      "In the placing game you tap the spot on the timeline where the card goes: before the first card, between two cards, or after the last, then place it.",
+      "The right spot scores 3 points. Once the timeline has 5 cards, a spot one away from the right one scores 1. When the card is from the same year as one already down, either side of that card is right.",
+    ],
+    words: "place slot spot position order before after between points score same year tie",
+  },
+  {
+    game: "timeline",
+    id: "timeline-years",
+    title: "Guessing the year",
+    text: [
+      "In the years game you type the year it happened instead, AD or BC. The closest guess scores 3 points and the next closest 1; players who are as close as each other score the same. Guessing the exact year scores 2 more.",
+      "Distance is counted in years either way, so guessing over and guessing under are the same.",
+    ],
+    house: "In Wits & Wagers, a guess over the answer can't win. Here the closest guess wins whichever side it is.",
+    option: "How to guess is a mode",
+    words: "year date type number bc ad closest exact over under points score",
+  },
+  {
+    game: "timeline",
+    id: "timeline-bets",
+    title: "Bets",
+    text: [
+      "With bets on, once the years are in, every year guessed is shown lowest first with who guessed it, and everyone has 20 seconds to back the one they think is closest. You can back your own. Backing a closest year scores 2 points, on top of anything your own guess scored.",
+      "There is one bet each, and it can't be changed. If everyone guessed the same year there is nothing to bet on, and the answer is shown straight away.",
+      "Bets need the years game and at least 3 players.",
+    ],
+    house: "In Wits & Wagers each player bets two chips on the board, with longer odds on the outer answers. Here there is one bet, and backing the closest guess always scores the same.",
+    option: "Bets are a mode",
+    words: "bet wager back chips odds wits wagers closest",
+  },
+  {
+    game: "timeline",
+    id: "timeline-reveal",
+    title: "The answer",
+    text: [
+      "After each card the room shows its date, everyone's guess, how far off it was and what it scored, and the timeline with the card in place. The host moves on to the next card. Players level on points at the end share the place.",
+    ],
+    words: "reveal answer date score win winner tie next",
+  },
+  {
+    game: "timeline",
+    id: "timeline-moments",
+    title: "The moments",
+    text: [
+      "About 300 moments from all over the world and all of history, from the building of the Great Pyramid to this decade. A date that spans years, like a war or a trial, is placed by the year it began; a date shown as \"about\" is placed by the year given.",
+    ],
+    words: "list cards events history dates span about circa",
+  },
+  {
+    game: "timeline",
+    id: "timeline-joining",
+    title: "Joining late, leaving, and dropped connections",
+    text: [
+      "Someone who joins during a round watches it and plays from the next card.",
+      "A player who leaves while everyone is guessing takes their guess with them. One who leaves during the bets leaves their year on offer, but their own bet doesn't count.",
+    ],
+    words: "late disconnect reconnect quit refresh leave",
+  },
+
   /* ------------------------------------------------------------------ Who Wrote That? */
   {
     game: "things",
@@ -1282,6 +1379,18 @@ export const RULES: readonly Rule[] = [
       "You are asked for your name once on a device. A new room uses the same name, and you can change it in the lobby.",
     ],
     words: "vote game choose pick kick remove big screen tie random lobby shuffle teams options settings setup name rename change",
+  },
+  {
+    game: "timeline",
+    id: "room-host-timeline",
+    title: "The host, and choosing the game",
+    text: [
+      "The big screen is the host whenever one is connected; otherwise the first player to join is. The host changes settings, starts games, moves on after each card and can remove players.",
+      "In the lobby each player has one vote for the next game. When the host closes the vote, the game with the most votes is chosen. A tie is settled at random between the tied games that suit the number of players, and with no votes at all the room plays Drawing Telephone.",
+      "Then everyone sees that game's options. Players can vote on its modes, and the count shows beside each one. Only the host can change anything, and can take the room's picks in one tap. A mode that doesn't go with another is switched off and says why. The host starts the game, or sends the room back to the vote.",
+      "You are asked for your name once on a device. A new room uses the same name, and you can change it in the lobby.",
+    ],
+    words: "vote game choose pick kick remove big screen tie random lobby next card",
   },
   {
     game: "mind",
