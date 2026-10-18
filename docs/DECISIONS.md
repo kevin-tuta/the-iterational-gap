@@ -1137,3 +1137,35 @@ are all in, and the bet is about reading them.
 **The answer lists the bets** under the pins: who backed whose pin, and what it earned.
 
 **Bots** back the pin nearest the answer half the time, otherwise any pin.
+
+## On the Dial (2026-10-18)
+
+**The game is Wavelength under a working name** (`dial` in the code; "On the Dial" on screen is a
+placeholder). 2 to 25 players, 3 to 20 rounds. The protocol went to version 23.
+
+**Everyone plays for themselves.** In Wavelength the reader's team talks it over and sets one dial
+together. Here each player sets their own dial on their phone, so a room of any size plays at once and
+nobody needs to talk the others round; it also works across rooms. A dial within 3 of the target (on a
+dial of 0 to 100) scores 4, within 8 scores 3, within 13 scores 2: about the widths of the board game's
+bands. The reader scores the room's average, rounded, so a clue that lands for everyone pays the reader
+as much as a bullseye.
+
+**The reader changes every round**, in an order dealt at random when the game starts; anyone who joins
+later goes on the end. The reader has 60 seconds for a clue of up to 40 letters, then everyone else has the
+host's time (30 seconds unless changed) to set the dial; a dial can't be changed once locked in. No clue in
+time, or a reader who leaves before giving one, ends the round with nothing scored. Only the reader's phone
+is ever sent the target, until the answer.
+
+**The target never sits within 5 of either end**, so a clue always has room on both sides.
+
+**The dial** is drawn as a half circle: drag across it, or use the slider under it (also the way in from a
+keyboard or a screen reader). The answer shows the bands around the target and every player's needle in
+their own colour.
+
+**The scales** are 144 pairs of opposites written for the game (`packages/core/src/lib/dial/scales.ts`): 84
+classic, 60 silly. Which to deal is a mode: classic, silly or both.
+
+**Bots** read: as the reader a bot says how far towards one end the target is ("Fairly hot"), and a bot
+guessing reads its own kind of clue back, give or take; for a person's clue it lands near the target.
+
+**Not yet:** a final name; sounds; a team mode like the board game's.

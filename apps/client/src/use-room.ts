@@ -44,6 +44,10 @@ export interface RoomActions {
   timelineYear(round: number, year: number): void;
   timelineBet(round: number, year: number): void;
   timelineNext(): void;
+  /** On the Dial: the reader's clue, a guesser's dial, move on (host). */
+  dialClue(round: number, text: string): void;
+  dialGuess(round: number, dial: number): void;
+  dialNext(): void;
   /** Who Wrote That?: send an answer, match an answer to a player, move on to the next prompt. */
   thingsAnswer(text: string): void;
   thingsGuess(answer: number, player: PlayerId): void;
@@ -219,6 +223,9 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
   const timelineYear = useCallback((round: number, year: number) => void send({ type: "timelineYear", round, year }), [send]);
   const timelineBet = useCallback((round: number, year: number) => void send({ type: "timelineBet", round, year }), [send]);
   const timelineNext = useCallback(() => void send({ type: "timelineNext" }), [send]);
+  const dialClue = useCallback((round: number, text: string) => void send({ type: "dialClue", round, text }), [send]);
+  const dialGuess = useCallback((round: number, dial: number) => void send({ type: "dialGuess", round, dial }), [send]);
+  const dialNext = useCallback(() => void send({ type: "dialNext" }), [send]);
   const thingsAnswer = useCallback((text: string) => void send({ type: "thingsAnswer", text }), [send]);
   const thingsGuess = useCallback((answer: number, player: PlayerId) => void send({ type: "thingsGuess", answer, player }), [send]);
   const thingsNext = useCallback(() => void send({ type: "thingsNext" }), [send]);
@@ -303,6 +310,9 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
     timelineYear,
     timelineBet,
     timelineNext,
+    dialClue,
+    dialGuess,
+    dialNext,
     thingsAnswer,
     thingsGuess,
     thingsNext,

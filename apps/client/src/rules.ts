@@ -716,6 +716,70 @@ export const RULES: readonly Rule[] = [
     words: "late disconnect reconnect quit refresh leave",
   },
 
+  /* ------------------------------------------------------------------ On the Dial */
+  {
+    game: "dial",
+    id: "dial-goal",
+    title: "The aim",
+    text: [
+      "Each round shows a scale between two opposites, like cold to hot. One player, the reader, is shown where a hidden target sits on it, and gives a clue: something that, to them, sits about there.",
+      "Everyone else turns their own dial to where they think the clue puts the target. The closer your dial, the more you score. The most points after the last round wins.",
+    ],
+    words: "objective how to play wavelength psychic scale spectrum target",
+  },
+  {
+    game: "dial",
+    id: "dial-players",
+    title: "Players, rounds and the clock",
+    text: [
+      "2 to 25 players. The host sets 3 to 20 rounds; a game is 8 rounds unless they change it. The reader changes every round, everyone taking a turn in an order dealt at random; with fewer rounds than players, not everyone reads.",
+      "The reader has 60 seconds to give a clue of up to 40 letters. Then everyone else has the same time to set their dial: 15, 20, 30, 45 or 60 seconds, set by the host; it is 30 seconds unless they change it. A dial, once locked in, can't be changed.",
+    ],
+    option: "The host sets the number of rounds and the time to turn the dial",
+    words: "minimum maximum how many length timer time limit reader turn order",
+  },
+  {
+    game: "dial",
+    id: "dial-clue",
+    title: "The clue",
+    text: [
+      "Anything goes as a clue: a word, a name, a thing, a short phrase. The target never sits right at either end, so there is room to aim on both sides.",
+      "If the reader gives no clue in time, or leaves before giving one, the round scores nothing for anyone.",
+    ],
+    words: "hint clue word phrase reader timeout edge",
+  },
+  {
+    game: "dial",
+    id: "dial-scoring",
+    title: "Scoring",
+    text: [
+      "The dial runs from 0 at the left end to 100 at the right. Within 3 of the target scores 4 points, within 8 scores 3, and within 13 scores 2. Further off scores nothing.",
+      "The reader scores the average of everyone's points that round, rounded, so a clear clue pays the reader too. Players level on points at the end share the place.",
+    ],
+    house: "In Wavelength the team agrees on one dial and the reader's team scores together. Here everyone sets their own dial and scores for themselves.",
+    words: "points score bullseye bands close average reader win winner tie",
+  },
+  {
+    game: "dial",
+    id: "dial-scales",
+    title: "The scales",
+    text: [
+      "About 140 scales written for this game: classic ones anyone can place a thing on, and silly ones for laughs. The host picks classic, silly or both; a scale isn't used twice in one game.",
+    ],
+    option: "Which scales is a mode",
+    words: "list cards opposites classic silly deck",
+  },
+  {
+    game: "dial",
+    id: "dial-joining",
+    title: "Joining late, leaving, and dropped connections",
+    text: [
+      "Someone who joins during a round watches it and plays from the next round, and takes a turn to read after everyone already in the order.",
+      "If the reader leaves, the round ends there: with a clue given, the dials already set still score. A player who leaves while the dials are turned is not waited for.",
+    ],
+    words: "late disconnect reconnect quit refresh leave",
+  },
+
   /* ------------------------------------------------------------------ Then & Now */
   {
     game: "timeline",
@@ -1392,6 +1456,18 @@ export const RULES: readonly Rule[] = [
       "You are asked for your name once on a device. A new room uses the same name, and you can change it in the lobby.",
     ],
     words: "vote game choose pick kick remove big screen tie random lobby shuffle teams options settings setup name rename change",
+  },
+  {
+    game: "dial",
+    id: "room-host-dial",
+    title: "The host, and choosing the game",
+    text: [
+      "The big screen is the host whenever one is connected; otherwise the first player to join is. The host changes settings, starts games, moves on after each round and can remove players.",
+      "In the lobby each player has one vote for the next game. When the host closes the vote, the game with the most votes is chosen. A tie is settled at random between the tied games that suit the number of players, and with no votes at all the room plays Drawing Telephone.",
+      "Then everyone sees that game's options. Players can vote on its modes, and the count shows beside each one. Only the host can change anything, and can take the room's picks in one tap. A mode that doesn't go with another is switched off and says why. The host starts the game, or sends the room back to the vote.",
+      "You are asked for your name once on a device. A new room uses the same name, and you can change it in the lobby.",
+    ],
+    words: "vote game choose pick kick remove big screen tie random lobby next round",
   },
   {
     game: "timeline",

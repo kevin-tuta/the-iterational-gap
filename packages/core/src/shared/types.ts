@@ -61,8 +61,31 @@ export interface RoomState {
   codes?: CodesState | null;
   /** Then & Now's state while a game of it is being played or its results are showing. */
   timeline?: TimelineState | null;
+  /** On the Dial's state while a game of it is being played or its results are showing. */
+  dial?: DialState | null;
   /** Testing bots: what each bot will do next and when (absent in rooms saved before bots existed). */
   bots?: BotsState;
+}
+
+/** On the Dial: a scale a round, a reader who knows where the target is, and everyone else's dials. */
+export interface DialState {
+  round: number;
+  /** Seconds to turn the dial: the host's setting when the game started. */
+  seconds: number;
+  /** The scales dealt for the game, one a round, as [left, right]. */
+  scales: (readonly [string, string])[];
+  /** Who reads, in turn (players who join later go on the end), and where the turn has got to. */
+  order: PlayerId[];
+  turn: number;
+  reader: PlayerId;
+  target: number;
+  clue: string | null;
+  /** Everyone in the round but the reader (those who leave are taken out), and the dial each has set. */
+  players: PlayerId[];
+  dials: Record<PlayerId, number>;
+  /** The round just scored: what each dial earned, and the reader. */
+  result: { points: Record<PlayerId, number>; readerPoints: number } | null;
+  scores: Record<PlayerId, number>;
 }
 
 /** Then & Now: a timeline that starts with one card and takes one more each round. */

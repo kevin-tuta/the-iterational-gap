@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { BLUFF, CODES, TIMELINE, GAME_MODES, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, ZOOM_COUNTRIES, dealTeams, isSwitch, teamCount, mindLevels, mindLives, PATCH, PATCH_GRIDS, THINGS, IMPOSTER, IMPOSTER_CATEGORIES, LIMITS, PROMPT_PACKS, imposterWordsEach, resolveModes, type GameId, type Mode, type ModeKey, type ModeLock, type ModeValue, type Settings } from "@dtg/protocol";
+import { BLUFF, CODES, DIAL, TIMELINE, GAME_MODES, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, ZOOM_COUNTRIES, dealTeams, isSwitch, teamCount, mindLevels, mindLives, PATCH, PATCH_GRIDS, THINGS, IMPOSTER, IMPOSTER_CATEGORIES, LIMITS, PROMPT_PACKS, imposterWordsEach, resolveModes, type GameId, type Mode, type ModeKey, type ModeLock, type ModeValue, type Settings } from "@dtg/protocol";
 import { botCount, playingPlayers, presentPlayers, type RoomView } from "../room-state.js";
 import { MODE_TEXT, S, modeValueName } from "../strings.js";
 import { Icon } from "./Icon.js";
@@ -322,6 +322,26 @@ export function GameOptions(props: { view: RoomView; game: GameId; onChange: ((s
             />
             <p className="muted small">{S.settings.thingsRoundsHint}</p>
           </Section>
+        ) : game === "dial" ? (
+          <>
+            <Section title={S.settings.dialRoundsLabel}>
+              <Stepper
+                label={S.settings.dialRounds(s.dialRounds)}
+                what={S.settings.dialRoundsLabel.toLowerCase()}
+                value={String(s.dialRounds)}
+                onLess={s.dialRounds > DIAL.minRounds ? () => onChange({ dialRounds: s.dialRounds - 1 }) : null}
+                onMore={s.dialRounds < DIAL.maxRounds ? () => onChange({ dialRounds: s.dialRounds + 1 }) : null}
+              />
+              <p className="muted small">{S.settings.dialRoundsHint}</p>
+            </Section>
+            <Segmented
+              label={S.settings.dialSecondsLabel}
+              options={DIAL.secondsOptions.map(String)}
+              names={Object.fromEntries(DIAL.secondsOptions.map((o) => [String(o), S.settings.seconds(o)]))}
+              value={String(DIAL.secondsOptions.reduce((best, o) => (Math.abs(o - s.dialSeconds) < Math.abs(best - s.dialSeconds) ? o : best), DIAL.secondsOptions[0]))}
+              onPick={(v) => onChange({ dialSeconds: Number(v) })}
+            />
+          </>
         ) : game === "timeline" ? (
           <>
             <Section title={S.settings.timelineRoundsLabel}>

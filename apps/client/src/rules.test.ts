@@ -1,4 +1,4 @@
-import { BLUFF, CODES, DEFAULT_SETTINGS, GAMES, GAME_MAX_PLAYERS, GAME_MIN_PLAYERS, IMPOSTER, MAP, mapPoints, MIND, mindLevels, mindLives, PATCH, PATCH_GRIDS, PROBE, THINGS, TILES, TIMELINE, TILE_VALUES, tilesHandSize, type GameId } from "@dtg/protocol";
+import { BLUFF, CODES, DEFAULT_SETTINGS, GAMES, GAME_MAX_PLAYERS, GAME_MIN_PLAYERS, IMPOSTER, MAP, mapPoints, MIND, mindLevels, mindLives, PATCH, PATCH_GRIDS, PROBE, THINGS, TILES, TIMELINE, DIAL, TILE_VALUES, tilesHandSize, type GameId } from "@dtg/protocol";
 import { describe, expect, it } from "vitest";
 import { RULES, findRules, searchTerms } from "./rules.js";
 
@@ -161,6 +161,19 @@ describe("the rule book", () => {
     expect(text("map-bets")).toContain(`scores ${MAP.betPoints} points`);
     expect(text("map-bets")).toContain(`it scores ${MAP.roundPoint} point`);
     expect(text("map-bets")).toContain(`at least ${MAP.betPlayers} players`);
+  });
+
+  it("states the numbers On the Dial actually uses", () => {
+    const text = (id: string) => RULES.find((r) => r.id === id)!.text.join(" ");
+    expect(text("dial-players")).toContain(`${GAME_MIN_PLAYERS.dial} to ${GAME_MAX_PLAYERS.dial} players`);
+    expect(text("dial-players")).toContain(`${DIAL.minRounds} to ${DIAL.maxRounds} rounds`);
+    expect(text("dial-players")).toContain(`a game is ${DEFAULT_SETTINGS.dialRounds} rounds unless`);
+    expect(text("dial-players")).toContain(`${DIAL.clueSeconds} seconds to give a clue of up to ${DIAL.clueMax} letters`);
+    expect(text("dial-players")).toContain(`${DIAL.secondsOptions.slice(0, -1).join(", ")} or ${DIAL.secondsOptions.at(-1)} seconds`);
+    expect(text("dial-players")).toContain(`it is ${DEFAULT_SETTINGS.dialSeconds} seconds unless`);
+    expect(text("dial-scoring")).toContain(`from 0 at the left end to ${DIAL.max} at the right`);
+    const [b4, b3, b2] = DIAL.bands;
+    expect(text("dial-scoring")).toContain(`Within ${b4.within} of the target scores ${b4.points} points, within ${b3.within} scores ${b3.points}, and within ${b2.within} scores ${b2.points}`);
   });
 
   it("states the numbers Then & Now actually uses", () => {

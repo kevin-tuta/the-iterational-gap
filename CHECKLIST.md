@@ -278,6 +278,17 @@ Client pass:
 - [ ] A final name (Then & Now is a placeholder for Timeline)
 - [ ] **Gate:** you play it with a few people
 
+## On the Dial (requested 2026-10-17)
+
+- [x] In the game menu, for 2 to 25 players, 3 to 20 rounds (8 unless the host changes it), 15 to 60 seconds to turn the dial
+- [x] A reader each round, in turn, who alone sees the target and gives a clue; everyone else sets their own dial
+- [x] Scoring by how close (4, 3 or 2), and the reader scores the room's average
+- [x] A half-circle dial to drag, with a slider under it; the answer shows the target's bands and every needle
+- [x] 144 scales, classic and silly, as a mode
+- [x] Testing bots, rule book entries with a numbers test, room tests, a browser check with three phones and a big screen
+- [ ] A final name (On the Dial is a placeholder for Wavelength)
+- [ ] **Gate:** you play it with a few people
+
 ## The room: names, the vote, and setup (requested 2026-10-13)
 
 - [x] A device is asked for a name once: a new room takes the name it used last, and a name can be changed in the lobby
