@@ -197,6 +197,15 @@ export interface TimelineView {
 
 const emptyTimeline = (): TimelineView => ({ round: null, bets: null, reveal: null, results: null });
 
+/** On the Dial as this device sees it: the round (with the target, for its reader), the answer, the results. */
+export interface DialView {
+  round: Body<"dialRound"> | null;
+  reveal: Body<"dialReveal"> | null;
+  results: Body<"dialResults"> | null;
+}
+
+const emptyDial = (): DialView => ({ round: null, reveal: null, results: null });
+
 const emptyPatch = (): PatchView => ({ prompts: null, turn: null, edges: {}, sheet: null, squares: {}, voting: null, score: null, results: null });
 
 const emptyImposter = (): ImposterView => ({ writing: null, card: null, round: null, result: null, results: null });
@@ -258,6 +267,8 @@ export interface RoomView {
   codes: CodesView | null;
   /** Then & Now, while one is being played or its results are showing. */
   timeline: TimelineView | null;
+  /** On the Dial, while one is being played or its results are showing. */
+  dial: DialView | null;
   /** Every story step seen this game (for the favourite vote and results) and every author unmasked. */
   seenSteps: Record<StepId, StoryStep>;
   authors: Record<StepId, PlayerId | null>;
@@ -299,6 +310,7 @@ export function initialView(): RoomView {
     mind: null,
     codes: null,
     timeline: null,
+    dial: null,
     seenSteps: {},
     authors: {},
     emoji: null,
@@ -374,6 +386,7 @@ function applyMessage(state: RoomView, m: ServerMessage): RoomView {
       if (m.phase === "lobby" || m.game !== "mind") next.mind = null;
       if (m.phase === "lobby" || m.game !== "codes") next.codes = null;
       if (m.phase === "lobby" || m.game !== "timeline") next.timeline = null;
+      if (m.phase === "lobby" || m.game !== "dial") next.dial = null;
       return next;
     }
     case "imposterWriting": {
@@ -404,6 +417,12 @@ function applyMessage(state: RoomView, m: ServerMessage): RoomView {
       return { ...state, things: { ...emptyThings(), reveal: m } };
     case "thingsResults":
       return { ...state, things: { ...(state.things ?? emptyThings()), results: m } };
+    case "dialRound":
+      return { ...state, dial: { ...emptyDial(), round: m } };
+    case "dialReveal":
+      return { ...state, dial: { ...emptyDial(), reveal: m } };
+    case "dialResults":
+      return { ...state, dial: { ...(state.dial ?? emptyDial()), results: m } };
     case "timelineRound":
       return { ...state, timeline: { ...emptyTimeline(), round: m } };
     case "timelineBets":

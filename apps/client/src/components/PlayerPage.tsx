@@ -20,6 +20,7 @@ import { ReconnectBanner, Toast } from "./Feedback.js";
 import { ThingsGuessScreen, ThingsResultsScreen, ThingsRevealScreen, ThingsWriteScreen } from "./ThingsScreens.js";
 import { MapBetScreen, MapGuessScreen, MapResultsScreen, MapRevealScreen, MapTeamVoteScreen } from "./MapScreens.js";
 import { CodesScreen, CodesTeamsScreen } from "./CodesScreens.js";
+import { DialClueScreen, DialGuessScreen, DialResultsScreen, DialRevealScreen } from "./DialScreens.js";
 import { TimelineBetScreen, TimelineGuessScreen, TimelineResultsScreen, TimelineRevealScreen } from "./TimelineScreens.js";
 import { MindLevelScreen, MindResultsScreen, MindScreen } from "./MindScreens.js";
 import { PatchDrawScreen, PatchPromptScreen, PatchResultsScreen, PatchSheetScreen } from "./PatchScreens.js";
@@ -284,6 +285,12 @@ function GameScreen({ room, onLeave }: { room: UseRoom; onLeave: () => void }) {
       return <CodesTeamsScreen room={room} onLeave={onLeave} />;
     case "codes":
       return <CodesScreen room={room} onLeave={onLeave} />;
+    case "dialClue":
+      return <DialClueScreen key={`dc-${view.dial?.round?.round ?? 0}`} room={room} onLeave={onLeave} />;
+    case "dialGuess":
+      return <DialGuessScreen key={`dg-${view.dial?.round?.round ?? 0}`} room={room} onLeave={onLeave} />;
+    case "dialReveal":
+      return <DialRevealScreen room={room} onLeave={onLeave} />;
     case "timelineGuess":
       return <TimelineGuessScreen key={`tl-${view.timeline?.round?.round ?? 0}`} room={room} onLeave={onLeave} />;
     case "timelineBet":
@@ -322,6 +329,7 @@ function GameScreen({ room, onLeave }: { room: UseRoom; onLeave: () => void }) {
       if (view.game === "mind") return <MindResultsScreen room={room} onLeave={onLeave} />;
       if (view.game === "codes") return <CodesScreen room={room} onLeave={onLeave} />;
       if (view.game === "timeline") return <TimelineResultsScreen room={room} onLeave={onLeave} />;
+      if (view.game === "dial") return <DialResultsScreen room={room} onLeave={onLeave} />;
       return <ResultsScreen room={room} onLeave={onLeave} />;
   }
 }

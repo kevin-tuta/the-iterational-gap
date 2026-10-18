@@ -18,6 +18,7 @@ import { GameVote, startNote } from "./GameVote.js";
 import { BigImposterResult, BigImposterResults, BigImposterRound, BigImposterWords } from "./ImposterScreens.js";
 import { BigMapBet, BigMapGuess, BigMapResults, BigMapReveal, BigMapTeamVote } from "./MapScreens.js";
 import { BigCodes, BigCodesTeams } from "./CodesScreens.js";
+import { BigDialResults, BigDialReveal, BigDialRound } from "./DialScreens.js";
 import { BigTimelineBet, BigTimelineGuess, BigTimelineResults, BigTimelineReveal } from "./TimelineScreens.js";
 import { BigMind, BigMindLevel, BigMindResults } from "./MindScreens.js";
 import { BigPatchDraw, BigPatchPrompts, BigPatchResults, BigPatchSheet } from "./PatchScreens.js";
@@ -227,6 +228,11 @@ function ScreenInGame({ room }: { room: UseRoom }) {
       return <BigCodesTeams view={view} onShuffle={isScreenHost(view) ? room.codesShuffle : null} onBegin={isScreenHost(view) ? room.codesBegin : null} />;
     case "codes":
       return <BigCodes view={view} serverNow={serverNow} onPlayAgain={null} />;
+    case "dialClue":
+    case "dialGuess":
+      return <BigDialRound view={view} serverNow={serverNow} />;
+    case "dialReveal":
+      return <BigDialReveal view={view} onNext={isScreenHost(view) ? room.dialNext : null} />;
     case "timelineGuess":
       return <BigTimelineGuess view={view} serverNow={serverNow} />;
     case "timelineBet":
@@ -250,6 +256,7 @@ function ScreenInGame({ room }: { room: UseRoom }) {
     case "probe":
       return <BigProbe view={view} serverNow={serverNow} />;
     case "results":
+      if (view.game === "dial") return <BigDialResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;
       if (view.game === "timeline") return <BigTimelineResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;
       if (view.game === "bluff") return <BigBluffResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;
       if (view.game === "codes") return <BigCodes view={view} serverNow={serverNow} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;

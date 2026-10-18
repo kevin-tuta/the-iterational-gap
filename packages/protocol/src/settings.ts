@@ -6,6 +6,7 @@ import { MAP, MAP_CONTINENTS, MAP_KINDS, MapContinentSchema, MapDeckSchema, MapD
 import { PATCH, PATCH_GRIDS } from "./patch.js";
 import { THINGS } from "./things.js";
 import { TIMELINE, TimelineGuessSchema, TimelineLevelSchema } from "./timeline.js";
+import { DIAL, DialDeckSchema } from "./dial.js";
 
 export const PROMPT_SOURCES = ["players", "packs", "mix"] as const;
 export const VOTING_MODES = ["reactions", "favourite", "both", "none"] as const;
@@ -93,6 +94,10 @@ export const SettingsSchema = z.object({
   timelineGuess: TimelineGuessSchema,
   /** Then & Now, guessing years: once the guesses are in, everyone bets on the one they think is closest. */
   timelineBets: z.boolean(),
+  /** On the Dial: rounds in a game (the reader changes every round), the time to turn the dial, and which scales are dealt. */
+  dialRounds: z.number().int().min(DIAL.minRounds).max(DIAL.maxRounds),
+  dialSeconds: z.number().int().min(10).max(120),
+  dialDeck: DialDeckSchema,
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export type PromptSource = Settings["promptSource"];
@@ -146,6 +151,9 @@ export const DEFAULT_SETTINGS: Settings = {
   timelineLevel: "medium",
   timelineGuess: "slot",
   timelineBets: false,
+  dialRounds: 8,
+  dialSeconds: 30,
+  dialDeck: "all",
 };
 
 /** Steps in each story (the opening prompt, then a drawing and a guess per generation). */

@@ -28,9 +28,10 @@ import {
 import { THINGS, ThingsEventSchema } from "./things.js";
 import { TileSchema, TilesGridSchema, TilesRefusalSchema } from "./tiles.js";
 import { TimelineCardSchema, TimelineGuessSchema, TimelineYearSchema } from "./timeline.js";
+import { DIAL, DialValueSchema } from "./dial.js";
 
 /** Bump on any incompatible change. A client on an older version is asked to refresh. */
-export const PROTOCOL_VERSION = 22;
+export const PROTOCOL_VERSION = 23;
 
 const v = z.literal(PROTOCOL_VERSION);
 const msg = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
@@ -165,6 +166,12 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   msg("timelineBet", { round: z.number().int().min(0), year: TimelineYearSchema }),
   /** Then & Now: the host moves on from an answer to the next card, or to the final results. */
   msg("timelineNext", {}),
+  /** On the Dial, the reader: the clue for this round's target. */
+  msg("dialClue", { round: z.number().int().min(0), text: z.string().max(DIAL.clueMax) }),
+  /** On the Dial, everyone but the reader: where this player sets the dial. */
+  msg("dialGuess", { round: z.number().int().min(0), dial: DialValueSchema }),
+  /** On the Dial: the host moves on from an answer to the next round, or to the final results. */
+  msg("dialNext", {}),
   /** Testing: the host adds a computer player to the lobby (it prompts, draws, guesses and votes by itself). */
   msg("addBot", {}),
   /** Testing: the host removes every computer player from the lobby. */
@@ -720,6 +727,35 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     scores: z.array(ScoreLineSchema),
     last: z.boolean(),
   }),
+  /** On the Dial, while the clue is given and the dial is turned: the scale, the reader, the clue once given, who has set the dial, and this recipient's own dial. Only the reader is sent the target. */
+  msg("dialRound", {
+    round: z.number().int().min(0),
+    totalRounds: z.number().int().min(1),
+    left: z.string(),
+    right: z.string(),
+    reader: PlayerIdSchema,
+    clue: z.string().nullable(),
+    target: DialValueSchema.nullable(),
+    players: z.array(PlayerIdSchema),
+    done: z.array(PlayerIdSchema),
+    mine: DialValueSchema.nullable(),
+  }),
+  /** On the Dial: the target, everyone's dial with what it scored, and what the reader scored. */
+  msg("dialReveal", {
+    round: z.number().int().min(0),
+    totalRounds: z.number().int().min(1),
+    left: z.string(),
+    right: z.string(),
+    reader: PlayerIdSchema,
+    clue: z.string().nullable(),
+    target: DialValueSchema,
+    guesses: z.array(z.object({ player: PlayerIdSchema, dial: DialValueSchema, off: z.number().int().min(0), points: z.number().int().min(0) })),
+    readerPoints: z.number().int().min(0),
+    scores: z.array(ScoreLineSchema),
+    last: z.boolean(),
+  }),
+  /** On the Dial: the game is over. */
+  msg("dialResults", { scores: z.array(ScoreLineSchema) }),
   /** Then & Now: the game is over, with the whole timeline it built. */
   msg("timelineResults", { scores: z.array(ScoreLineSchema), line: z.array(TimelineCardSchema) }),
   msg("mindHand", { level: z.number().int().min(1), cards: z.array(z.number().int()) }),

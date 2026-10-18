@@ -2,7 +2,7 @@
  * Every piece of UI text lives here, so translation can be added later (English only for now).
  * Functions are used where a string has a number or a name in it.
  */
-import { CODES, type CodesTeam, TIMELINE, type TimelineGuess, type TimelineLevel, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, ZOOM_CITIES, PATCH, PROBE, patchGridSize, type GameId, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type MapPickedKind, type MapScoring, type MapTeamMode, type MapZoom, type ModeKey, type ModeLock, type ModeValue, type PatchGrid, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
+import { CODES, type CodesTeam, DIAL, type DialDeck, TIMELINE, type TimelineGuess, type TimelineLevel, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, ZOOM_CITIES, PATCH, PROBE, patchGridSize, type GameId, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type MapPickedKind, type MapScoring, type MapTeamMode, type MapZoom, type ModeKey, type ModeLock, type ModeValue, type PatchGrid, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
 import type { FatalCode } from "./room-state.js";
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
@@ -13,7 +13,7 @@ export const S = {
 
   games: {
     title: "Games",
-    names: { telephone: "Drawing Telephone", tiles: "Word Tiles", imposter: "Imposter", probe: "Letter Probe", bluff: "Fake Definitions", things: "Who Wrote That?", patch: "Patchwork", map: "Pinpoint", mind: "In Sync", codes: "Cover Names", timeline: "Then & Now" } satisfies Record<GameId, string>,
+    names: { telephone: "Drawing Telephone", tiles: "Word Tiles", imposter: "Imposter", probe: "Letter Probe", bluff: "Fake Definitions", things: "Who Wrote That?", patch: "Patchwork", map: "Pinpoint", mind: "In Sync", codes: "Cover Names", timeline: "Then & Now", dial: "On the Dial" } satisfies Record<GameId, string>,
     blurbs: {
       telephone: "Draw what you're told. Guess what you see. Watch the story fall apart.",
       tiles: "Race to fit all your letter tiles into your own crossword grid. Peel, dump, and be first to go out.",
@@ -25,6 +25,7 @@ export const S = {
       map: "A country, a city, a famous building, a moment in history. Drop a pin on a map with no names on it: closest and quickest wins.",
       codes: "Two teams, twenty-five words. Each spymaster gives one-word clues to help their team pick out its words, and steer clear of the assassin.",
       mind: "Everyone holds numbered cards. Play them all in rising order, together, without a word about what you hold. Needs the big screen.",
+      dial: "One player sees where the target sits between two opposites and gives a clue. Everyone else turns a dial to where they think it is.",
       timeline: "Moments in history, one at a time. Put each where it belongs on a growing timeline, or guess the year and bet on whose guess is closest.",
     } satisfies Record<GameId, string>,
     players: (min: number, max: number | null = null) => (max !== null ? `${min} to ${max} players` : min <= 1 ? "Any number of players" : `${min} or more players`),
@@ -348,6 +349,18 @@ export const S = {
         ? "A higher card tapped any sooner than a lower one costs a life."
         : `Two cards tapped within ${(ms / 1000).toFixed(2).replace(/0$/, "")} of a second of each other count as played in the right order.`,
     mindGrace: (ms: number) => (ms === 0 ? "Close calls: strict" : ms >= 300 ? "Close calls: very forgiving" : "Close calls: forgiving"),
+    dialRoundsLabel: "Rounds",
+    dialRounds: (n: number) => plural(n, "round", "rounds"),
+    dialRoundsHint: "Each round has a new scale, and the next player reads. With fewer rounds than players, not everyone reads.",
+    dialSecondsLabel: "Time to turn the dial",
+    dialSeconds: (s: number) => `${s}s a dial`,
+    dialDeckLabel: "Scales",
+    dialDecks: { classic: "Classic", silly: "Silly", all: "Both" } satisfies Record<DialDeck, string>,
+    dialDeckHint: {
+      classic: "Plain opposites anyone can place a thing between: cold to hot, cheap to expensive.",
+      silly: "Opposites for laughs: bad name for a dog to good name for a dog.",
+      all: "Classic and silly scales, mixed.",
+    } satisfies Record<DialDeck, string>,
     timelineRoundsLabel: "Cards",
     timelineRounds: (n: number) => plural(n, "card", "cards"),
     timelineRoundsHint: "Each round is one moment in history. The timeline starts with one card and takes another every round.",
@@ -441,6 +454,9 @@ export const S = {
       codes: "Cover Names",
       mind: "Playing cards",
       mindLevel: "Level complete",
+      dialClue: "The reader's clue",
+      dialGuess: "Turning the dial",
+      dialReveal: "The target",
       timelineGuess: "Working out when",
       timelineBet: "Betting on a year",
       timelineReveal: "When it happened",
@@ -776,6 +792,35 @@ export const S = {
     waitNextScreen: "Waiting for the big screen to move on",
     winner: (names: string[]) => (names.length === 1 ? `${names[0]} wins` : `${names.join(" & ")} tie`),
     scoringNote: "Picking the real definition: 2. Each player who picks your fake: 1. Writing the real definition yourself: 3.",
+  },
+
+  dial: {
+    roundOf: (r: number, total: number) => `On the Dial · Round ${r} of ${total}`,
+    youRead: "You're the reader",
+    reads: (name: string) => `${name} is reading`,
+    dialLabel: (left: string, right: string) => `Dial, from ${left} to ${right}`,
+    clueHint: (left: string, right: string) => `The target is shown on the dial. Give a clue: something that, to you, sits about there between ${left.toLowerCase()} and ${right.toLowerCase()}.`,
+    clueLabel: "Your clue",
+    cluePlaceholder: "A cup of tea",
+    sendClue: "Send my clue",
+    waitClue: (name: string) => `Waiting for ${name}'s clue`,
+    readerWait: "Your clue is out. Everyone is turning their dial.",
+    watching: "You're watching this round. You'll play from the next one.",
+    turnHint: "Drag the dial, or use the slider, to where you think the clue puts it.",
+    lockIn: "Lock it in",
+    locked: "Your dial is set",
+    bigClue: (name: string) => `${name} is thinking of a clue`,
+    revealTitle: "The target",
+    noClue: "No clue was given",
+    readerScore: "The reader: the room's average",
+    off: (n: number) => (n === 0 ? "Dead on" : n === 1 ? "1 off" : `${n} off`),
+    scoresTitle: "Scores",
+    next: "Next round",
+    toResults: "See the results",
+    waitNext: (name: string) => `Waiting for ${name} to move on`,
+    waitNextScreen: "Waiting for the big screen to move on",
+    winner: (names: string[]) => (names.length === 1 ? `${names[0]} wins` : `${names.join(" & ")} tie`),
+    scoringNote: `A dial within ${DIAL.bands[0].within} of the target: ${DIAL.bands[0].points}. Within ${DIAL.bands[1].within}: ${DIAL.bands[1].points}. Within ${DIAL.bands[2].within}: ${DIAL.bands[2].points}. The reader scores the average of everyone's dials.`,
   },
 
   timeline: {
@@ -1193,6 +1238,8 @@ export function settingsLabels(settings: Settings, game: GameId): string[] {
     labels.push(S.settings.thingsRounds(settings.thingsRounds));
   } else if (game === "codes") {
     labels.push(S.settings.codesClock(settings.codesTurnSeconds));
+  } else if (game === "dial") {
+    labels.push(S.settings.dialRounds(settings.dialRounds), S.settings.dialSeconds(settings.dialSeconds), S.settings.dialDecks[settings.dialDeck]);
   } else if (game === "timeline") {
     labels.push(S.settings.timelineRounds(settings.timelineRounds), S.settings.timelineSeconds(settings.timelineSeconds), S.settings.timelineLevels[settings.timelineLevel]);
     if (settings.timelineGuess === "year") labels.push(S.settings.timelineYears);
@@ -1262,6 +1309,7 @@ export const MODE_TEXT: Record<ModeKey, { label: string; hint?: (value: ModeValu
   mapBorders: { label: S.settings.mapBordersLabel, hint: (v) => S.settings.mapBordersHint(v === true) },
   mapSpeedBonus: { label: S.settings.mapSpeedLabel, hint: (v) => S.settings.mapSpeedHint(v === true) },
   mapBets: { label: S.settings.mapBetsLabel, hint: () => S.settings.mapBetsHint },
+  dialDeck: { label: S.settings.dialDeckLabel, names: S.settings.dialDecks, hint: (v) => S.settings.dialDeckHint[v as DialDeck] ?? "" },
   timelineLevel: { label: S.settings.timelineLevelLabel, names: S.settings.timelineLevels, hint: (v) => S.settings.timelineLevelHint[v as TimelineLevel] ?? "" },
   timelineGuess: { label: S.settings.timelineGuessLabel, names: S.settings.timelineGuesses, hint: (v) => S.settings.timelineGuessHint[v as TimelineGuess] ?? "" },
   timelineBets: { label: S.settings.timelineBetsLabel, hint: () => S.settings.timelineBetsHint },

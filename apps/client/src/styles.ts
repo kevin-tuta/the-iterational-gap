@@ -657,6 +657,28 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .bl-reveal.big .bl-revealed{font-size:clamp(17px,1.6vw,32px);padding:clamp(10px,1vw,20px)}
 .bl-reveal.big .small{font-size:clamp(13px,1.1vw,22px)}
 
+/* On the Dial */
+.dl-gauge{width:100%;max-width:440px;align-self:center;display:flex;flex-direction:column;gap:6px}
+.dl-gauge.big{max-width:min(900px,62vh)}
+.dl-gauge svg{display:block;width:100%;height:auto;touch-action:none}
+.dl-gauge svg.turnable{cursor:grab}
+.dl-face{fill:var(--c-panel);stroke:var(--c-line);stroke-width:1}
+.dl-band{stroke:none}
+.dl-band.p2{fill:var(--c-accent-soft)}
+.dl-band.p3{fill:var(--c-accent);opacity:.5}
+.dl-band.p4{fill:var(--c-accent)}
+.dl-needle{stroke-linecap:round}
+.dl-needle.mine{stroke:var(--c-text);stroke-width:3}
+.dl-needle.other{stroke-width:2;opacity:.9}
+.dl-needle-label{font-size:7px;font-weight:800;text-anchor:middle}
+.dl-hub{fill:var(--c-text)}
+.dl-ends{display:flex;justify-content:space-between;gap:12px;font-weight:700;font-size:15px}
+.dl-ends span:last-child{text-align:right}
+.dl-gauge.big .dl-ends{font-size:clamp(18px,1.8vw,38px)}
+.dl-range{width:100%;accent-color:var(--c-accent);height:36px}
+.dl-clue{font-size:clamp(26px,8vw,40px);font-weight:800;text-align:center;line-height:1.15;overflow-wrap:anywhere}
+.dl-clue.big{font-size:clamp(40px,5vw,110px)}
+
 /* Then & Now */
 .tl-moment{font-size:clamp(24px,7vw,34px);font-weight:800;line-height:1.15;text-align:center;overflow-wrap:anywhere;padding:18px 16px;border-radius:var(--r-lg);background:var(--c-panel);border:2px dashed var(--c-accent)}
 .tl-moment.big{font-size:clamp(34px,4.4vw,96px);padding:clamp(16px,2vw,40px) clamp(20px,3vw,60px);align-self:center;max-width:min(1600px,92vw)}
