@@ -21,6 +21,7 @@ type Reveal = NonNullable<MapView["reveal"]>;
 type Teams = Round["teams"];
 type TeamScores = Reveal["teamScores"];
 const VOTE_MS = MAP.teamVoteSeconds * 1000;
+const BET_MS = MAP.betSeconds * 1000;
 
 const leaveLabel = (
   <>
@@ -283,6 +284,95 @@ export function BigMapTeamVote({ view, serverNow }: { view: RoomView; serverNow:
   );
 }
 
+/* ------------------------------------------------------------------ bets */
+
+/** Bets: every pin on the map, no answer yet, and a button for each to back it as the closest. */
+export function MapBetScreen({ room, onLeave }: { room: UseRoom; onLeave: () => void }) {
+  const { view } = room;
+  const b = view.map?.bets;
+  const pins = useMemo(() => (b ? b.pins.map((x) => markerOf(view, x)) : []), [b?.pins, view.players]);
+  if (!b) return <main className="page game" />;
+  const betting = view.you !== null && b.players.includes(view.you);
+  return (
+    <main className="page game map-page open">
+      <GameHeader label={S.map.roundOf(b.round + 1, b.totalRounds)} deadline={b.deadline} totalMs={BET_MS} serverNow={room.serverNow} />
+      <Prompt prompt={b.prompt} />
+      <Board borders={view.settings.mapBorders} zoom={view.settings.mapZoom} box={b.view} interactive locked pins={pins} className="short" />
+      {betting ? (
+        <section className="map-foot" aria-labelledby="map-bet-title">
+          <h2 id="map-bet-title" className="lbl section-lbl">
+            {S.map.betTitle}
+          </h2>
+          <p className="muted small">{S.map.betBody}</p>
+          <div className="map-picks" role="radiogroup" aria-labelledby="map-bet-title">
+            {b.pins.map((x) => (
+              <button
+                key={x.player}
+                type="button"
+                role="radio"
+                aria-checked={b.mine === x.player}
+                disabled={b.mine !== null}
+                className={`btn ${b.mine === x.player ? "primary" : "ghost"} map-pick`}
+                onClick={() => room.mapBet(b.round, x.player)}
+              >
+                <Face view={view} id={x.player} size={28} />
+                {x.player === view.you ? S.map.betYours : S.map.betFor(playerName(view, x.player))}
+              </button>
+            ))}
+          </div>
+          <Progress done={b.done.length} total={b.players.length} />
+        </section>
+      ) : (
+        <div className="map-foot">
+          <p className="muted center-text">{S.map.betWatching}</p>
+          <Progress done={b.done.length} total={b.players.length} />
+        </div>
+      )}
+      <PageFoot onLeave={onLeave} />
+    </main>
+  );
+}
+
+/** The big screen while everyone bets: every pin on the map, and who has bet. */
+export function BigMapBet({ view, serverNow }: { view: RoomView; serverNow: () => number }) {
+  const b = view.map?.bets;
+  const pins = useMemo(() => (b ? b.pins.map((x) => markerOf(view, x)) : []), [b?.pins, view.players]);
+  if (!b) return <main className="big-game" />;
+  return (
+    <main className="big-game map-big">
+      <header className="big-head">
+        <span className="big-label">{S.map.roundOf(b.round + 1, b.totalRounds)}</span>
+        <Countdown deadline={b.deadline} totalMs={BET_MS} serverNow={serverNow} size={96} />
+      </header>
+      <Prompt prompt={b.prompt} big />
+      <Board borders={view.settings.mapBorders} zoom={view.settings.mapZoom} box={b.view} interactive={false} pins={pins} />
+      <div className="map-big-foot">
+        <span className="big-status muted">{S.map.betBig}</span>
+        <Progress done={b.done.length} total={b.players.length} big />
+      </div>
+    </main>
+  );
+}
+
+/** Who backed whose pin, and what it earned. */
+function BetList({ view, reveal, big }: { view: RoomView; reveal: Reveal; big?: boolean }) {
+  if (!reveal.bets || reveal.bets.length === 0) return null;
+  return (
+    <>
+      <h2 className="lbl section-lbl">{S.map.betsTitle}</h2>
+      <ul className={`map-guesses${big ? " big" : ""}`}>
+        {reveal.bets.map((x) => (
+          <li key={x.player} className={`map-guess${x.player === view.you ? " me" : ""}`}>
+            <Face view={view} id={x.player} size={big ? 40 : 28} />
+            <span className="grow">{x.on === x.player ? S.map.backedOwn(playerName(view, x.player)) : S.map.backed(playerName(view, x.player), S.map.betFor(playerName(view, x.on)))}</span>
+            <strong>{S.game.points(x.points)}</strong>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 /* ------------------------------------------------------------------ the answer */
 
 function ScoreList({ view, scores, big }: { view: RoomView; scores: readonly ScoreLine[]; big?: boolean }) {
@@ -379,6 +469,7 @@ export function MapRevealScreen({ room, onLeave }: { room: UseRoom; onLeave: () 
           {S.map.roundTitle}
         </h2>
         <GuessList view={view} reveal={reveal} />
+        <BetList view={view} reveal={reveal} />
       </section>
       <section aria-labelledby="map-scores-title">
         <h2 id="map-scores-title" className="lbl section-lbl">
@@ -481,6 +572,7 @@ export function BigMapReveal({ view, onNext }: { view: RoomView; onNext: (() => 
         <aside className="map-side">
           <h2 className="lbl section-lbl">{S.map.roundTitle}</h2>
           <GuessList view={view} reveal={reveal} big />
+          <BetList view={view} reveal={reveal} big />
           <h2 className="lbl section-lbl">{S.map.scoresTitle}</h2>
           <Scores view={view} scores={reveal.scores} teams={reveal.teams} teamScores={reveal.teamScores} round={reveal.teamRound} big />
         </aside>

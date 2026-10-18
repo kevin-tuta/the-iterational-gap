@@ -211,6 +211,10 @@ export interface MapState {
   picks: Record<PlayerId, PlayerId>;
   /** The round just scored, by team: its points, and whose pin counted when one pin does. */
   teamRound: { team: number; points: number; pin: PlayerId | null }[] | null;
+  /** Bets: whether they are on, whose pin each player backed this round, and what each bet earned once scored. */
+  bets: boolean;
+  backs: Record<PlayerId, PlayerId>;
+  betPoints: Record<PlayerId, number> | null;
   /** How fast points fall away with distance, how close counts as on the answer, and the map every round opens on, for where the game is played. */
   scaleKm: number;
   freeKm: number;

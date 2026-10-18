@@ -157,6 +157,10 @@ describe("the rule book", () => {
     expect(text("map-teams")).toContain(`at least ${MAP.teamPlayers} players`);
     expect(text("map-teams")).toContain(`${MAP.teamVoteSeconds} seconds to vote`);
     expect(text("map-modes")).toContain(`worth ${MAP.clueWorth[0]} times its points, on the second ${MAP.clueWorth[1]} times`);
+    expect(text("map-bets")).toContain(`${MAP.betSeconds} seconds to back`);
+    expect(text("map-bets")).toContain(`scores ${MAP.betPoints} points`);
+    expect(text("map-bets")).toContain(`it scores ${MAP.roundPoint} point`);
+    expect(text("map-bets")).toContain(`at least ${MAP.betPlayers} players`);
   });
 
   it("states the numbers Then & Now actually uses", () => {

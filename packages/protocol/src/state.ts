@@ -31,11 +31,11 @@ export type Avatar = z.infer<typeof AvatarSchema>;
  * game's playing phase; Imposter has writing the words, a round, and that round's result; Letter Probe has
  * choosing the words, then play; Fake Definitions has writing, picking, and the reveal;
  * Who Wrote That? has writing, guessing, and the reveal; Patchwork has writing prompts, drawing turns, then
- * each sheet's reveal, rating and score; Pinpoint has dropping pins, a team's vote on its pin when teams play that way, then the answer;
+ * each sheet's reveal, rating and score; Pinpoint has dropping pins, a team's vote on its pin when teams play that way, bets when they are on, then the answer;
  * In Sync has playing a level, then the pause between levels;
  * Cover Names has picking teams, then play; Then & Now has guessing, bets when they are on, then the answer).
  */
-export const PHASES = ["lobby", "setup", "prompts", "draw", "guess", "reveal", "unmask", "favourite", "tiles", "imposterWords", "imposterRound", "imposterResult", "probeWords", "probe", "bluffWrite", "bluffVote", "bluffReveal", "thingsWrite", "thingsGuess", "thingsReveal", "patchPrompts", "patchDraw", "patchReveal", "patchVote", "patchScore", "mapGuess", "mapTeamVote", "mapReveal", "mind", "mindLevel", "codesTeams", "codes", "timelineGuess", "timelineBet", "timelineReveal", "results"] as const;
+export const PHASES = ["lobby", "setup", "prompts", "draw", "guess", "reveal", "unmask", "favourite", "tiles", "imposterWords", "imposterRound", "imposterResult", "probeWords", "probe", "bluffWrite", "bluffVote", "bluffReveal", "thingsWrite", "thingsGuess", "thingsReveal", "patchPrompts", "patchDraw", "patchReveal", "patchVote", "patchScore", "mapGuess", "mapTeamVote", "mapBet", "mapReveal", "mind", "mindLevel", "codesTeams", "codes", "timelineGuess", "timelineBet", "timelineReveal", "results"] as const;
 export const PhaseSchema = z.enum(PHASES);
 export type Phase = z.infer<typeof PhaseSchema>;
 

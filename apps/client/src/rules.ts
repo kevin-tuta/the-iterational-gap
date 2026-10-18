@@ -1064,7 +1064,20 @@ export const RULES: readonly Rule[] = [
     ],
     option: "Teams are off unless the host turns them on",
     words: "teams team sides split shuffle nearest average vote pick choose counts",
+  },  {
+    game: "map",
+    id: "map-bets",
+    title: "Bets",
+    text: [
+      "With bets on, once the pins are in everyone sees them all on the map, before the answer, and has 20 seconds to back the one they think is closest. You can back your own, or bet without having pinned. There is one bet each, and it can't be changed.",
+      "Backing the closest pin scores 250 points, on top of anything your own pin scored; with closest wins it scores 1 point. Two pins as close as each other both count. With only one pin there is nothing to bet on.",
+      "Bets need at least 3 players, and are off with teams and in elimination.",
+    ],
+    house: "This is the betting from Wits & Wagers. There each player bets two chips, with longer odds on the outer answers; here there is one bet, and backing the closest pin always scores the same.",
+    option: "Bets are a mode",
+    words: "bet wager back chips odds wits wagers closest pin",
   },
+
   {
     game: "map",
     id: "map-zoom",

@@ -78,6 +78,8 @@ export const SettingsSchema = z.object({
   mapHints: z.boolean(),
   /** Pinpoint: the map shows the borders between countries. Off, only the coastlines. */
   mapBorders: z.boolean(),
+  /** Pinpoint: once the pins are in, everyone bets on the pin they think is closest. */
+  mapBets: z.boolean(),
   /** In Sync: a higher card played up to this many milliseconds before a lower one still counts as in order. */
   mindGraceMs: z.number().int().min(0).max(500),
   /** Cover Names: seconds for a clue, and again for the guessing (0 is no clock). */
@@ -136,6 +138,7 @@ export const DEFAULT_SETTINGS: Settings = {
   mapElimination: false,
   mapHints: false,
   mapBorders: true,
+  mapBets: false,
   mindGraceMs: 150,
   codesTurnSeconds: 0,
   timelineRounds: 8,
