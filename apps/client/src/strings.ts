@@ -2,7 +2,7 @@
  * Every piece of UI text lives here, so translation can be added later (English only for now).
  * Functions are used where a string has a number or a name in it.
  */
-import { CODES, type CodesTeam, DIAL, type DialDeck, TIMELINE, type TimelineGuess, type TimelineLevel, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, ZOOM_CITIES, PATCH, PROBE, patchGridSize, type GameId, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type MapPickedKind, type MapScoring, type MapTeamMode, type MapZoom, type ModeKey, type ModeLock, type ModeValue, type PatchGrid, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
+import { CODES, type CodesTeam, SHADE, DIAL, type DialDeck, TIMELINE, type TimelineGuess, type TimelineLevel, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, ZOOM_CITIES, PATCH, PROBE, patchGridSize, type GameId, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type MapPickedKind, type MapScoring, type MapTeamMode, type MapZoom, type ModeKey, type ModeLock, type ModeValue, type PatchGrid, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
 import type { FatalCode } from "./room-state.js";
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
@@ -13,7 +13,7 @@ export const S = {
 
   games: {
     title: "Games",
-    names: { telephone: "Drawing Telephone", tiles: "Word Tiles", imposter: "Imposter", probe: "Letter Probe", bluff: "Fake Definitions", things: "Who Wrote That?", patch: "Patchwork", map: "Pinpoint", mind: "In Sync", codes: "Cover Names", timeline: "Then & Now", dial: "On the Dial" } satisfies Record<GameId, string>,
+    names: { telephone: "Drawing Telephone", tiles: "Word Tiles", imposter: "Imposter", probe: "Letter Probe", bluff: "Fake Definitions", things: "Who Wrote That?", patch: "Patchwork", map: "Pinpoint", mind: "In Sync", codes: "Cover Names", timeline: "Then & Now", dial: "On the Dial", shade: "Shade Hunt" } satisfies Record<GameId, string>,
     blurbs: {
       telephone: "Draw what you're told. Guess what you see. Watch the story fall apart.",
       tiles: "Race to fit all your letter tiles into your own crossword grid. Peel, dump, and be first to go out.",
@@ -25,6 +25,7 @@ export const S = {
       map: "A country, a city, a famous building, a moment in history. Drop a pin on a map with no names on it: closest and quickest wins.",
       codes: "Two teams, twenty-five words. Each spymaster gives one-word clues to help their team pick out its words, and steer clear of the assassin.",
       mind: "Everyone holds numbered cards. Play them all in rising order, together, without a word about what you hold. Needs the big screen.",
+      shade: "A grid of hundreds of colours. One player gives a one-word clue to a colour only they can see; everyone else tries to pick it out.",
       dial: "One player sees where the target sits between two opposites and gives a clue. Everyone else turns a dial to where they think it is.",
       timeline: "Moments in history, one at a time. Put each where it belongs on a growing timeline, or guess the year and bet on whose guess is closest.",
     } satisfies Record<GameId, string>,
@@ -349,6 +350,14 @@ export const S = {
         ? "A higher card tapped any sooner than a lower one costs a life."
         : `Two cards tapped within ${(ms / 1000).toFixed(2).replace(/0$/, "")} of a second of each other count as played in the right order.`,
     mindGrace: (ms: number) => (ms === 0 ? "Close calls: strict" : ms >= 300 ? "Close calls: very forgiving" : "Close calls: forgiving"),
+    shadeRoundsLabel: "Rounds",
+    shadeRounds: (n: number) => plural(n, "round", "rounds"),
+    shadeRoundsHint: "Each round has a new colour, and the next player gives the clues. With fewer rounds than players, not everyone does.",
+    shadeSecondsLabel: "Time to pick",
+    shadeSeconds: (s: number) => `${s}s a pick`,
+    shadeSecondLabel: "A second clue",
+    shadeSecondHint: "After everyone picks, the cue giver adds a clue of up to two words and everyone picks again. Both picks score.",
+    shadeOneClue: "One clue",
     dialRoundsLabel: "Rounds",
     dialRounds: (n: number) => plural(n, "round", "rounds"),
     dialRoundsHint: "Each round has a new scale, and the next player reads. With fewer rounds than players, not everyone reads.",
@@ -454,6 +463,9 @@ export const S = {
       codes: "Cover Names",
       mind: "Playing cards",
       mindLevel: "Level complete",
+      shadeClue: "The cue giver's clue",
+      shadePick: "Picking a colour",
+      shadeReveal: "The colour",
       dialClue: "The reader's clue",
       dialGuess: "Turning the dial",
       dialReveal: "The target",
@@ -792,6 +804,39 @@ export const S = {
     waitNextScreen: "Waiting for the big screen to move on",
     winner: (names: string[]) => (names.length === 1 ? `${names[0]} wins` : `${names.join(" & ")} tie`),
     scoringNote: "Picking the real definition: 2. Each player who picks your fake: 1. Writing the real definition yourself: 3.",
+  },
+
+  shade: {
+    roundOf: (r: number, total: number) => `Shade Hunt · Round ${r} of ${total}`,
+    youCue: "You're giving the clues",
+    cues: (name: string) => `${name} is giving the clues`,
+    gridLabel: "The colour grid",
+    clueHint: "This is your colour. Give a one-word clue to it. No colour names, and nothing about where it is on the grid.",
+    secondHint: "Now add a clue of up to two words to help them closer. Still no colour names.",
+    clueLabel: (words: number) => (words === 1 ? "Your clue, one word" : `Your clue, up to ${words} words`),
+    cluePlaceholder: "Avocado",
+    secondPlaceholder: "Ripe avocado",
+    sendClue: "Send my clue",
+    waitClue: (name: string, stage: number) => (stage === 1 ? `Waiting for ${name}'s clue` : `Waiting for ${name}'s second clue`),
+    cueWait: "Your clue is out. Everyone is picking a colour.",
+    watching: "You're watching this round. You'll play from the next one.",
+    pickHint: "Tap the colour you think it is, then pick it.",
+    pickAgainHint: "Pick again for the new clue. Your first pick is ticked; both score.",
+    pickThis: (name: string) => `Pick ${name}`,
+    pickNone: "Tap a colour",
+    picked: "Your pick is in",
+    bigClue: (name: string, stage: number) => (stage === 1 ? `${name} is thinking of a clue` : `${name} is thinking of a second clue`),
+    revealTitle: (name: string) => `It was ${name}`,
+    noClue: "No clue was given",
+    cueScore: "The cue giver: 1 for each pick on it or next to it",
+    away: (n: number) => (n === 0 ? "on it" : n === 1 ? "1 away" : `${n} away`),
+    scoresTitle: "Scores",
+    next: "Next round",
+    toResults: "See the results",
+    waitNext: (name: string) => `Waiting for ${name} to move on`,
+    waitNextScreen: "Waiting for the big screen to move on",
+    winner: (names: string[]) => (names.length === 1 ? `${names[0]} wins` : `${names.join(" & ")} tie`),
+    scoringNote: `A pick on the colour: ${SHADE.points[0]}. Next to it: ${SHADE.points[1]}. One further out: ${SHADE.points[2]}. The cue giver scores ${SHADE.cuePoint} for each pick on it or next to it.`,
   },
 
   dial: {
@@ -1238,6 +1283,9 @@ export function settingsLabels(settings: Settings, game: GameId): string[] {
     labels.push(S.settings.thingsRounds(settings.thingsRounds));
   } else if (game === "codes") {
     labels.push(S.settings.codesClock(settings.codesTurnSeconds));
+  } else if (game === "shade") {
+    labels.push(S.settings.shadeRounds(settings.shadeRounds), S.settings.shadeSeconds(settings.shadeSeconds));
+    if (!settings.shadeSecond) labels.push(S.settings.shadeOneClue);
   } else if (game === "dial") {
     labels.push(S.settings.dialRounds(settings.dialRounds), S.settings.dialSeconds(settings.dialSeconds), S.settings.dialDecks[settings.dialDeck]);
   } else if (game === "timeline") {
@@ -1309,6 +1357,7 @@ export const MODE_TEXT: Record<ModeKey, { label: string; hint?: (value: ModeValu
   mapBorders: { label: S.settings.mapBordersLabel, hint: (v) => S.settings.mapBordersHint(v === true) },
   mapSpeedBonus: { label: S.settings.mapSpeedLabel, hint: (v) => S.settings.mapSpeedHint(v === true) },
   mapBets: { label: S.settings.mapBetsLabel, hint: () => S.settings.mapBetsHint },
+  shadeSecond: { label: S.settings.shadeSecondLabel, hint: () => S.settings.shadeSecondHint },
   dialDeck: { label: S.settings.dialDeckLabel, names: S.settings.dialDecks, hint: (v) => S.settings.dialDeckHint[v as DialDeck] ?? "" },
   timelineLevel: { label: S.settings.timelineLevelLabel, names: S.settings.timelineLevels, hint: (v) => S.settings.timelineLevelHint[v as TimelineLevel] ?? "" },
   timelineGuess: { label: S.settings.timelineGuessLabel, names: S.settings.timelineGuesses, hint: (v) => S.settings.timelineGuessHint[v as TimelineGuess] ?? "" },

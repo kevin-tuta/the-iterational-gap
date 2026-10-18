@@ -6,7 +6,7 @@ import { S } from "../strings.js";
 import { Icon } from "./Icon.js";
 
 /** Bots that join a "try it on your own" room: enough for the game to start and feel like a game. */
-const SOLO_BOTS: Record<GameId, number> = { telephone: 3, tiles: 2, imposter: 3, probe: 2, bluff: 3, things: 3, patch: 3, map: 3, mind: 2, codes: 3, timeline: 3, dial: 3 };
+const SOLO_BOTS: Record<GameId, number> = { telephone: 3, tiles: 2, imposter: 3, probe: 2, bluff: 3, things: 3, patch: 3, map: 3, mind: 2, codes: 3, timeline: 3, dial: 3, shade: 3 };
 
 /**
  * /host: start a room, as its host on this device, as its big screen, or with bots to try a game alone.

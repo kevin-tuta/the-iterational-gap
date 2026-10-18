@@ -11,7 +11,7 @@ import { DIAL_DECKS } from "./dial.js";
  * are the host's alone. A game's modes are declared here once; the setup screen, the vote and the rules for
  * modes that don't go together all read this list.
  */
-export const MODE_KEYS = ["promptSource", "voting", "tilesScrabble", "tilesShowBoards", "imposterSource", "imposterCategories", "imposterGuess", "imposterShowVotes", "probeHideAsked", "mapZoom", "mapDifficulty", "mapDeck", "mapTeams", "mapScoring", "mapElimination", "mapHints", "mapBorders", "mapSpeedBonus", "mapBets", "timelineLevel", "timelineGuess", "timelineBets", "dialDeck"] as const satisfies readonly (keyof Settings)[];
+export const MODE_KEYS = ["promptSource", "voting", "tilesScrabble", "tilesShowBoards", "imposterSource", "imposterCategories", "imposterGuess", "imposterShowVotes", "probeHideAsked", "mapZoom", "mapDifficulty", "mapDeck", "mapTeams", "mapScoring", "mapElimination", "mapHints", "mapBorders", "mapSpeedBonus", "mapBets", "timelineLevel", "timelineGuess", "timelineBets", "dialDeck", "shadeSecond"] as const satisfies readonly (keyof Settings)[];
 export const ModeKeySchema = z.enum(MODE_KEYS);
 export type ModeKey = z.infer<typeof ModeKeySchema>;
 export type ModeValue = boolean | string;
@@ -65,6 +65,7 @@ export const GAME_MODES: Record<GameId, readonly Mode[]> = {
     { key: "timelineBets", values: SWITCH },
   ],
   dial: [{ key: "dialDeck", values: DIAL_DECKS }],
+  shade: [{ key: "shadeSecond", values: SWITCH }],
 };
 
 export const isSwitch = (mode: Mode): boolean => typeof mode.values[0] === "boolean";

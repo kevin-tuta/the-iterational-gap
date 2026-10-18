@@ -716,6 +716,62 @@ export const RULES: readonly Rule[] = [
     words: "late disconnect reconnect quit refresh leave",
   },
 
+  /* ------------------------------------------------------------------ Shade Hunt */
+  {
+    game: "shade",
+    id: "shade-goal",
+    title: "The aim",
+    text: [
+      "The board is a grid of 288 colours: every hue from left to right, light at the top and dark at the bottom. Each round one player, the cue giver, is shown one of them and gives a clue to it.",
+      "Everyone else picks the colour they think it is. The closer your pick, the more you score. The most points after the last round wins.",
+    ],
+    words: "objective how to play hues cues colour color grid",
+  },
+  {
+    game: "shade",
+    id: "shade-players",
+    title: "Players, rounds and the clock",
+    text: [
+      "2 to 25 players. The host sets 3 to 20 rounds; a game is 8 rounds unless they change it. The cue giver changes every round, everyone taking a turn in an order dealt at random; with fewer rounds than players, not everyone gives clues.",
+      "The cue giver has 60 seconds for each clue. Everyone else then has the same time to pick: 15, 20, 30, 45 or 60 seconds, set by the host; it is 30 seconds unless they change it. A pick, once made, can't be changed.",
+    ],
+    option: "The host sets the number of rounds and the time to pick",
+    words: "minimum maximum how many length timer time limit turn order",
+  },
+  {
+    game: "shade",
+    id: "shade-clues",
+    title: "The clues",
+    text: [
+      "The first clue is one word. With a second clue on, once everyone has picked, the cue giver adds a clue of up to two words and everyone picks again; both picks score.",
+      "A clue can't use a colour's name: red, orange, yellow, green, blue, purple, violet, indigo, pink, brown, black, white, grey or gray. Nor should it say where the colour is on the grid, though the room can't check that.",
+      "If the cue giver gives no first clue in time, the round scores nothing. If the second clue doesn't come, the first picks still score.",
+    ],
+    option: "A second clue is a mode",
+    words: "hint clue word two words colour names banned second timeout",
+  },
+  {
+    game: "shade",
+    id: "shade-scoring",
+    title: "Scoring",
+    text: [
+      "A pick on the colour scores 3 points, a pick on one of the 8 squares around it scores 2, and a pick one square further out scores 1.",
+      "The cue giver scores 1 point for each pick on the colour or right next to it. Players level on points at the end share the place.",
+    ],
+    house: "In Hues and Cues players can't pick a square someone else has taken, and the game ends after everyone has given clues once or twice. Here picks are made at the same time, so two players can pick the same square, and the host sets the number of rounds.",
+    words: "points score frame square around next close win winner tie",
+  },
+  {
+    game: "shade",
+    id: "shade-joining",
+    title: "Joining late, leaving, and dropped connections",
+    text: [
+      "Someone who joins during a round watches it and plays from the next round, and takes a turn at the clues after everyone already in the order.",
+      "If the cue giver leaves, the round ends there and the picks already made still score. A player who leaves while everyone picks is not waited for.",
+    ],
+    words: "late disconnect reconnect quit refresh leave",
+  },
+
   /* ------------------------------------------------------------------ On the Dial */
   {
     game: "dial",
@@ -1456,6 +1512,18 @@ export const RULES: readonly Rule[] = [
       "You are asked for your name once on a device. A new room uses the same name, and you can change it in the lobby.",
     ],
     words: "vote game choose pick kick remove big screen tie random lobby shuffle teams options settings setup name rename change",
+  },
+  {
+    game: "shade",
+    id: "room-host-shade",
+    title: "The host, and choosing the game",
+    text: [
+      "The big screen is the host whenever one is connected; otherwise the first player to join is. The host changes settings, starts games, moves on after each round and can remove players.",
+      "In the lobby each player has one vote for the next game. When the host closes the vote, the game with the most votes is chosen. A tie is settled at random between the tied games that suit the number of players, and with no votes at all the room plays Drawing Telephone.",
+      "Then everyone sees that game's options. Players can vote on its modes, and the count shows beside each one. Only the host can change anything, and can take the room's picks in one tap. A mode that doesn't go with another is switched off and says why. The host starts the game, or sends the room back to the vote.",
+      "You are asked for your name once on a device. A new room uses the same name, and you can change it in the lobby.",
+    ],
+    words: "vote game choose pick kick remove big screen tie random lobby next round",
   },
   {
     game: "dial",

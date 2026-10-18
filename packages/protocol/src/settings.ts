@@ -7,6 +7,7 @@ import { PATCH, PATCH_GRIDS } from "./patch.js";
 import { THINGS } from "./things.js";
 import { TIMELINE, TimelineGuessSchema, TimelineLevelSchema } from "./timeline.js";
 import { DIAL, DialDeckSchema } from "./dial.js";
+import { SHADE } from "./shade.js";
 
 export const PROMPT_SOURCES = ["players", "packs", "mix"] as const;
 export const VOTING_MODES = ["reactions", "favourite", "both", "none"] as const;
@@ -98,6 +99,10 @@ export const SettingsSchema = z.object({
   dialRounds: z.number().int().min(DIAL.minRounds).max(DIAL.maxRounds),
   dialSeconds: z.number().int().min(10).max(120),
   dialDeck: DialDeckSchema,
+  /** Shade Hunt: rounds in a game (the cue giver changes every round), the time to pick a square, and whether a second clue and pick follow the first. */
+  shadeRounds: z.number().int().min(SHADE.minRounds).max(SHADE.maxRounds),
+  shadeSeconds: z.number().int().min(10).max(120),
+  shadeSecond: z.boolean(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export type PromptSource = Settings["promptSource"];
@@ -154,6 +159,9 @@ export const DEFAULT_SETTINGS: Settings = {
   dialRounds: 8,
   dialSeconds: 30,
   dialDeck: "all",
+  shadeRounds: 8,
+  shadeSeconds: 30,
+  shadeSecond: true,
 };
 
 /** Steps in each story (the opening prompt, then a drawing and a guess per generation). */

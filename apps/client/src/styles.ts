@@ -657,6 +657,30 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .bl-reveal.big .bl-revealed{font-size:clamp(17px,1.6vw,32px);padding:clamp(10px,1vw,20px)}
 .bl-reveal.big .small{font-size:clamp(13px,1.1vw,22px)}
 
+/* Shade Hunt */
+.sh-grid{display:grid;gap:1px;width:100%;max-width:440px;align-self:center;background:var(--c-bg);border-radius:var(--r-md);overflow:hidden}
+.sh-grid.big{max-width:min(1500px,96vw,calc((100dvh - 300px) * 2))}
+.sh-cell{position:relative;aspect-ratio:1;display:grid;place-items:center;border:0;padding:0;min-width:0}
+.sh-grid.tall .sh-cell{aspect-ratio:auto;height:26px}
+button.sh-cell.picked{outline:3px solid var(--c-text);outline-offset:-3px;z-index:1}
+.sh-cell.d2{box-shadow:inset 0 0 0 2px rgba(255,255,255,.35)}
+.sh-cell.d1{box-shadow:inset 0 0 0 3px rgba(255,255,255,.7)}
+.sh-cell.d0{box-shadow:inset 0 0 0 4px #fff,inset 0 0 0 6px #000;z-index:1}
+.sh-mark{width:78%;max-width:26px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;border:2px solid;line-height:1}
+.sh-mark.second{border-width:3px;background:transparent}
+.sh-mark.mine{background:var(--c-bg);color:var(--c-text);border-color:var(--c-text)}
+.sh-grid.big .sh-mark{max-width:44px;font-size:clamp(11px,1vw,20px)}
+.sh-swatch{height:96px;border-radius:var(--r-lg);display:flex;align-items:flex-end;justify-content:flex-end;padding:10px 14px;border:2px solid var(--c-line)}
+.sh-swatch span{background:rgba(0,0,0,.55);color:#fff;font-weight:800;border-radius:999px;padding:2px 10px;font-size:14px}
+.sh-clues{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:6px 14px;text-align:center}
+.page .sh-clues{position:sticky;top:0;z-index:3;width:100%;padding:8px 0;background:var(--c-bg)}
+.sh-clues .latest{font-size:clamp(26px,8vw,40px);font-weight:800}
+.sh-clues .earlier{font-size:18px;color:var(--c-text-muted)}
+.sh-clues.big .latest{font-size:clamp(40px,4.4vw,96px)}
+.sh-clues.big .earlier{font-size:clamp(20px,2vw,44px)}
+.sh-pick-btn{gap:10px}
+.sh-chip{width:24px;height:24px;border-radius:6px;border:2px solid rgba(0,0,0,.4)}
+
 /* On the Dial */
 .dl-gauge{width:100%;max-width:440px;align-self:center;display:flex;flex-direction:column;gap:6px}
 .dl-gauge.big{max-width:min(900px,62vh)}

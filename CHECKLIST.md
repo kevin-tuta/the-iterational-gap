@@ -289,6 +289,18 @@ Client pass:
 - [ ] A final name (On the Dial is a placeholder for Wavelength)
 - [ ] **Gate:** you play it with a few people
 
+## Shade Hunt (requested 2026-10-17)
+
+- [x] In the game menu, for 2 to 25 players, 3 to 20 rounds (8 unless the host changes it), 15 to 60 seconds to pick
+- [x] A grid of 288 colours made in code; on a phone it stands on its side so squares are big enough to tap
+- [x] A cue giver each round, in turn, who alone sees the colour; a one-word clue, no colour names
+- [x] A second clue of up to two words and a second pick, as a mode (on by default); both picks score
+- [x] Scoring 3, 2, 1 by how close; the cue giver scores for each pick on it or next to it
+- [x] Testing bots, rule book entries with a numbers test, room tests, a browser check with three phones and a big screen
+- [ ] A final name (Shade Hunt is a placeholder for Hues and Cues)
+- [ ] A check of the colours with colour-blind players
+- [ ] **Gate:** you play it with a few people
+
 ## The room: names, the vote, and setup (requested 2026-10-13)
 
 - [x] A device is asked for a name once: a new room takes the name it used last, and a name can be changed in the lobby

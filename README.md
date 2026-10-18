@@ -1,7 +1,7 @@
 # Game Room
 
 A room of browser party games. Players join a room and vote for a game in the lobby; the host closes the vote,
-sets the chosen game's options, and starts it. Twelve games so far: **Drawing Telephone**, **Word Tiles** (Bananagrams rules), **Imposter** (a bluffing game
+sets the chosen game's options, and starts it. Thirteen games so far: **Drawing Telephone**, **Word Tiles** (Bananagrams rules), **Imposter** (a bluffing game
 played out loud; the app deals the cards, takes the vote and keeps score), **Letter Probe** (hide a word,
 take turns asking each other for letters) **Fake Definitions** (make up a meaning for an obscure word, then
 spot the real one), **Who Wrote That?** (answer a prompt unsigned, then work out who wrote what), **Patchwork**
@@ -9,8 +9,9 @@ spot the real one), **Who Wrote That?** (answer a prompt unsigned, then work out
 world map for a country, a city, a capital, a building, a natural feature, an event, or the country of a famous person, a dish, an animal or a flag), **In Sync** (The Mind:
 play numbered cards in rising order together, without a word), **Cover Names** (Codenames: two teams, one-word
 clues from each spymaster, and an assassin to avoid), **Then & Now** (Timeline: put moments in history in
-order on a growing timeline, or guess their years and bet on whose guess is closest) and **On the Dial**
-(Wavelength: one player clues where a hidden target sits between two opposites, everyone else turns a dial). See `docs/DECISIONS.md`.
+order on a growing timeline, or guess their years and bet on whose guess is closest), **On the Dial**
+(Wavelength: one player clues where a hidden target sits between two opposites, everyone else turns a dial) and
+**Shade Hunt** (Hues and Cues: clue one colour of hundreds in a word or two, and everyone tries to pick it out). See `docs/DECISIONS.md`.
 
 Drawing Telephone is a party game where prompts mutate as they pass between players as drawings and guesses,
 then every chain is replayed as a time-lapse story. See `docs/` for the Design Plan, Coding Plan
@@ -63,6 +64,7 @@ pnpm client:e2e   # Playwright: the lobby check, then a whole solo game against 
                   # Cover Names with four phones and a big screen (teams, the key, a clue, hold to pick),
                   # Then & Now with three phones and a big screen (years and bets), then placing on one phone,
                   # On the Dial with three phones and a big screen (a clue, a dragged dial, the answer),
+                  # Shade Hunt with three phones and a big screen (both clues, picks, the answer),
                   # and Patchwork and Pinpoint on four phones: iPhones in WebKit (Safari's engine), an Android in Chromium.
                   # First time: pnpm --filter @dtg/client exec playwright install chromium webkit
 ```

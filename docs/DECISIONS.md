@@ -1169,3 +1169,41 @@ classic, 60 silly. Which to deal is a mode: classic, silly or both.
 guessing reads its own kind of clue back, give or take; for a person's clue it lands near the target.
 
 **Not yet:** a final name; sounds; a team mode like the board game's.
+
+## Shade Hunt (2026-10-18)
+
+**The game is Hues and Cues under a working name** (`shade` in the code; "Shade Hunt" on screen is a
+placeholder). 2 to 25 players, 3 to 20 rounds. The protocol went to version 24.
+
+**The grid is made in code, not drawn from the board.** 24 columns by 12 rows, 288 colours
+(`shadeColor` in `packages/protocol/src/shade.ts`): hue runs left to right all the way round the colour
+wheel, and lightness from pale at the top to dark at the bottom. Squares are named as on the board, a row
+letter and a column number (C7). The board game's 480 squares would be too small to tap on a phone.
+
+**On a phone the grid stands on its side**: 12 squares across and 24 down, so each square is big enough
+to tap, and the page scrolls. The clues stay pinned at the top while you scroll. Picking is tap a square,
+then a Pick button that shows the colour picked, so a stray tap while scrolling doesn't count. The big
+screen shows the grid the right way round.
+
+**Picks are made at the same time**, so two players can pick the same square; on the board each cone
+needs its own square, which only works taking turns. Every pick scores: 3 on the colour, 2 on the eight
+squares around it, 1 a square further out (a 5 × 5 frame, as on the board). The cue giver scores 1 for each
+pick on the colour or right next to it.
+
+**Clues.** The first is one word; with a second clue on (a mode, on by default) the cue giver adds one of
+up to two words after the first picks, and everyone picks again; both picks score, as both cones do on the
+board. The room turns down a clue with a colour's name in it (red to gray, fourteen words) and says which
+word; whether a clue gives away where the colour is on the grid is for the table to judge. No first clue in
+time, or a cue giver who leaves, ends the round; picks already made still score.
+
+**The cue giver changes every round**, in an order dealt at random, like On the Dial's reader. Only the
+cue giver's phone is sent the target.
+
+**The big-screen game menu** now holds thirteen games, in three rows; the lobby check still fits 25
+players beside it at 1080p.
+
+**Bots** give clues from a short list of things by hue ("Banana", "Ocean") and then how light or dark
+("Deep ocean"); a bot picking reads its own kind of clue back, give or take a square, and for a person's
+clue lands within two squares of the target.
+
+**Not yet:** a final name; sounds; a check of the grid's colours with colour-blind players.
