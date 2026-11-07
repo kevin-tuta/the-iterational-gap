@@ -72,6 +72,8 @@ export interface TownsTile {
   count: number;
   /** One of the river's tiles. */
   river?: boolean;
+  /** A city-gate tile: one of the seven added to fill the ways a road meets a city that no base tile has. */
+  gate?: boolean;
   segments: readonly TownsSegment[];
 }
 
@@ -122,8 +124,16 @@ export const TOWNS_TILES = {
   r6: { count: 1, river: true, segments: [city([0, 1, 2], [50, 10]), city([6, 7, 8], [50, 90]), field([3, 11], [80, 32], [0]), field([5, 9], [80, 68], [1])] },
   r7: { count: 1, river: true, segments: [city([0, 1, 2, 3, 4, 5], [80, 40]), field([6, 11], [64, 86], [0]), field([8, 9], [14, 86])] },
   r8: { count: 1, river: true, segments: [monastery([50, 70]), road([7], [50, 94]), field([11, 0, 1, 2, 3], [50, 22]), field([5, 6, 8, 9], [20, 82])] },
-  r9: { count: 1, river: true, segments: [city([0, 1, 2], [50, 10]), road([5, 9], [28, 76]), field([3, 11], [80, 32], [0]), field([6, 7, 8], [50, 93])] },
+  r9: { count: 1, river: true, segments: [city([0, 1, 2], [50, 10]), field([3, 11], [80, 32], [0]), field([5, 6, 7, 8, 9], [50, 76])] },
   r10: { count: 1, river: true, segments: [field(except(1), [14, 84])] },
+  // City gates: a road runs up to a city's wall and ends at its gate (a road with one port ends on its tile).
+  gt1: { count: 1, gate: true, segments: [city([0, 1, 2], [50, 9]), road([4], [78, 48]), field([3], [88, 24], [0]), field([5, 6, 7, 8, 9, 10, 11], [30, 70], [0])] },
+  gt2: { count: 1, gate: true, segments: [city([0, 1, 2], [50, 9]), road([10], [22, 48]), field([11], [12, 24], [0]), field([3, 4, 5, 6, 7, 8, 9], [70, 70], [0])] },
+  gt3: { count: 1, gate: true, segments: [city([0, 1, 2], [50, 9]), road([7], [50, 64]), field([3, 4, 5, 6], [80, 60], [0]), field([8, 9, 10, 11], [20, 60], [0])] },
+  gt4: { count: 1, gate: true, segments: [city([0, 1, 2], [50, 8]), city([6, 7, 8], [50, 92]), road([4, 10], [26, 50]), field([3, 11], [80, 28], [0]), field([5, 9], [80, 72], [1])] },
+  gt5: { count: 1, gate: true, segments: [city([0, 1, 2], [50, 8]), city([6, 7, 8], [30, 92]), road([4], [78, 52]), field([3, 9, 10, 11], [24, 48], [0, 1]), field([5], [88, 76], [1])] },
+  gt6: { count: 1, gate: true, segments: [city([0, 1, 2, 3, 4, 5], [72, 26]), road([7], [49, 82]), field([6], [80, 93], [0]), field([8, 9, 10, 11], [22, 74], [0])] },
+  gt7: { count: 1, gate: true, segments: [city([0, 1, 2, 3, 4, 5], [72, 26]), road([10], [24, 56]), field([11], [9, 30], [0]), field([6, 7, 8, 9], [42, 84], [0])] },
 } as const satisfies Record<string, TownsTile>;
 
 export type TownsKind = keyof typeof TOWNS_TILES;
@@ -131,8 +141,9 @@ export const TOWNS_KINDS = Object.keys(TOWNS_TILES) as TownsKind[];
 export const TownsKindSchema = z.enum(TOWNS_KINDS as [TownsKind, ...TownsKind[]]);
 export const townsTile = (kind: TownsKind): TownsTile => TOWNS_TILES[kind];
 
-/** The base tiles, in the order of the tile list, and the river's. */
-export const TOWNS_BASE: readonly TownsKind[] = TOWNS_KINDS.filter((k) => !townsTile(k).river);
+/** The base tiles, in the order of the tile list, the river's, and the city gates'. */
+export const TOWNS_BASE: readonly TownsKind[] = TOWNS_KINDS.filter((k) => !townsTile(k).river && !townsTile(k).gate);
+export const TOWNS_GATES: readonly TownsKind[] = TOWNS_KINDS.filter((k) => townsTile(k).gate === true);
 export const TOWNS_RIVER: readonly TownsKind[] = TOWNS_KINDS.filter((k) => townsTile(k).river === true);
 /** How many tiles of a list of kinds there are. */
 export const townsCount = (kinds: readonly TownsKind[]): number => kinds.reduce((n, k) => n + townsTile(k).count, 0);

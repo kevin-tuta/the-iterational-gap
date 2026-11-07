@@ -29,7 +29,7 @@ export function connsOf(state: RoomState, player: PlayerId): string[] {
 export function publicPlayers(state: RoomState): PublicPlayer[] {
   return state.players.map((p) => {
     const vote = state.votes?.[p.id];
-    return { id: p.id, name: p.name, avatar: p.avatar, connected: p.connected, status: p.status, ...(p.bot ? { bot: true } : {}), ...(vote ? { vote } : {}) };
+    return { id: p.id, name: p.name, avatar: p.avatar, connected: p.connected, status: p.status, ...(p.bot ? { bot: true } : {}), ...(vote ? { vote } : {}), ...(p.colour !== undefined ? { colour: p.colour } : {}) };
   });
 }
 

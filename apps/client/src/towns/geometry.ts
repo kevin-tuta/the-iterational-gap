@@ -34,6 +34,8 @@ export interface TileArt {
   pen?: readonly [number, number];
   /** A village where roads end. */
   end?: boolean;
+  /** A city gate where a road ends at a wall: where, and which way it faces (degrees, 0 facing south). */
+  gate?: readonly [number, number, number];
   spring?: boolean;
   lake?: boolean;
 }
@@ -80,8 +82,15 @@ export const ART: Record<TownsKind, TileArt> = {
   r6: { seed: river(5), river: ["M0,50 L100,50"], city: [["cap", "N"], ["cap", "S"]] },
   r7: { seed: river(6), river: ["M0,50 Q50,50 50,100"], city: [["corner", "N"]] },
   r8: { seed: river(7), river: ["M0,50 L100,50"], mon2: true, roads: ["M50,100 L50,82"] },
-  r9: { seed: river(8), river: ["M0,50 L100,50"], city: [["cap", "N"]], roads: ["M0,78 Q50,70 100,78"] },
+  r9: { seed: river(8), river: ["M0,50 L100,50"], city: [["cap", "N"]] },
   r10: { seed: river(9), river: ["M50,0 L50,42"], lake: true },
+  gt1: { seed: river(20), city: [["cap", "N"]], roads: ["M100,50 Q50,50 50,26"], gate: [50, 20, 0] },
+  gt2: { seed: river(21), city: [["cap", "N"]], roads: ["M0,50 Q50,50 50,26"], gate: [50, 20, 0] },
+  gt3: { seed: river(22), city: [["cap", "N"]], roads: ["M50,100 L50,26"], gate: [50, 20, 0] },
+  gt4: { seed: river(23), city: [["cap", "N"], ["cap", "S"]], roads: ["M0,50 L100,50"] },
+  gt5: { seed: river(24), city: [["cap", "N"], ["cap", "S"]], roads: ["M100,50 Q50,50 50,74"], gate: [50, 80, 180] },
+  gt6: { seed: river(25), city: [["corner", "N"]], roads: ["M50,100 L47,63"], gate: [46, 57, 135] },
+  gt7: { seed: river(26), city: [["corner", "N"]], roads: ["M0,50 Q30,58 41,59"], gate: [46, 57, 135] },
 };
 
 const QUARTERS: Record<Dir, number> = { N: 0, E: 1, S: 2, W: 3 };
@@ -389,6 +398,7 @@ class FieldGrid {
           (art.lake === true && ((p[0] - LAKE.x) / (LAKE.rx + 2)) ** 2 + ((p[1] - LAKE.y) / (LAKE.ry + 2)) ** 2 < 1) ||
           (art.spring === true && Math.hypot(p[0] - SPRING.x, p[1] - SPRING.y) < SPRING.r + 2) ||
           (art.end === true && Math.hypot(p[0] - VILLAGE.x, p[1] - VILLAGE.y) < VILLAGE.r + 2) ||
+          (art.gate !== undefined && Math.hypot(p[0] - art.gate[0], p[1] - art.gate[1]) < 9) ||
           (cloister !== null && Math.abs(p[0] - cloister.x) < cloister.w / 2 + 1 && Math.abs(p[1] - cloister.y) < cloister.h / 2 + 1);
         this.free[j * N + i] = !blocked;
       }

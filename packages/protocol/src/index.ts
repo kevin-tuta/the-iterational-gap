@@ -1,4 +1,5 @@
 export * from "./limits.js";
+export * from "./colours.js";
 export * from "./drawing.js";
 export * from "./probe.js";
 export * from "./bluff.js";

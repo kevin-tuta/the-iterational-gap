@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, TOWNS, TOWNS_BASE, TOWNS_RIVER, townsFollowers, townsTile, type PlayerId, type ScoreLine, type ServerMessageBody, type TownsFeature, type TownsClaim, type TownsEvent, type TownsKind, type TownsOption, type TownsPower, type TownsScore, emptyTownsEffects, townsNode } from "@dtg/protocol";
+import { DEFAULT_SETTINGS, TOWNS, TOWNS_BASE, TOWNS_GATES, TOWNS_RIVER, townsFollowers, townsTile, type PlayerId, type ScoreLine, type ServerMessageBody, type TownsFeature, type TownsClaim, type TownsEvent, type TownsKind, type TownsOption, type TownsPower, type TownsScore, emptyTownsEffects, townsNode } from "@dtg/protocol";
 import { Grid, MapIndex, bridgeSpots, buildBridge, endScores, fitsAnywhere, handOf, holdings, layTile, looseOptions, repairBreach, sabotageSeams, towerSpots, townsOptions, type Scored, type TownsMap } from "../../lib/towns/rules.js";
 import type { Ctx, Feature } from "../../shared/context.js";
 import { shuffle } from "../../shared/rng.js";
@@ -99,7 +99,7 @@ export const towns: Feature = {
       if (e.game !== "towns") return;
       const st = { ...DEFAULT_SETTINGS, ...ctx.state.settings };
       const order = shuffle(playingPlayers(ctx.state).map((p) => p.id), ctx.rng);
-      const one = TOWNS_BASE.flatMap((k) => Array.from({ length: townsTile(k).count }, () => k));
+      const one = [...TOWNS_BASE, ...(st.townsGates ? TOWNS_GATES : [])].flatMap((k) => Array.from({ length: townsTile(k).count }, () => k));
       const scale = (TOWNS.scales as readonly number[]).includes(st.townsScale) ? st.townsScale : 1;
       const base = Array.from({ length: scale }, () => one).flat();
       let first: TownsKind;

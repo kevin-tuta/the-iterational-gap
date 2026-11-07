@@ -115,6 +115,8 @@ export const SettingsSchema = z.object({
   townsHand: z.boolean(),
   /** Tile Towns: power pieces (mason, bridge, saboteur, watchtower). */
   townsPowers: z.boolean(),
+  /** Tile Towns: the seven city-gate tiles, one more set of them with each set of base tiles. */
+  townsGates: z.boolean(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export type PromptSource = Settings["promptSource"];
@@ -180,6 +182,7 @@ export const DEFAULT_SETTINGS: Settings = {
   townsScale: 1,
   townsHand: false,
   townsPowers: false,
+  townsGates: true,
 };
 
 /** Steps in each story (the opening prompt, then a drawing and a guess per generation). */

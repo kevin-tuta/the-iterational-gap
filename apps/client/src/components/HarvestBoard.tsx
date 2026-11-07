@@ -1,5 +1,5 @@
 import { harvestGeometry, harvestPips, type HarvestGeometry, type ServerMessageOf } from "@dtg/protocol";
-import type { HarvestTheme } from "../harvest/theme.js";
+import { seatColour, type HarvestTheme } from "../harvest/theme.js";
 import { S } from "../strings.js";
 
 type Board = Omit<ServerMessageOf<"harvestBoard">, "v">;
@@ -25,7 +25,7 @@ function Building({ x, y, city, fill, edge }: { x: number; y: number; city: bool
 export function HarvestBoard(props: { b: Board; theme: HarvestTheme; mode?: BoardMode | null; spots?: readonly number[]; picked?: number | null; onPick?: (n: number) => void; big?: boolean }) {
   const { b, theme } = props;
   const geo = harvestGeometry(b.size);
-  const colour = (id: string) => theme.players[b.players.find((p) => p.id === id)?.colour ?? 0] ?? theme.players[0]!;
+  const colour = (id: string) => seatColour(b.players.find((p) => p.id === id)?.colour ?? 0);
   const w = geo.width / 2 + MARGIN;
   const h = geo.height / 2 + MARGIN;
   const mode = props.mode ?? null;

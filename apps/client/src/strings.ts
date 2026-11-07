@@ -129,8 +129,11 @@ export const S = {
     close: "Close",
     start: "Next: game options",
     testing: "Testing",
-    changeName: "Change name",
-    changeNameTitle: "Change your name",
+    changeName: "Name & colour",
+    changeNameTitle: "Your name and colour",
+    colourLabel: "Your colour",
+    colourHint: "It's yours in every game in this room. Colours someone else has are greyed out.",
+    colourName: (name: string, mine: boolean, owner: string | null) => (mine ? `${name}, your colour` : owner ? `${name}, ${owner}'s colour` : name),
     saveName: "Save name",
     needMore: (n: number) => `Need ${plural(n, "more player", "more players")} to start`,
     waitingForHost: (name: string) => `Waiting for ${name} to start the game`,
@@ -405,6 +408,12 @@ export const S = {
         ? "Everyone starts with a mason, and earns a random power for each city with a pennant they help finish: a mason lays a tile anywhere, a saboteur breaks a city wall, a bridge carries a road across a tile, a watchtower guards a city."
         : "No powers: every tile has to fit.",
     townsPowersChip: "Power pieces",
+    townsGatesLabel: "City gates",
+    townsGatesHint: (on: boolean) =>
+      on
+        ? "Seven extra tiles where a road runs up to a city's gate, for the ways a road meets a city that the base tiles don't have. Fewer tiles that fit nowhere."
+        : "Just the base tiles.",
+    townsNoGates: "No city gates",
     townsThemeLabel: "Tile art",
     townsThemes: { painted: "Painted countryside", aerial: "Aerial patchwork", scribble: "Children's scribbles" } satisfies Record<TownsTheme, string>,
     townsThemeHint: {
@@ -1063,6 +1072,7 @@ export const S = {
     } as const,
     noPowerSpots: "There's nowhere to use that just now.",
     asking: "Finding every square…",
+    spotsOffscreen: "Show where it fits",
     powerCount: (n: number, name: string) => `${name} ×${n}`,
     powersLine: (p: { mason: number; bridge: number; saboteur: number; watchtower: number }) => {
       const parts = (["mason", "bridge", "saboteur", "watchtower"] as const).filter((k) => p[k] > 0).map((k) => `${p[k]} ${k}${p[k] === 1 ? "" : "s"}`);
@@ -1612,6 +1622,7 @@ export function settingsLabels(settings: Settings, game: GameId): string[] {
     if (settings.townsScale > 1) labels.push(S.settings.townsScaleChip(settings.townsScale));
     if (settings.townsHand) labels.push(S.settings.townsHandChip);
     if (settings.townsPowers) labels.push(S.settings.townsPowersChip);
+    if (!settings.townsGates) labels.push(S.settings.townsNoGates);
   } else if (game === "harvest") {
     labels.push(S.settings.harvestLayouts[settings.harvestLayout]);
   } else if (game === "dial") {
@@ -1689,6 +1700,7 @@ export const MODE_TEXT: Record<ModeKey, { label: string; hint?: (value: ModeValu
   townsRiver: { label: S.settings.townsRiverLabel, hint: (v) => S.settings.townsRiverHint(v === true) },
   townsHand: { label: S.settings.townsHandLabel, hint: (v) => S.settings.townsHandHint(v === true) },
   townsPowers: { label: S.settings.townsPowersLabel, hint: (v) => S.settings.townsPowersHint(v === true) },
+  townsGates: { label: S.settings.townsGatesLabel, hint: (v) => S.settings.townsGatesHint(v === true) },
   townsTheme: { label: S.settings.townsThemeLabel, names: S.settings.townsThemes, hint: (v) => S.settings.townsThemeHint[v as TownsTheme] ?? "" },
   harvestLayout: { label: S.settings.harvestLayoutLabel, names: S.settings.harvestLayouts, hint: (v) => S.settings.harvestLayoutHint[v as HarvestLayout] ?? "" },
   dialDeck: { label: S.settings.dialDeckLabel, names: S.settings.dialDecks, hint: (v) => S.settings.dialDeckHint[v as DialDeck] ?? "" },

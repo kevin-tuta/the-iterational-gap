@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { TOWNS_STEP, townsSide, townsTile, townsTurnPoint, type PlayerId, type TownsClaim, type TownsEffects, type TownsPiece, type TownsPlaced, type TownsTheme } from "@dtg/protocol";
 import { ICONS, type IconName } from "@dtg/ui";
 import { Icon } from "../components/Icon.js";
@@ -69,6 +69,18 @@ export function pieceAt(tile: TownsPlaced, seg: number): [number, number] {
   return [tile.x * CELL + ax, tile.y * CELL + ay];
 }
 
+/** Views kept still across screens, by name (see `keep`). */
+const views = new Map<string, Box>();
+
+/** A kept view, if it still shows some of the map (a new game on the same phone starts afresh). */
+function kept(name: string, board: readonly TownsPlaced[]): Box | null {
+  const box = views.get(name);
+  if (!box) return null;
+  const shows = board.some((t) => t.x * CELL + CELL / 2 > box.x && t.x * CELL + CELL / 2 < box.x + box.w && t.y * CELL + CELL / 2 > box.y && t.y * CELL + CELL / 2 < box.y + box.h);
+  if (!shows) views.delete(name);
+  return shows ? box : null;
+}
+
 /** A box grown about its middle to at least `cells` tiles across and down. */
 function atLeast(box: Box, cells: number): Box {
   const w = Math.max(box.w, cells * CELL);
@@ -119,6 +131,11 @@ export function TownsMap(props: {
   follow?: number;
   /** When this cell changes, zoom in on it if its tile looks too small to tap the piece spots. */
   closeUp?: { x: number; y: number } | null;
+  /**
+   * Keep the view still under this name: once shown, the map stays where it is as tiles are laid and turns go by
+   * (even across screens), and only moves when the player drags, zooms or taps "show the whole map".
+   */
+  keep?: string;
   className?: string;
 }) {
   const { board, pieces, colours } = props;
@@ -144,10 +161,35 @@ export function TownsMap(props: {
     return whole;
   }, [board, whole, props.focus, following, props.follow]);
   // The player's own view once they have dragged or zoomed; null follows the map (all of it, or its newest tiles).
-  const [own, setOwn] = useState<Box | null>(null);
+  const [own, setOwnState] = useState<Box | null>(() => (props.keep ? kept(props.keep, board) : null));
+  const keepKey = props.keep;
+  const setOwn = useCallback(
+    (next: Box | null | ((prev: Box | null) => Box | null)): void =>
+      setOwnState((prev) => {
+        const box = typeof next === "function" ? next(prev) : next;
+        if (keepKey) {
+          if (box) views.set(keepKey, box);
+          else views.delete(keepKey);
+        }
+        return box;
+      }),
+    [keepKey],
+  );
   const focusKey = props.focus ? `${props.focus.x},${props.focus.y}` : "";
-  useEffect(() => setOwn(null), [focusKey]);
+  useEffect(() => {
+    // A kept view starts where the map first shows, and stays there.
+    if (props.keep) {
+      if (!views.has(props.keep)) setOwn(fit);
+      return;
+    }
+    setOwn(null);
+  }, [focusKey]);
   const view = own ?? fit;
+  // None of the places the tile fits are in view: offer to show them (the view only moves when asked).
+  const offscreen =
+    !!props.keep &&
+    (props.spots?.length ?? 0) > 0 &&
+    !props.spots!.some((s) => s.x * CELL + CELL > view.x && s.x * CELL < view.x + view.w && s.y * CELL + CELL > view.y && s.y * CELL < view.y + view.h);
 
   // The map's size on screen, for the buttons that keep their size however far it's zoomed.
   const [px, setPx] = useState({ w: 0, h: 0 });
@@ -457,6 +499,11 @@ export function TownsMap(props: {
         ))}
         {ghostAt && props.controls?.length ? <Controls cell={ghostAt} view={view} upp={upp} controls={props.controls} /> : null}
       </svg>
+      {offscreen ? (
+        <button type="button" className="btn tt-offscreen" onClick={() => setOwn(bounds(props.spots!, 0.8))}>
+          {S.towns.spotsOffscreen}
+        </button>
+      ) : null}
       {props.pannable ? (
         <div className="tt-zoom">
           <button type="button" className="btn" aria-label={S.towns.zoomIn} onClick={() => zoom(1 / 1.4)}>
@@ -465,7 +512,7 @@ export function TownsMap(props: {
           <button type="button" className="btn" aria-label={S.towns.zoomOut} onClick={() => zoom(1.4)}>
             <Icon name="minus" size={18} />
           </button>
-          <button type="button" className="btn" aria-label={S.towns.fit} disabled={own === null && !following} onClick={() => setOwn(own === null && following ? whole : null)}>
+          <button type="button" className="btn" aria-label={S.towns.fit} disabled={!props.keep && own === null && !following} onClick={() => setOwn(props.keep ? whole : own === null && following ? whole : null)}>
             <Icon name="fit" size={18} />
           </button>
         </div>
@@ -483,13 +530,14 @@ export function TileCard({ theme, kind, rot, size, label }: { theme: TownsTheme;
   );
 }
 
-/** The round buttons above the new tile (below it when the tile is at the top of the view), a fixed size on screen. */
+/** The round buttons above the new tile (below it when the tile is near the top of the view), a fixed size on screen. */
 function Controls({ cell, view, upp, controls }: { cell: { x: number; y: number }; view: Box; upp: number; controls: readonly MapControl[] }) {
   const r = 22 * upp;
   const gap = 12 * upp;
   const cx = cell.x * CELL + CELL / 2;
   const above = cell.y * CELL - r - 8 * upp;
-  const cy = above - r < view.y ? (cell.y + 1) * CELL + r + 8 * upp : above;
+  // Below the tile instead when above would be off the top, or under the corner card (about 130 pixels tall).
+  const cy = above - r < view.y + 130 * upp ? (cell.y + 1) * CELL + r + 8 * upp : above;
   const span = controls.length * 2 * r + (controls.length - 1) * gap;
   return (
     <g className="tt-controls">

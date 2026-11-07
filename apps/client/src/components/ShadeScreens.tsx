@@ -3,7 +3,7 @@ import { SHADE, shadeColor, shadeDistance, shadeName, type PlayerId, type ScoreL
 import { hostOf, isHost, playerName, screenHosts, type RoomView, type ShadeView } from "../room-state.js";
 import { S } from "../strings.js";
 import type { UseRoom } from "../use-room.js";
-import { Avatar, initialOf, swatchFor } from "./Avatar.js";
+import { Avatar, initialOf, swatchOf } from "./Avatar.js";
 import { ConfirmButton } from "./ConfirmButton.js";
 import { Countdown, GameHeader, Progress } from "./GameBits.js";
 import { Icon } from "./Icon.js";
@@ -226,9 +226,9 @@ function ScoreList({ view, scores, big }: { view: RoomView; scores: readonly Sco
 }
 
 /** The first clue's picks, shown while the second clue is given and picked. */
-const earlierMarks = (view: RoomView, r: Round): Mark[] => r.earlier.map((p) => ({ square: p.square, ...swatchFor(p.player), label: initialOf(playerName(view, p.player)) }));
+const earlierMarks = (view: RoomView, r: Round): Mark[] => r.earlier.map((p) => ({ square: p.square, ...swatchOf(view, p.player), label: initialOf(playerName(view, p.player)) }));
 
-const marksOf = (view: RoomView, res: Reveal): Mark[] => res.picks.map((p) => ({ square: p.square, ...swatchFor(p.player), label: initialOf(playerName(view, p.player)), second: p.stage === 2 }));
+const marksOf = (view: RoomView, res: Reveal): Mark[] => res.picks.map((p) => ({ square: p.square, ...swatchOf(view, p.player), label: initialOf(playerName(view, p.player)), second: p.stage === 2 }));
 
 /** Each player's points this round, the cue giver first, with their picks. */
 function PickList({ view, res, big }: { view: RoomView; res: Reveal; big?: boolean }) {

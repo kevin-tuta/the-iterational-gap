@@ -5,7 +5,7 @@ import { mountWorldMap, preloadWorldMap, type MapMarker, type WorldMap } from ".
 import { hostOf, isHost, playerName, screenHosts, type MapView, type RoomView } from "../room-state.js";
 import { S } from "../strings.js";
 import type { UseRoom } from "../use-room.js";
-import { Avatar, initialOf, swatchFor } from "./Avatar.js";
+import { Avatar, initialOf, swatchOf } from "./Avatar.js";
 import { ConfirmButton } from "./ConfirmButton.js";
 import { Countdown, GameHeader, Progress } from "./GameBits.js";
 import { Icon } from "./Icon.js";
@@ -106,13 +106,13 @@ function Board(props: {
 
 const markersOf = (view: RoomView, reveal: Reveal): MapMarker[] =>
   reveal.guesses.map((x) => {
-    const { bg, fg } = swatchFor(x.player);
+    const { bg, fg } = swatchOf(view, x.player);
     return { lat: x.lat, lon: x.lon, bg, fg, label: initialOf(playerName(view, x.player)), to: x.to };
   });
 
 /** The pin of one player, as the map draws it: their colour and initial. */
 const markerOf = (view: RoomView, x: { player: PlayerId; lat: number; lon: number; to?: LatLon }): MapMarker => {
-  const { bg, fg } = swatchFor(x.player);
+  const { bg, fg } = swatchOf(view, x.player);
   return { lat: x.lat, lon: x.lon, bg, fg, label: initialOf(playerName(view, x.player)), ...(x.to ? { to: x.to } : {}) };
 };
 

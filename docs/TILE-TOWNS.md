@@ -43,7 +43,7 @@ A tile-laying game in the style of Carcassonne, with its own name and art. Agree
 | X | 1 | Crossroads |
 
 River (our own mix, close to the official one): spring, 2 straight, 2 bends, a bridge, a bend with a road, a city
-on both banks, a bend with a city corner, a monastery with a road, a city with a road, and the lake.
+on both banks, a bend with a city corner, a monastery with a road, a city on one bank, and the lake.
 
 Gardens: placed on 7 field tiles as above (our proposal; the newer edition has gardens, but we couldn't confirm
 which tiles).
@@ -126,8 +126,8 @@ Followers and the abbot change with the theme too; each player keeps their colou
   farmers follow the board game. A port no segment owns is the river: nobody stands on it, and it splits fields.
 - The river's 10 middle tiles are shuffled and drawn after the spring, then the lake. A river tile must continue the
   open end, and a bend may not turn the same way as the river's previous bend.
-- River tile 9's road runs along the river to its side edges, where the next river tile has a field: the road simply
-  ends there (it counts as closed once both neighbours are laid).
+- River tile 9 is a city on one bank. It used to have a road along the river too, but that road ran into the next
+  river tile's field and looked like a mistake, so it was taken off.
 - A turn is one message: where the tile goes, turned how, and the piece move (none, a follower, the abbot, or taking
   the abbot back). The server sends every legal place with the segments a follower or the abbot could take there.
 - A player who leaves takes their pieces off the map; with fewer than 2 players the game ends and scores as it stands.
@@ -172,4 +172,21 @@ crack at a breach, a plank bridge with the builder's colour, and a tower flying 
 Bots repair a breach in a city they hold, breach a city of three tiles or more someone else holds, use a mason when
 laying anywhere is worth five points more than the best fitting place, guard a city of three tiles or more, and bridge
 a road they hold.
+
+## City gates
+
+A mode, on by default. The base tiles cover 17 of the 24 ways (up to turning) a tile's four sides can be city,
+road or field; the 7 missing ones all have a road meeting a city. One gate tile fills each:
+
+| Tile | Sides (clockwise from the top) |
+|---|---|
+| `gt1`, `gt2` | city, road, field, field and its mirror: a road from the side bends up to the gate |
+| `gt3` | city, field, road, field: a road straight up to the gate |
+| `gt4` | city, road, city, road: a road between two towns (two separate cities) |
+| `gt5` | city, road, city, field: a road round to the far town's gate |
+| `gt6`, `gt7` | city, city, road, field and its mirror: a corner town with a road up to its gate |
+
+A gate needs no new rule: a road segment with one port ends on its tile, as on the monastery-with-road tile, so a road
+from a gate to another gate or a village is finished, and the road and the city stay separate features. One set of
+gates goes in with each set of base tiles. In bot games they cut the tiles put away for fitting nowhere.
 

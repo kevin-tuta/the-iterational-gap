@@ -193,10 +193,11 @@ describe("the river", () => {
     const g = new Grid([t("r2", 0, 0)]);
     const north = g.feature({ tile: 0, seg: 0 });
     expect(north.nodes).toEqual([{ tile: 0, seg: 0 }]);
-    // A road along the river ends where it meets a field on the next river tile.
+    // A city on one bank: the field between it and the river is its own, apart from the far bank.
     const map = mapOf([t("r2", 0, 0)]);
     play(map, [["a", t("r9", 1, 0, 0), follower(1)]]);
-    expect(new Grid(map.tiles).feature({ tile: 1, seg: 1 })).toMatchObject({ type: "road", open: 1, done: false });
+    expect(new Grid(map.tiles).feature({ tile: 1, seg: 1 }).nodes).toEqual([{ tile: 1, seg: 1 }, { tile: 0, seg: 0 }]);
+    expect(new Grid(map.tiles).feature({ tile: 1, seg: 2 }).nodes).toEqual([{ tile: 1, seg: 2 }, { tile: 0, seg: 1 }]);
   });
 });
 

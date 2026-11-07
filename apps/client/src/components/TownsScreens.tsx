@@ -5,7 +5,7 @@ import { S } from "../strings.js";
 import { PowerGlyph, TileCard, TownsMap, type MapControl, type Mark, type Spot, type Target } from "../towns/TownsMap.js";
 import { pieceUrl } from "../towns/art.js";
 import type { UseRoom } from "../use-room.js";
-import { PALETTE, swatchFor } from "./Avatar.js";
+import { PALETTE, swatchOf } from "./Avatar.js";
 import { EventFlash } from "./BigFlash.js";
 import { ConfirmButton } from "./ConfirmButton.js";
 import { FullscreenButton } from "./FullscreenButton.js";
@@ -23,6 +23,8 @@ import { RuleBookButton } from "./RuleBook.js";
 
 /** On a map bigger than this many tiles, the view follows the newest ones. */
 const FOLLOW = 60;
+/** The phone's map stays where the player left it, from turn to turn. */
+const PHONE_VIEW = "tt-phone";
 
 type State = NonNullable<TownsView["state"]>;
 type Results = NonNullable<TownsView["results"]>;
@@ -44,13 +46,13 @@ function PageFoot({ onLeave }: { onLeave: () => void }) {
 
 const themeOf = (view: RoomView): TownsTheme => view.settings.townsTheme ?? DEFAULT_SETTINGS.townsTheme;
 
-/** Each player's colour: their own, or the next free one if someone in the game already has it. */
-export function townsColours(order: readonly PlayerId[]): Record<PlayerId, string> {
+/** Each player's colour: the one they picked in the lobby (nobody shares one), or a free one in rooms from before. */
+export function townsColours(view: RoomView, order: readonly PlayerId[]): Record<PlayerId, string> {
   const used = new Set<string>();
   const out: Record<PlayerId, string> = {};
   for (const p of order) {
-    let c: string = swatchFor(p).bg;
-    if (used.has(c)) c = PALETTE.map((x) => x.bg as string).find((x) => !used.has(x)) ?? c;
+    let c: string = swatchOf(view, p).bg;
+    if (used.has(c)) c = PALETTE.map((x) => x.bg).find((x) => !used.has(x)) ?? c;
     used.add(c);
     out[p] = c;
   }
@@ -246,7 +248,7 @@ export function TownsTurnScreen({ room, onLeave }: { room: UseRoom; onLeave: () 
 function MyTurn({ room, st, onLeave }: { room: UseRoom; st: State; onLeave: () => void }) {
   const { view } = room;
   const theme = themeOf(view);
-  const colours = useMemo(() => townsColours(st.order), [st.order]);
+  const colours = useMemo(() => townsColours(view, st.order), [view, st.order]);
   const mine = colours[view.you ?? ""] ?? "#fff";
   // Playing with hands, the tile is the one picked from the hand (none at first).
   const [pick, setPick] = useState<number | null>(null);
@@ -434,6 +436,7 @@ function MyTurn({ room, st, onLeave }: { room: UseRoom; st: State; onLeave: () =
         controls={sent ? undefined : controls}
         closeUp={piece ? spot : null}
         follow={FOLLOW}
+        keep={PHONE_VIEW}
         pannable
         onTap={tap}
         onDoubleTap={doubleTap}
@@ -467,12 +470,12 @@ function MyTurn({ room, st, onLeave }: { room: UseRoom; st: State; onLeave: () =
 function Watch({ room, st, onLeave }: { room: UseRoom; st: State; onLeave: () => void }) {
   const { view } = room;
   const theme = themeOf(view);
-  const colours = useMemo(() => townsColours(st.order), [st.order]);
+  const colours = useMemo(() => townsColours(view, st.order), [view, st.order]);
   const name = playerName(view, st.current);
   const playing = view.you !== null && st.order.includes(view.you);
   return (
     <main className="tt-full">
-      <TownsMap theme={theme} board={st.board} pieces={st.pieces} colours={colours} claims={st.claims} latest={st.latest} effects={st.effects} showLast follow={FOLLOW} pannable className="tt-full-map" />
+      <TownsMap theme={theme} board={st.board} pieces={st.pieces} colours={colours} claims={st.claims} latest={st.latest} effects={st.effects} showLast follow={FOLLOW} keep={PHONE_VIEW} pannable className="tt-full-map" />
       <Hud view={view} st={st} colours={colours} onLeave={onLeave} />
       <div className="tt-tray">
         <div className="tt-tray-row">
@@ -496,7 +499,7 @@ function finalHeadline(view: RoomView, scores: readonly ScoreLine[]): string {
 const playAgainLine = (view: RoomView): string => (screenHosts(view) ? S.game.waitScreenPlayAgain : S.game.waitPlayAgain(hostOf(view)?.name ?? S.game.hiddenAuthor));
 
 function ResultsBody({ view, res, big }: { view: RoomView; res: Results; big?: boolean }) {
-  const cs = townsColours(res.order);
+  const cs = townsColours(view, res.order);
   const ranks: number[] = [];
   res.scores.forEach((s, i) => ranks.push(i > 0 && s.points === res.scores[i - 1]!.points ? ranks[i - 1]! : i + 1));
   const features = ["road", "city", "monastery", "garden", "field"] as const;
@@ -571,7 +574,7 @@ export function TownsResultsScreen({ room, onLeave }: { room: UseRoom; onLeave: 
 
 export function BigTowns({ view }: { view: RoomView }) {
   const st = view.towns?.state;
-  const colours = useMemo(() => townsColours(st?.order ?? []), [st?.order]);
+  const colours = useMemo(() => townsColours(view, st?.order ?? []), [view, st?.order]);
   if (!st) return <main className="big-game" />;
   const theme = themeOf(view);
   const name = playerName(view, st.current);

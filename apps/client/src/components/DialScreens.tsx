@@ -3,7 +3,7 @@ import { DIAL, type PlayerId, type ScoreLine } from "@dtg/protocol";
 import { hostOf, isHost, playerName, screenHosts, type DialView, type RoomView } from "../room-state.js";
 import { S } from "../strings.js";
 import type { UseRoom } from "../use-room.js";
-import { Avatar, initialOf, swatchFor } from "./Avatar.js";
+import { Avatar, initialOf, swatchOf } from "./Avatar.js";
 import { ConfirmButton } from "./ConfirmButton.js";
 import { Countdown, GameHeader, Progress } from "./GameBits.js";
 import { Icon } from "./Icon.js";
@@ -139,7 +139,7 @@ function Gauge(props: { left: string; right: string; target?: number | null; nee
 }
 
 const needlesOf = (view: RoomView, guesses: readonly { player: PlayerId; dial: number }[]): Needle[] =>
-  guesses.map((x) => ({ value: x.dial, ...swatchFor(x.player), label: initialOf(playerName(view, x.player)) }));
+  guesses.map((x) => ({ value: x.dial, ...swatchOf(view, x.player), label: initialOf(playerName(view, x.player)) }));
 
 /* ------------------------------------------------------------------ the clue */
 

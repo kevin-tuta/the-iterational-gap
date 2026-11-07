@@ -1,3 +1,4 @@
+import { PALETTE, shade } from "../components/Avatar.js";
 import type { ReactNode } from "react";
 import type { HarvestResource, HarvestTerrain } from "@dtg/protocol";
 
@@ -99,3 +100,10 @@ export const CLASSIC: HarvestTheme = {
 };
 
 export const HARVEST_THEMES: Record<string, HarvestTheme> = { classic: CLASSIC };
+
+/** A player's pieces in their colour from the lobby (an index into PLAYER_COLOURS): the colour, a darker outline, and text that reads on it. */
+export function seatColour(colour: number): { fill: string; edge: string; text: string } {
+  const sw = PALETTE[colour] ?? PALETTE[0]!;
+  return { fill: sw.bg, edge: shade(sw.bg, 0.45), text: sw.fg };
+}
+

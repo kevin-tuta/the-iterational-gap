@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { HARVEST_COSTS, HARVEST_DEV_CARDS, HARVEST_RESOURCES, harvestGeometry, type HarvestBuy, type HarvestCards, type HarvestDev, type HarvestEvent, type HarvestResource, type PlayerId, type ServerMessageOf } from "@dtg/protocol";
-import { CLASSIC, type HarvestTheme } from "../harvest/theme.js";
+import { CLASSIC, seatColour, type HarvestTheme } from "../harvest/theme.js";
 import { hostOf, isHost, playerName, screenHosts, type RoomView } from "../room-state.js";
 import { S } from "../strings.js";
 import type { UseRoom } from "../use-room.js";
@@ -37,7 +37,7 @@ function PageFoot({ onLeave }: { onLeave: () => void }) {
 
 const count = (c: HarvestCards | null | undefined): number => HARVEST_RESOURCES.reduce((a, r) => a + (c?.[r] ?? 0), 0);
 const has = (hand: HarvestCards | null | undefined, cost: HarvestCards): boolean => HARVEST_RESOURCES.every((r) => (hand?.[r] ?? 0) >= (cost[r] ?? 0));
-const colourOf = (b: Board, id: PlayerId) => theme.players[b.players.find((p) => p.id === id)?.colour ?? 0]!;
+const colourOf = (b: Board, id: PlayerId) => seatColour(b.players.find((p) => p.id === id)?.colour ?? 0);
 
 /** A player's name with their colour beside it. */
 function Who({ b, view, id }: { b: Board; view: RoomView; id: PlayerId }) {
@@ -158,7 +158,7 @@ function Players({ view, b, big }: { view: RoomView; b: Board; big?: boolean }) 
   return (
     <ul className={`hv-players${big ? " big" : ""}`} aria-label={S.harvest.playersTitle}>
       {b.players.map((p) => {
-        const c = theme.players[p.colour]!;
+        const c = seatColour(p.colour);
         const now = b.stage === "special" ? b.special === p.id : b.turn === p.id;
         return (
           <li key={p.id} className={`hv-player${now && b.stage !== "over" ? " now" : ""}${b.winner === p.id ? " won" : ""}`} style={{ borderColor: now ? c.fill : undefined }}>

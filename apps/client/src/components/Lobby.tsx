@@ -3,7 +3,7 @@ import { LIMITS, type GameId, type PlayerId, type PublicPlayer } from "@dtg/prot
 import { hostOf, isHost, playersNeeded, playersOver, presentPlayers, screenHosts, type RoomView } from "../room-state.js";
 import { S } from "../strings.js";
 import type { JoinBase } from "../use-join-base.js";
-import { Avatar } from "./Avatar.js";
+import { Avatar, PALETTE, initialOf } from "./Avatar.js";
 import { ConfirmButton } from "./ConfirmButton.js";
 import { Icon } from "./Icon.js";
 import { FullscreenButton } from "./FullscreenButton.js";
@@ -21,12 +21,13 @@ interface LobbyProps {
   onKick: (player: PlayerId) => void;
   onLeave: () => void;
   onRename: (name: string) => void;
+  onColour: (colour: number) => void;
   onAddBot: () => void;
   onRemoveBots: () => void;
 }
 
 /** The player's lobby: who is here (live), the vote for the next game, and either closing the vote (host) or a waiting note. A game's options come after the vote, in setup. */
-export function Lobby({ code, view, joinBase, onStart, onVote, onKick, onLeave, onRename, onAddBot, onRemoveBots }: LobbyProps) {
+export function Lobby({ code, view, joinBase, onStart, onVote, onKick, onLeave, onRename, onColour, onAddBot, onRemoveBots }: LobbyProps) {
   const [inviting, setInviting] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
@@ -106,7 +107,7 @@ export function Lobby({ code, view, joinBase, onStart, onVote, onKick, onLeave, 
 
       {inviting ? <InviteSheet code={code} joinBase={joinBase} onClose={closeInvite} /> : null}
       {suggesting ? <SuggestSheet name={me?.name ?? null} room={code} onClose={closeSuggest} /> : null}
-      {renaming && me ? <RenameSheet name={me.name} onSave={onRename} onClose={closeRename} /> : null}
+      {renaming && me ? <RenameSheet me={me} players={present} onSave={onRename} onColour={onColour} onClose={closeRename} /> : null}
     </main>
   );
 }
@@ -150,8 +151,12 @@ function PlayerRow(props: { player: PublicPlayer; isYou: boolean; isHost: boolea
   );
 }
 
-/** A bottom sheet to change your own name. The room may adjust it (to keep names apart), so the lobby shows what it became. */
-function RenameSheet({ name, onSave, onClose }: { name: string; onSave: (name: string) => void; onClose: () => void }) {
+/**
+ * A bottom sheet to change your own name and colour. The room may adjust the name (to keep names apart), so the
+ * lobby shows what it became. A colour is picked with a tap; colours other players have are greyed out.
+ */
+function RenameSheet({ me, players, onSave, onColour, onClose }: { me: PublicPlayer; players: readonly PublicPlayer[]; onSave: (name: string) => void; onColour: (colour: number) => void; onClose: () => void }) {
+  const name = me.name;
   const [text, setText] = useState(name);
   const inputRef = useRef<HTMLInputElement>(null);
   const next = text.trim();
@@ -187,6 +192,32 @@ function RenameSheet({ name, onSave, onClose }: { name: string; onSave: (name: s
           {S.join.nameLabel}
         </label>
         <input ref={inputRef} id="rename-input" className="input" value={text} maxLength={LIMITS.nameMax} autoComplete="nickname" enterKeyHint="done" onChange={(e) => setText(e.target.value)} />
+        <fieldset className="colour-pick">
+          <legend className="lbl">{S.lobby.colourLabel}</legend>
+          <p className="muted small">{S.lobby.colourHint}</p>
+          <div className="colour-grid" role="radiogroup" aria-label={S.lobby.colourLabel}>
+            {PALETTE.map((c, i) => {
+              const owner = players.find((p) => p.id !== me.id && p.colour === i);
+              const mine = me.colour === i;
+              return (
+                <button
+                  key={c.name}
+                  type="button"
+                  role="radio"
+                  aria-checked={mine}
+                  aria-label={S.lobby.colourName(c.name, mine, owner?.name ?? null)}
+                  title={S.lobby.colourName(c.name, mine, owner?.name ?? null)}
+                  className={`colour-swatch${mine ? " on" : ""}${owner ? " taken" : ""}`}
+                  style={{ background: c.bg, color: c.fg }}
+                  disabled={!!owner}
+                  onClick={() => onColour(i)}
+                >
+                  {owner ? initialOf(owner.name) : mine ? <Icon name="check" size={18} /> : null}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
         <button type="submit" className="btn primary" disabled={next === ""}>
           {S.lobby.saveName}
         </button>

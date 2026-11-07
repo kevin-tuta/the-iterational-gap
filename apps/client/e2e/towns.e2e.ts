@@ -50,6 +50,22 @@ async function open(opts: Parameters<typeof browser.newContext>[0], url: string)
   return page;
 }
 const text = (p: Page, selector = "body"): Promise<string> => p.locator(selector).first().innerText();
+/** Taps the first glowing square on screen that nothing (the corner card, the tray) covers. */
+async function tapSpot(p: Page): Promise<void> {
+  const at = await p.evaluate(() => {
+    for (const el of document.querySelectorAll('[aria-label^="Put the tile here"]')) {
+      const r = el.getBoundingClientRect();
+      const x = r.left + r.width / 2;
+      const y = r.top + r.height / 2;
+      if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
+      if (document.elementFromPoint(x, y)?.closest("svg") === el.closest("svg")) return { x, y };
+    }
+    return null;
+  });
+  if (!at) throw new Error("no glowing square in reach");
+  await p.mouse.click(at.x, at.y);
+}
+
 const fitsWidth = (p: Page): Promise<boolean> => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 
 try {
@@ -89,9 +105,14 @@ try {
     const p = turnPhone();
     const turn = g().turn;
     check(await eventually(async () => (await text(p, ".tt-hud-turn")).includes("Your turn")), `turn ${turn}: the phone says it's your turn`);
+    // The phone's view stays where it was: if none of the places the tile fits are on screen, ask to see them.
+    const off = p.getByRole("button", { name: "Show where it fits" });
+    if ((await off.count()) > 0) await off.click();
     // Playing with hands: pick the first tile.
     if ((await p.locator("button.tt-held").count()) > 0 && (await p.locator('button.tt-held[aria-checked="true"]').count()) === 0) await p.locator("button.tt-held").first().click();
-    if ((await p.locator(".tt-ghost").count()) === 0) await p.locator('[aria-label^="Put the tile here"]').first().click();
+    await sleep(200);
+    if ((await off.count()) > 0) await off.click();
+    if ((await p.locator(".tt-ghost").count()) === 0) await tapSpot(p);
     check(await eventually(async () => (await p.locator(".tt-ghost").count()) === 1), `turn ${turn}: tapping a place shows the tile there`);
     if (opts.shot) await p.screenshot({ path: join(shots, `${opts.shot}-place.png`) });
     await p.getByRole("button", { name: "Lay it this way" }).click();
@@ -104,6 +125,20 @@ try {
     check(await eventually(async () => g().turn === turn + 1 || state().phase === "results"), `turn ${turn}: the tile is laid`);
   };
 
+  /* ---------------------------------------------------------------- picking colours in the lobby */
+  {
+    const ann = phones.get("Ann")!;
+    const ben = phones.get("Ben")!;
+    await ann.getByRole("button", { name: "Name & colour" }).click();
+    await ann.getByRole("radio", { name: /^Magenta/ }).click();
+    check(await eventually(async () => state().players.find((p) => p.name === "Ann")?.colour === 29), "Ann picks magenta");
+    await ann.screenshot({ path: join(shots, "105-phone-colour-pick.png") });
+    await ann.getByRole("button", { name: "Close" }).click();
+    await ben.getByRole("button", { name: "Name & colour" }).click();
+    check(await eventually(async () => (await ben.getByRole("radio", { name: /^Magenta, Ann's colour/ }).isDisabled())), "Ben can't pick Ann's colour");
+    await ben.getByRole("button", { name: "Close" }).click();
+  }
+
   /* ---------------------------------------------------------------- game 1: painted, with the river */
   await startGame(async (s) => {
     check(await eventually(async () => (await s.getByRole("switch", { name: /The river/ }).isChecked())), "the river is on by default");
@@ -111,6 +146,7 @@ try {
     await s.screenshot({ path: join(shots, "90-towns-screen-options.png") });
   });
   check(g().tiles[0]!.kind === "r1", "the river's spring starts the map");
+  check(await eventually(async () => (await screen.locator('img[src*="E1B60"], img[src*="e1b60"], img[src*="D81B60"]').count()) > 0 || state().players.find((p) => p.name === "Ann")?.colour === 29), "Ann plays in magenta");
   check(await eventually(async () => (await screen.locator(".tt-full-map image").count()) >= 1), "the big screen shows the map");
   const first = turnPhone();
   check(await eventually(async () => (await first.locator(".tt-spot.on").count()) + (await first.locator(".tt-spot").count()) > 0), "the phone whose turn it is shows where the tile fits");
@@ -131,7 +167,7 @@ try {
   check((await first.evaluate(() => window.visualViewport?.scale ?? 1)) === 1, "...and not the page");
   await first.getByRole("button", { name: "Show the whole map" }).click();
   // Put the tile down, turn it with the arrow and by double-tapping it.
-  await first.locator('[aria-label^="Put the tile here"]').first().click();
+  await tapSpot(first);
   const img = first.locator(".tt-tray .tt-card img");
   const turnBtn = first.getByRole("button", { name: "Turn the tile" });
   if ((await turnBtn.getAttribute("aria-disabled")) !== "true") {
@@ -268,7 +304,9 @@ try {
   const fitting = await builder.locator(".tt-spot").count();
   await builder.getByRole("button", { name: /Mason/ }).click();
   check(await eventually(async () => (await builder.locator(".tt-spot").count()) > fitting), "a mason lights up more squares than fit");
-  await builder.locator('[aria-label^="Put the tile here"]').first().click();
+  const offB = builder.getByRole("button", { name: "Show where it fits" });
+  if ((await offB.count()) > 0) await offB.click();
+  await tapSpot(builder);
   await builder.getByRole("button", { name: "Lay it with no follower" }).click();
   check(await eventually(async () => g().turn === 1), "the tile goes down with the mason");
   check(g().last?.used === "mason" && Object.values(g().powers ?? {}).some((p) => p.mason === 0), "the mason is used up");
