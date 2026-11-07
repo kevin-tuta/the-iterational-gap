@@ -13,7 +13,7 @@ import { TOWNS } from "./towns.js";
  * are the host's alone. A game's modes are declared here once; the setup screen, the vote and the rules for
  * modes that don't go together all read this list.
  */
-export const MODE_KEYS = ["promptSource", "voting", "tilesScrabble", "tilesShowBoards", "imposterSource", "imposterCategories", "imposterGuess", "imposterShowVotes", "probeHideAsked", "mapZoom", "mapDifficulty", "mapDeck", "mapTeams", "mapScoring", "mapElimination", "mapHints", "mapBorders", "mapSpeedBonus", "mapBets", "timelineLevel", "timelineGuess", "timelineBets", "dialDeck", "shadeSecond", "harvestLayout", "townsRiver", "townsHand", "townsTheme"] as const satisfies readonly (keyof Settings)[];
+export const MODE_KEYS = ["promptSource", "voting", "tilesScrabble", "tilesShowBoards", "imposterSource", "imposterCategories", "imposterGuess", "imposterShowVotes", "probeHideAsked", "mapZoom", "mapDifficulty", "mapDeck", "mapTeams", "mapScoring", "mapElimination", "mapHints", "mapBorders", "mapSpeedBonus", "mapBets", "timelineLevel", "timelineGuess", "timelineBets", "dialDeck", "shadeSecond", "harvestLayout", "townsRiver", "townsHand", "townsPowers", "townsTheme"] as const satisfies readonly (keyof Settings)[];
 export const ModeKeySchema = z.enum(MODE_KEYS);
 export type ModeKey = z.infer<typeof ModeKeySchema>;
 export type ModeValue = boolean | string;
@@ -72,6 +72,7 @@ export const GAME_MODES: Record<GameId, readonly Mode[]> = {
   towns: [
     { key: "townsRiver", values: SWITCH },
     { key: "townsHand", values: SWITCH },
+    { key: "townsPowers", values: SWITCH },
     { key: "townsTheme", values: TOWNS.themes },
   ],
 };

@@ -12,6 +12,7 @@ import {
   type TownsOption,
   type TownsPiece,
   type TownsPlaced,
+  type TownsEffects,
   type TownsScore,
 } from "@dtg/protocol";
 
@@ -26,6 +27,8 @@ export interface TownsMap {
   pieces: TownsPiece[];
   /** The river's last bend (1 right, 3 left), so the next can't turn the same way; null before the first. */
   bend: number | null;
+  /** What power pieces have left on the map: breaches, bridges and watchtowers. */
+  effects?: TownsEffects;
 }
 
 /** A segment of a tile on the map. */
@@ -64,11 +67,17 @@ export class Grid {
   private readonly owners: number[][];
   /** A tile laid on top of another grid's lookups (see `with`), so trying a tile doesn't copy them. */
   private readonly extra: { key: string; tile: number; owners: number[] } | null = null;
+  /** Breached city walls (`tile:side`), and bridged tiles with their axis. */
+  private readonly breaches: Set<string>;
+  private readonly bridges: Map<number, number>;
 
   constructor(
     readonly tiles: readonly TownsPlaced[],
     base?: Grid,
+    readonly effects?: TownsEffects,
   ) {
+    this.breaches = new Set((effects?.breaches ?? []).map((b) => `${b.tile}:${b.side}`));
+    this.bridges = new Map((effects?.bridges ?? []).map((b) => [b.tile, b.axis]));
     if (base && !base.extra && tiles.length === base.tiles.length + 1) {
       const t = tiles[tiles.length - 1]!;
       this.cells = base.cells;
@@ -86,7 +95,35 @@ export class Grid {
 
   /** A grid with one more tile laid (the tile list is copied; the lookups are shared). */
   with(t: TownsPlaced): Grid {
-    return new Grid([...this.tiles, t], this);
+    return new Grid([...this.tiles, t], this, this.effects);
+  }
+
+  /** The axis a tile is bridged along (0 north–south, 1 east–west), if it is. */
+  bridgeAxis(tile: number): number | undefined {
+    return this.bridges.get(tile);
+  }
+
+  /** Whether a city's wall on one side of a tile was breached by a saboteur. */
+  breached(tile: number, side: number): boolean {
+    return this.breaches.has(`${tile}:${side}`);
+  }
+
+  /**
+   * Across a side of a tile from one of its ports: the tile and segment on the far side, as a road, city or field
+   * of `type` would carry on into it. A road crossing a bridged tile carries on to the tile beyond it.
+   * `null` means the map ends there; `undefined`, that nothing of that type carries on.
+   */
+  across(tile: number, port: number, type: string): Node | null | undefined {
+    const side = Math.floor(port / 3);
+    let next = this.beyond(tile, side);
+    if (next === undefined) return null;
+    if (type === "road" && port % 3 === 1 && this.bridgeAxis(next) === side % 2) {
+      next = this.beyond(next, side);
+      if (next === undefined) return null;
+    }
+    const seg = this.owner(next, townsFacingPort(port));
+    if (seg < 0 || this.segment({ tile: next, seg }).type !== type) return undefined;
+    return { tile: next, seg };
   }
 
   at(x: number, y: number): number | undefined {
@@ -130,15 +167,17 @@ export class Grid {
       const n = queue.pop()!;
       nodes.push(n);
       for (const p of this.ports(n)) {
-        const next = this.beyond(n.tile, Math.floor(p / 3));
-        if (next === undefined) {
+        const m = this.across(n.tile, p, type);
+        if (m === null) {
           open++;
           continue;
         }
-        const seg = this.owner(next, townsFacingPort(p));
-        // A road that runs into a field (only by the river) just ends there.
-        if (seg < 0 || this.segment({ tile: next, seg }).type !== type) continue;
-        const m = { tile: next, seg };
+        // A road or city that runs into something else just ends there (a road by the river, or a side that didn't
+        // match laid by a mason), unless a saboteur breached the city's wall there.
+        if (m === undefined) {
+          if (type === "city" && this.breached(n.tile, Math.floor(p / 3))) open++;
+          continue;
+        }
         if (seen.has(nodeKey(m))) continue;
         seen.add(nodeKey(m));
         queue.push(m);
@@ -244,7 +283,7 @@ export class MapIndex {
   private readonly cities = new Map<number, Set<number>>();
 
   constructor(readonly map: TownsMap) {
-    this.grid = new Grid(map.tiles);
+    this.grid = new Grid(map.tiles, undefined, map.effects);
     const on = new Set(map.pieces.map(nodeKey));
     map.tiles.forEach((t, tile) =>
       townsTile(t.kind).segments.forEach((s, seg) => {
@@ -264,15 +303,26 @@ export class MapIndex {
     const out: number[] = [];
     for (const port of s.ports) {
       const p = townsTurnPort(port, placed.rot);
-      const [dx, dy] = TOWNS_STEP[Math.floor(p / 3)]!;
-      const next = this.grid.at(placed.x + dx, placed.y + dy);
+      const side = Math.floor(p / 3);
+      const [dx, dy] = TOWNS_STEP[side]!;
+      let next = this.grid.at(placed.x + dx, placed.y + dy);
       if (next === undefined) continue;
+      // A road carries on across a bridge to the tile beyond.
+      if (s.type === "road" && p % 3 === 1 && this.grid.bridgeAxis(next) === side % 2) {
+        next = this.grid.beyond(next, side);
+        if (next === undefined) continue;
+      }
       const theirs = this.grid.owner(next, townsFacingPort(p));
       if (theirs < 0 || this.grid.segment({ tile: next, seg: theirs }).type !== s.type) continue;
       const id = this.ids.get(nodeKey({ tile: next, seg: theirs }));
       if (id !== undefined && !out.includes(id)) out.push(id);
     }
     return out;
+  }
+
+  /** The feature a segment on the map is part of. */
+  featureOf(n: Node): number | undefined {
+    return this.ids.get(nodeKey(n));
   }
 
   /** Whether anyone stands on what a segment of a tile laid so would join. */
@@ -308,7 +358,7 @@ export function fitsAnywhere(map: TownsMap, kind: TownsKind, grid: Grid = new Gr
  */
 export function townsOptions(map: TownsMap, kind: TownsKind, hand: Hand = { followers: TOWNS.followers, abbot: true }, index?: MapIndex): TownsOption[] {
   let ix = index;
-  const grid = ix?.grid ?? new Grid(map.tiles);
+  const grid = ix?.grid ?? new Grid(map.tiles, undefined, map.effects);
   const out: TownsOption[] = [];
   for (const [x, y] of frontier(grid))
     for (let rot = 0; rot < 4; rot++) {
@@ -329,7 +379,7 @@ export function townsOptions(map: TownsMap, kind: TownsKind, hand: Hand = { foll
 /* ------------------------------------------------------------------ scoring */
 
 /** The players with the most followers on a feature (all of them when they tie). */
-function majority(pieces: readonly TownsPiece[], nodes: readonly Node[]): PlayerId[] {
+export function majority(pieces: readonly TownsPiece[], nodes: readonly Node[]): PlayerId[] {
   const counts = new Map<PlayerId, number>();
   for (const n of nodes) {
     const p = pieceOn(pieces, n);
@@ -363,8 +413,11 @@ const lift = (map: TownsMap, nodes: readonly Node[]): void => {
  * what that finished: roads and cities the tile is part of, and monasteries and gardens it surrounded. Their
  * pieces go home. Returns what scored, in order.
  */
-export function layTile(map: TownsMap, player: PlayerId, placed: TownsPlaced, move: TownsMove, before?: Grid): TownsScore[] {
-  let grid = before && before.tiles === map.tiles ? before : new Grid(map.tiles);
+/** A score, and the segments of what scored (for remembering who built it). */
+export type Scored = TownsScore & { nodes?: Node[] };
+
+export function layTile(map: TownsMap, player: PlayerId, placed: TownsPlaced, move: TownsMove, before?: Grid): Scored[] {
+  let grid = before && before.tiles === map.tiles && before.effects === map.effects ? before : new Grid(map.tiles, undefined, map.effects);
   if (townsTile(placed.kind).river) {
     const inSide = [0, 1, 2, 3].find((side) => {
       const [dx, dy] = TOWNS_STEP[side]!;
@@ -376,7 +429,7 @@ export function layTile(map: TownsMap, player: PlayerId, placed: TownsPlaced, mo
   grid = grid.with(placed);
   map.tiles = grid.tiles as TownsPlaced[];
   const tile = map.tiles.length - 1;
-  const scores: TownsScore[] = [];
+  const scores: Scored[] = [];
   if (move.kind === "follower" || move.kind === "abbot") map.pieces = [...map.pieces, { player, kind: move.kind, tile, seg: move.seg }];
   if (move.kind === "recall") {
     const abbot = map.pieces.find((p) => p.player === player && p.kind === "abbot");
@@ -396,16 +449,25 @@ export function layTile(map: TownsMap, player: PlayerId, placed: TownsPlaced, mo
     if (!f.done) return;
     const players = majority(map.pieces, f.nodes);
     if (players.length === 0) return;
-    scores.push({ feature: f.type, players, points: featurePoints(f), tiles: f.tiles, done: true });
+    scores.push({ feature: f.type, players, points: featurePoints(f), tiles: f.tiles, done: true, nodes: f.nodes });
     lift(map, f.nodes);
   });
+  // Roads and cities next to it that a side which didn't match closed (laid with a mason or saboteur).
+  for (let side = 0; side < 4; side++) {
+    const next = grid.beyond(tile, side);
+    if (next === undefined) continue;
+    const seg = grid.owner(next, townsFacingPort(side * 3 + 1));
+    if (seg < 0 || seen.has(nodeKey({ tile: next, seg }))) continue;
+    const sc = scoreIfDone(map, grid, { tile: next, seg }, seen);
+    if (sc) scores.push(sc);
+  }
   // Monasteries and gardens this tile surrounded (its own included).
   for (const p of [...map.pieces]) {
     const t = map.tiles[p.tile]!;
     if (Math.abs(t.x - placed.x) > 1 || Math.abs(t.y - placed.y) > 1) continue;
     const type = grid.segment(p).type;
     if ((type !== "monastery" && type !== "garden") || grid.around(p.tile) < 8) continue;
-    scores.push({ feature: type, players: [p.player], points: TOWNS.points.cloister, tiles: 9, done: true });
+    scores.push({ feature: type, players: [p.player], points: TOWNS.points.cloister, tiles: 9, done: true, nodes: [{ tile: p.tile, seg: p.seg }] });
     lift(map, [p]);
   }
   return scores;
@@ -417,7 +479,7 @@ export function layTile(map: TownsMap, player: PlayerId, placed: TownsPlaced, mo
  * for each finished city they touch, for whoever has the most farmers there.
  */
 export function endScores(map: TownsMap): TownsScore[] {
-  const grid = new Grid(map.tiles);
+  const grid = new Grid(map.tiles, undefined, map.effects);
   const out: TownsScore[] = [];
   const seen = new Set<string>();
   // Fields last, as the board game counts them.
@@ -440,4 +502,158 @@ export function endScores(map: TownsMap): TownsScore[] {
     } else out.push({ feature: f.type, players, points: featurePoints(f), tiles: f.tiles, done: f.done });
   }
   return out;
+}
+
+/**
+ * Who holds what on the map: every road, city and field with pieces on it, with the players who have the most
+ * there, and every monastery or garden with a piece on it.
+ */
+export function holdings(index: MapIndex): { players: PlayerId[]; nodes: Node[] }[] {
+  const out: { players: PlayerId[]; nodes: Node[] }[] = [];
+  const pieces = index.map.pieces;
+  const done = new Set<number>();
+  for (const p of pieces) {
+    const type = index.grid.segment(p).type;
+    if (type === "monastery" || type === "garden") {
+      out.push({ players: [p.player], nodes: [{ tile: p.tile, seg: p.seg }] });
+      continue;
+    }
+    const id = index.featureOf(p);
+    if (id === undefined || done.has(id)) continue;
+    done.add(id);
+    const f = index.features[id]!;
+    out.push({ players: majority(pieces, f.nodes), nodes: f.nodes });
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------ power pieces */
+
+/** Scores a road or city if it is finished and anyone stands on it, sending its pieces home. */
+function scoreIfDone(map: TownsMap, grid: Grid, n: Node, seen?: Set<string>): Scored | null {
+  const type = grid.segment(n).type;
+  if (type !== "road" && type !== "city") return null;
+  const f = grid.feature(n);
+  for (const m of f.nodes) seen?.add(nodeKey(m));
+  if (!f.done) return null;
+  const players = majority(map.pieces, f.nodes);
+  if (players.length === 0) return null;
+  lift(map, f.nodes);
+  return { feature: f.type, players, points: featurePoints(f), tiles: f.tiles, done: true, nodes: f.nodes };
+}
+
+/** Whether a mason or saboteur can lay a tile in a cell: empty and next to the map. River tiles must follow the river. */
+export function fitsLoose(grid: Grid, kind: TownsKind, x: number, y: number): boolean {
+  if (townsTile(kind).river || grid.at(x, y) !== undefined) return false;
+  return TOWNS_STEP.some(([dx, dy]) => grid.at(x + dx!, y + dy!) !== undefined);
+}
+
+/** The cities whose walls a saboteur would breach by laying a tile so: each city side a side of it that isn't a city meets. */
+export function sabotageSeams(grid: Grid, effects: TownsEffects | undefined, placed: TownsPlaced): { tile: number; side: number }[] {
+  const out: { tile: number; side: number }[] = [];
+  const guarded = (n: Node): boolean => {
+    const towers = effects?.towers ?? [];
+    if (towers.length === 0) return false;
+    const f = grid.feature(n);
+    return towers.some((t) => f.nodes.some((m) => m.tile === t.tile && m.seg === t.seg));
+  };
+  for (let side = 0; side < 4; side++) {
+    const [dx, dy] = TOWNS_STEP[side]!;
+    const next = grid.at(placed.x + dx, placed.y + dy);
+    if (next === undefined) continue;
+    const theirs = grid.tiles[next]!;
+    const theirSide = (side + 2) % 4;
+    if (townsSide(theirs.kind, theirs.rot, theirSide) !== "city" || townsSide(placed.kind, placed.rot, side) === "city") continue;
+    if (grid.breached(next, theirSide)) continue;
+    if (guarded({ tile: next, seg: grid.owner(next, theirSide * 3 + 1) })) continue;
+    out.push({ tile: next, side: theirSide });
+  }
+  return out;
+}
+
+/**
+ * Every place a mason (or a saboteur) could lay a tile: any empty cell next to the map, turned any way, with the
+ * pieces that could go on it. A saboteur's places are those where it breaches at least one city wall.
+ */
+export function looseOptions(map: TownsMap, kind: TownsKind, hand: Hand, power: "mason" | "saboteur", index: MapIndex = new MapIndex(map)): TownsOption[] {
+  const grid = index.grid;
+  const out: TownsOption[] = [];
+  for (const [x, y] of frontier(grid))
+    for (let rot = 0; rot < 4; rot++) {
+      if (!fitsLoose(grid, kind, x, y)) continue;
+      const placed = { x, y, kind, rot };
+      if (power === "saboteur" && sabotageSeams(grid, map.effects, placed).length === 0) continue;
+      const follower: number[] = [];
+      const abbot: number[] = [];
+      townsTile(kind).segments.forEach((s, seg) => {
+        if (s.type === "garden" || s.type === "monastery") {
+          if (hand.abbot) abbot.push(seg);
+          if (s.type === "monastery" && hand.followers > 0) follower.push(seg);
+        } else if (hand.followers > 0 && !index.occupied(placed, seg)) follower.push(seg);
+      });
+      out.push({ x, y, rot, follower, abbot });
+    }
+  return out;
+}
+
+/**
+ * Tiles a bridge could go on: a tile whose two opposite sides are both field, with a road running up to each of
+ * those sides from the tiles beyond. The bridge carries the road across, joining the two.
+ */
+export function bridgeSpots(map: TownsMap, index: MapIndex = new MapIndex(map)): { tile: number; axis: number }[] {
+  const grid = index.grid;
+  const out: { tile: number; axis: number }[] = [];
+  map.tiles.forEach((_, tile) => {
+    if (grid.bridgeAxis(tile) !== undefined) return;
+    for (const axis of [0, 1]) {
+      const ok = [axis, axis + 2].every((side) => {
+        const mine = grid.owner(tile, side * 3 + 1);
+        if (mine < 0 || grid.segment({ tile, seg: mine }).type !== "field") return false;
+        const next = grid.beyond(tile, side);
+        if (next === undefined) return false;
+        const theirs = grid.owner(next, townsFacingPort(side * 3 + 1));
+        return theirs >= 0 && grid.segment({ tile: next, seg: theirs }).type === "road";
+      });
+      if (ok) out.push({ tile, axis });
+    }
+  });
+  return out;
+}
+
+/** Cities a player could put a watchtower on: unfinished ones they hold (alone or tied), without one already. Each as the segment their follower stands on. */
+export function towerSpots(map: TownsMap, player: PlayerId, index: MapIndex = new MapIndex(map)): Node[] {
+  const towers = map.effects?.towers ?? [];
+  const out: Node[] = [];
+  for (const h of holdings(index)) {
+    if (!h.players.includes(player)) continue;
+    const first = h.nodes[0]!;
+    if (index.grid.segment(first).type !== "city") continue;
+    const id = index.featureOf(first);
+    if (id === undefined || index.features[id]!.done) continue;
+    if (towers.some((t) => h.nodes.some((n) => n.tile === t.tile && n.seg === t.seg))) continue;
+    const mine = map.pieces.find((p) => p.player === player && h.nodes.some((n) => n.tile === p.tile && n.seg === p.seg));
+    out.push(mine ? { tile: mine.tile, seg: mine.seg } : first);
+  }
+  return out;
+}
+
+/** A mason repairs a breach: the city's wall is whole again, and the city scores if that finished it. */
+export function repairBreach(map: TownsMap, breach: number): Scored[] {
+  const b = map.effects?.breaches[breach];
+  if (!map.effects || !b) return [];
+  map.effects = { ...map.effects, breaches: map.effects.breaches.filter((_, i) => i !== breach) };
+  const grid = new Grid(map.tiles, undefined, map.effects);
+  const sc = scoreIfDone(map, grid, { tile: b.tile, seg: grid.owner(b.tile, b.side * 3 + 1) });
+  return sc ? [sc] : [];
+}
+
+/** A bridge goes on a tile: the roads either side join, and score if that finished them. */
+export function buildBridge(map: TownsMap, player: PlayerId, tile: number, axis: number): Scored[] {
+  const effects = map.effects ?? { breaches: [], bridges: [], towers: [] };
+  map.effects = { ...effects, bridges: [...effects.bridges, { tile, axis, player }] };
+  const grid = new Grid(map.tiles, undefined, map.effects);
+  const next = grid.beyond(tile, axis);
+  if (next === undefined) return [];
+  const sc = scoreIfDone(map, grid, { tile: next, seg: grid.owner(next, townsFacingPort(axis * 3 + 1)) });
+  return sc ? [sc] : [];
 }

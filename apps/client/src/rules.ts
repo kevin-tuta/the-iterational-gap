@@ -976,6 +976,21 @@ export const RULES: readonly Rule[] = [
   },
   {
     game: "towns",
+    id: "towns-powers",
+    title: "Power pieces",
+    text: [
+      "With power pieces on, everyone starts with a mason. Whenever you score a finished city with a pennant in it, you earn one more power, picked at random. You can use one power with each tile you lay; tap it in the bar above your tiles to get it ready, and tap it again to put it away.",
+      "Mason: lay your tile in any empty square next to the map, even where its sides don't match. A side that doesn't match closes whatever runs into it: a road ends there, and a city gets a new wall, so it can be finished. A mason can instead mend a wall a saboteur broke (Repair), and the city scores if that finishes it.",
+      "Saboteur: lay your tile anywhere next to a city with a side that isn't city. That city's wall breaks: it can't be finished until someone mends it with a mason, so for now it only scores the smaller points at the end. A city with a watchtower can't be broken.",
+      "Bridge: put a bridge on a tile already on the map whose two opposite sides are fields, with a road running up to each of them. The bridge carries the road across, making the two roads one; it scores if that finishes it. Then lay your tile as usual.",
+      "Watchtower: put it on a city you hold (you have the most followers there, or are tied for it). No saboteur can break that city's walls. Then lay your tile as usual.",
+    ],
+    option: "Power pieces are a mode, off unless the players turn them on",
+    house: "Power pieces are our own variant.",
+    words: "power powers mason saboteur bridge watchtower breach wall repair mend anywhere mismatch",
+  },
+  {
+    game: "towns",
     id: "towns-hand",
     title: "A hand of tiles",
     text: [
@@ -1004,10 +1019,14 @@ export const RULES: readonly Rule[] = [
   {
     game: "towns",
     id: "towns-art",
-    title: "The tile art",
-    text: ["The host picks how the tiles are drawn: Classic (flat, bold shapes), Children's scribbles (crayon on paper) or a Da Vinci sketchbook (ink on parchment). The rules are the same in every style, and each player keeps their colour."],
+    title: "The tile art and colours",
+    text: [
+      "The host picks how the tiles are drawn: a Painted countryside (mown fields, trees, stone walls and red roofs), an Aerial patchwork (the land from high above: crop fields, hedgerows and rooftops) or Children's scribbles (crayon on paper). The rules are the same in every style.",
+      "Whatever someone holds is shaded in their colour: the roofs and walls of a city (with flags on its walls), the surface of a road, a field (with a fence along its edges) and the ground round a monastery or garden. When two or more players tie, it is striped in all their colours. Finished cities and roads keep the colour of whoever scored them.",
+      "Each player's latest tile glows in their colour until they lay their next one.",
+    ],
     option: "The tile art is a mode",
-    words: "theme style look art classic scribbles da vinci sketchbook",
+    words: "theme style look art painted aerial scribbles colour shading glow latest held owner",
   },
   {
     game: "towns",

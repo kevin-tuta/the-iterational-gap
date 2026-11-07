@@ -224,6 +224,8 @@ export interface HarvestView {
 export interface TownsView {
   state: Body<"townsState"> | null;
   results: Body<"townsResults"> | null;
+  /** Where a tile could go with a mason or saboteur, when this phone asked. */
+  powerOptions?: Body<"townsPowerOptions"> | null;
 }
 
 const emptyPatch = (): PatchView => ({ prompts: null, turn: null, edges: {}, sheet: null, squares: {}, voting: null, score: null, results: null });
@@ -458,9 +460,11 @@ function applyMessage(state: RoomView, m: ServerMessage): RoomView {
     case "harvestBoard":
       return { ...state, harvest: { board: m } };
     case "townsState":
-      return { ...state, towns: { state: m, results: null } };
+      return { ...state, towns: { state: m, results: null, powerOptions: state.towns?.powerOptions?.turn === m.turn ? state.towns.powerOptions : null } };
     case "townsResults":
       return { ...state, towns: { state: state.towns?.state ?? null, results: m } };
+    case "townsPowerOptions":
+      return { ...state, towns: { state: state.towns?.state ?? null, results: state.towns?.results ?? null, powerOptions: m } };
     case "dialRound":
       return { ...state, dial: { ...emptyDial(), round: m } };
     case "dialReveal":

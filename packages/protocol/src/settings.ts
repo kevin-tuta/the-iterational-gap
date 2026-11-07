@@ -113,6 +113,8 @@ export const SettingsSchema = z.object({
   /** Tile Towns: how many sets of the base tiles (followers grow with it, more slowly), and whether each player holds a hand of tiles to choose from. */
   townsScale: z.number().int().refine((n) => (TOWNS.scales as readonly number[]).includes(n)),
   townsHand: z.boolean(),
+  /** Tile Towns: power pieces (mason, bridge, saboteur, watchtower). */
+  townsPowers: z.boolean(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export type PromptSource = Settings["promptSource"];
@@ -174,9 +176,10 @@ export const DEFAULT_SETTINGS: Settings = {
   shadeSecond: true,
   harvestLayout: "random",
   townsRiver: true,
-  townsTheme: "classic",
+  townsTheme: "painted",
   townsScale: 1,
   townsHand: false,
+  townsPowers: false,
 };
 
 /** Steps in each story (the opening prompt, then a drawing and a guess per generation). */

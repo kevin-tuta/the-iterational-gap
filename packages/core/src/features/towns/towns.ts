@@ -1,5 +1,5 @@
-import { DEFAULT_SETTINGS, TOWNS, TOWNS_BASE, TOWNS_RIVER, townsFollowers, townsTile, type PlayerId, type ScoreLine, type ServerMessageBody, type TownsFeature, type TownsKind, type TownsOption, type TownsScore } from "@dtg/protocol";
-import { Grid, MapIndex, endScores, fitsAnywhere, handOf, layTile, townsOptions, type TownsMap } from "../../lib/towns/rules.js";
+import { DEFAULT_SETTINGS, TOWNS, TOWNS_BASE, TOWNS_RIVER, townsFollowers, townsTile, type PlayerId, type ScoreLine, type ServerMessageBody, type TownsFeature, type TownsClaim, type TownsEvent, type TownsKind, type TownsOption, type TownsPower, type TownsScore, emptyTownsEffects, townsNode } from "@dtg/protocol";
+import { Grid, MapIndex, bridgeSpots, buildBridge, endScores, fitsAnywhere, handOf, holdings, layTile, looseOptions, repairBreach, sabotageSeams, towerSpots, townsOptions, type Scored, type TownsMap } from "../../lib/towns/rules.js";
 import type { Ctx, Feature } from "../../shared/context.js";
 import { shuffle } from "../../shared/rng.js";
 import type { TownsState } from "../../shared/types.js";
@@ -15,6 +15,10 @@ import { playingPlayers, setPhase } from "../../shared/view.js";
  * The host can play with more sets of the base tiles (followers grow with them, more slowly), and with hands:
  * once the river is laid each player holds a few tiles, plays one a turn and draws back up. A held tile that
  * fits nowhere is swapped at the start of its owner's turn. When the pile is empty the hands are played out.
+ *
+ * With power pieces, everyone starts with a mason and earns a random power for each city with a pennant they help
+ * finish. One power can go with each tile: a mason or saboteur lays it anywhere next to the map, a mason can
+ * instead repair a breach, a bridge goes on a tile already laid and a watchtower on a city the player holds.
  */
 export const towns: Feature = {
   name: "towns",
@@ -30,25 +34,63 @@ export const towns: Feature = {
       if (!kind || (held && !held.includes(kind))) return ctx.error(from.conn, "badMessage", "That tile isn't in your hand");
       const map = mapOf(g);
       const hand = handOf(map, player, followersOf(g));
-      const option = townsOptions(map, kind, hand).find((o) => o.x === msg.x && o.y === msg.y && o.rot === msg.rot);
+      const use = msg.power;
+      const spend: TownsPower | null = use ? (use.kind === "repair" ? "mason" : use.kind) : null;
+      if (spend && (!g.powers || (g.powers[player]?.[spend] ?? 0) < 1)) return ctx.error(from.conn, "badMessage", "You don't have that power");
+      const loose = use?.kind === "mason" || use?.kind === "saboteur" ? use.kind : null;
+      const index = new MapIndex(map);
+      const option = (loose ? looseOptions(map, kind, hand, loose, index) : townsOptions(map, kind, hand, index)).find((o) => o.x === msg.x && o.y === msg.y && o.rot === msg.rot);
       if (!option) return ctx.error(from.conn, "badMessage", "The tile doesn't fit there");
+      if (use?.kind === "repair" && !map.effects?.breaches[use.breach]) return ctx.error(from.conn, "badMessage", "There's no breach there");
+      if (use?.kind === "bridge" && !bridgeSpots(map, index).some((b) => b.tile === use.tile && b.axis === use.axis)) return ctx.error(from.conn, "badMessage", "A bridge can't go there");
+      if (use?.kind === "watchtower" && !towerSpots(map, player, index).some((n) => n.tile === use.tile && n.seg === use.seg)) return ctx.error(from.conn, "badMessage", "A watchtower can't go there");
       const m = msg.move;
       if (m.kind === "follower" && !option.follower.includes(m.seg)) return ctx.error(from.conn, "badMessage", "A follower can't go there");
       if (m.kind === "abbot" && !option.abbot.includes(m.seg)) return ctx.error(from.conn, "badMessage", "The abbot can't go there");
       if (m.kind === "recall" && hand.abbot) return ctx.error(from.conn, "badMessage", "Your abbot isn't on the map");
-      const scores = layTile(map, player, { x: msg.x, y: msg.y, kind, rot: msg.rot }, m);
+      const placed = { x: msg.x, y: msg.y, kind, rot: msg.rot };
+      // A saboteur breaks the walls before the tile goes down, so the cities it meets stay open.
+      if (use?.kind === "saboteur") {
+        const seams = sabotageSeams(index.grid, map.effects, placed);
+        const effects = map.effects ?? emptyTownsEffects();
+        map.effects = { ...effects, breaches: [...effects.breaches, ...seams.map((b) => ({ ...b, player }))] };
+      }
+      const scored = layTile(map, player, placed, m);
+      if (use?.kind === "repair") scored.push(...repairBreach(map, use.breach));
+      if (use?.kind === "bridge") scored.push(...buildBridge(map, player, use.tile, use.axis));
+      if (use?.kind === "watchtower") {
+        const effects = map.effects ?? emptyTownsEffects();
+        map.effects = { ...effects, towers: [...effects.towers, { tile: use.tile, seg: use.seg, player }] };
+      }
+      if (spend && g.powers?.[player]) g.powers[player][spend]--;
+      if (map.effects) g.effects = map.effects;
       if (held) {
         held.splice(held.indexOf(kind), 1);
         if (g.stack.length > 0) held.push(g.stack.shift()!);
       }
       g.tiles = map.tiles;
+      (g.latest ??= {})[player] = map.tiles.length - 1;
       g.pieces = map.pieces;
       g.bend = map.bend;
-      award(g, scores);
+      const earned: NonNullable<TownsEvent["earned"]> = [];
+      const scores = award(g, scored, ctx, earned);
       g.turn++;
       g.seat = (g.seat + 1) % g.order.length;
       g.tile = null;
-      nextTurn(ctx, g, player, scores);
+      nextTurn(ctx, g, player, scores, { used: use?.kind, earned });
+    },
+
+    /** Where a tile could go with a mason or saboteur: worked out when asked, as there can be a great many. */
+    townsPowerAsk(ctx, from, msg) {
+      const g = ctx.state.towns;
+      const player = from.player?.id;
+      if (!g || ctx.state.phase !== "townsTurn" || msg.turn !== g.turn || player !== current(g)) return ctx.error(from.conn, "wrongPhase", "It isn't your turn");
+      if ((g.powers?.[player]?.[msg.power] ?? 0) < 1) return ctx.error(from.conn, "badMessage", "You don't have that power");
+      const held = g.hands ? (g.hands[player] ?? []) : null;
+      if (held ? !held.includes(msg.kind) : g.tile !== msg.kind) return ctx.error(from.conn, "badMessage", "That isn't your tile");
+      const map = mapOf(g);
+      const options = looseOptions(map, msg.kind, handOf(map, player, followersOf(g)), msg.power);
+      ctx.send(from.conn, { type: "townsPowerOptions", turn: g.turn, kind: msg.kind, power: msg.power, options });
     },
   },
 
@@ -81,6 +123,8 @@ export const towns: Feature = {
         followers: townsFollowers(scale),
         handMode: st.townsHand,
         hands: null,
+        powers: st.townsPowers ? Object.fromEntries(order.map((p) => [p, startPowers()])) : null,
+        effects: st.townsPowers ? emptyTownsEffects() : undefined,
         tiles: [{ x: 0, y: 0, kind: first, rot: 0 }],
         pieces: [],
         bend: null,
@@ -145,15 +189,36 @@ const ready = (g: TownsState): boolean => g.tile !== null || (g.hands != null &&
 /** Followers each player has (rooms saved before the setting had the base game's). */
 const followersOf = (g: TownsState): number => g.followers ?? TOWNS.followers;
 
-const mapOf = (g: TownsState): TownsMap => ({ tiles: g.tiles, pieces: g.pieces, bend: g.bend });
+const mapOf = (g: TownsState): TownsMap => ({ tiles: g.tiles, pieces: g.pieces, bend: g.bend, ...(g.effects ? { effects: g.effects } : {}) });
 
-/** Adds what scored to the scores (everyone tied for the most pieces scores in full). */
-function award(g: TownsState, scores: readonly TownsScore[]): void {
+/** The power pieces a player starts with. */
+function startPowers(): Record<TownsPower, number> {
+  const out = { mason: 0, bridge: 0, saboteur: 0, watchtower: 0 };
+  for (const p of TOWNS.startPowers) out[p]++;
+  return out;
+}
+
+/**
+ * Adds what scored to the scores (everyone tied for the most pieces scores in full), and remembers who built what was
+ * finished. With power pieces, everyone who scores a finished city with a pennant earns a random power.
+ */
+function award(g: TownsState, scored: readonly Scored[], ctx?: Ctx, earned?: NonNullable<TownsEvent["earned"]>): TownsScore[] {
+  const scores = scored.map(({ nodes, ...sc }) => {
+    if (sc.done && nodes && sc.players.length > 0) (g.built ??= []).push({ players: sc.players, nodes: nodes.map((n) => townsNode(n.tile, n.seg)) });
+    return sc;
+  });
   for (const sc of scores)
     for (const p of sc.players) {
       g.scores[p] = (g.scores[p] ?? 0) + sc.points;
       (g.tally[p] ??= emptyTally())[sc.feature] += sc.points;
+      const pennants = sc.feature === "city" && sc.done ? (sc.points - sc.tiles * TOWNS.points.city) / TOWNS.points.pennant : 0;
+      if (pennants > 0 && ctx && g.powers?.[p]) {
+        const power = TOWNS.powers[Math.floor(ctx.rng.next() * TOWNS.powers.length)]!;
+        g.powers[p][power]++;
+        earned?.push({ player: p, power });
+      }
     }
+  return scores;
 }
 
 /**
@@ -162,7 +227,7 @@ function award(g: TownsState, scores: readonly TownsScore[]): void {
  * the pile empty they are just put away), passing over a player with no tiles left. With no tile to lay anywhere,
  * the game ends.
  */
-function nextTurn(ctx: Ctx, g: TownsState, by: PlayerId | null, scores: TownsScore[]): void {
+function nextTurn(ctx: Ctx, g: TownsState, by: PlayerId | null, scores: TownsScore[], powers: Pick<TownsEvent, "used" | "earned"> = {}): void {
   const discarded: TownsKind[] = [];
   const map = mapOf(g);
   const grid = new Grid(map.tiles);
@@ -196,7 +261,10 @@ function nextTurn(ctx: Ctx, g: TownsState, by: PlayerId | null, scores: TownsSco
       g.seat = (g.seat + 1) % g.order.length;
     }
   }
-  if (scores.length > 0 || discarded.length > 0) g.last = { id: ++g.events, player: by ?? current(g), scores, discarded };
+  const used = powers.used;
+  const earned = powers.earned?.length ? powers.earned : undefined;
+  if (scores.length > 0 || discarded.length > 0 || used || earned)
+    g.last = { id: ++g.events, player: by ?? current(g), scores, discarded, ...(used ? { used } : {}), ...(earned ? { earned } : {}) };
   if (!ready(g)) return finish(ctx, g);
   sendState(ctx);
 }
@@ -236,9 +304,27 @@ function stateMessage(g: TownsState, viewer: PlayerId | null, options: Map<Towns
     left: g.stack.length,
     board: g.tiles,
     pieces: g.pieces,
-    seats: g.order.map((p) => ({ player: p, points: g.scores[p] ?? 0, ...handOf(map, p, followersOf(g)), ...(g.hands ? { held: g.hands[p]?.length ?? 0 } : {}) })),
+    seats: g.order.map((p) => ({
+      player: p,
+      points: g.scores[p] ?? 0,
+      ...handOf(map, p, followersOf(g)),
+      ...(g.hands ? { held: g.hands[p]?.length ?? 0 } : {}),
+      ...(g.powers?.[p] ? { powers: g.powers[p] } : {}),
+    })),
     last: g.last,
+    claims: claimsOf(g, index),
+    latest: Object.fromEntries(Object.entries(g.latest ?? {}).filter(([p]) => g.order.includes(p))),
+    ...(g.effects ? { effects: g.effects } : {}),
+    // Where the player whose turn it is could put a bridge or a watchtower, if they have one.
+    ...(viewer === who && (g.powers?.[who]?.bridge ?? 0) > 0 ? { bridgeSpots: bridgeSpots(map, index) } : {}),
+    ...(viewer === who && (g.powers?.[who]?.watchtower ?? 0) > 0 ? { towerSpots: towerSpots(map, who, index) } : {}),
   };
+}
+
+/** Who holds what on the map, and who built what was finished, for shading it. */
+function claimsOf(g: TownsState, index: MapIndex): TownsClaim[] {
+  const held: TownsClaim[] = holdings(index).map((h) => ({ players: h.players, nodes: h.nodes.map((n) => townsNode(n.tile, n.seg)) }));
+  return [...held, ...(g.built ?? []).map((b) => ({ ...b, built: true }))];
 }
 
 const resultsMessage = (g: TownsState): ServerMessageBody => ({
@@ -251,6 +337,8 @@ const resultsMessage = (g: TownsState): ServerMessageBody => ({
   tally: Object.entries(g.tally).map(([player, t]) => ({ player, ...t })),
   scores: scoreLines(g),
   last: g.last,
+  claims: claimsOf(g, new MapIndex(mapOf(g))),
+  ...(g.effects ? { effects: g.effects } : {}),
 });
 
 /** Sends everyone the turn, each player with their own hand (the places tiles fit are worked out once). */

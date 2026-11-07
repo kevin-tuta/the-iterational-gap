@@ -299,3 +299,108 @@ describe("more tiles and hands", () => {
     expect(g(h).hands![h.ids.get(leaver)!]).toBeUndefined();
   });
 });
+
+describe("shading the map", () => {
+  it("sends who holds what, who built what was finished, and everyone's latest tile", () => {
+    const h = game({ townsRiver: false });
+    const me = turnName(h);
+    const id = h.ids.get(me)!;
+    // The first player closes the start tile's city with a city edge above it and a follower in it.
+    g(h).tile = "E";
+    h.send(me, { type: "townsPlace", turn: 0, x: 0, y: -1, rot: 2, move: { kind: "follower", seg: 0 } });
+    const s = state(h);
+    expect(s.latest).toEqual({ [id]: 1 });
+    expect(s.claims).toContainEqual({ players: [id], nodes: [16 + 0, 0], built: true });
+    // The other player puts a follower on the road: they hold it now.
+    const other = turnName(h);
+    const o = state(h, other).options.find((x) => x.follower.length > 0)!;
+    h.send(other, { type: "townsPlace", turn: 1, x: o.x, y: o.y, rot: o.rot, move: { kind: "follower", seg: o.follower[0]! } });
+    const after = state(h);
+    expect(Object.keys(after.latest!)).toHaveLength(2);
+    expect(after.claims!.some((c) => !c.built && c.players.includes(h.ids.get(other)!))).toBe(true);
+  });
+});
+
+describe("power pieces", () => {
+  const powersOf = (h: Harness, n: string) => state(h, n).seats.find((s) => s.player === h.ids.get(n))!.powers!;
+
+  it("starts everyone with a mason, and answers where a tile could go with it", () => {
+    const h = game({ townsRiver: false, townsPowers: true });
+    expect(state(h).seats.map((s) => s.powers)).toEqual([
+      { mason: 1, bridge: 0, saboteur: 0, watchtower: 0 },
+      { mason: 1, bridge: 0, saboteur: 0, watchtower: 0 },
+    ]);
+    expect(state(h).effects).toEqual({ breaches: [], bridges: [], towers: [] });
+    const me = turnName(h);
+    h.send(me, { type: "townsPowerAsk", turn: 0, kind: g(h).tile!, power: "mason" });
+    const ans = h.last(me, "townsPowerOptions")!;
+    expect(ans.options.length).toBeGreaterThan(state(h, me).options.length);
+    h.send(me, { type: "townsPowerAsk", turn: 0, kind: g(h).tile!, power: "saboteur" });
+    expect(h.last(me, "error")).toMatchObject({ message: "You don't have that power" });
+    const other = TWO.find((n) => n !== me)!;
+    h.send(other, { type: "townsPowerAsk", turn: 0, kind: g(h).tile!, power: "mason" });
+    expect(h.last(other, "error")).toMatchObject({ code: "wrongPhase" });
+  });
+
+  it("lays a tile with a mason where it doesn't fit, closes a city with a pennant, and earns a power for it", () => {
+    const h = game({ townsRiver: false, townsPowers: true });
+    const me = turnName(h);
+    const id = h.ids.get(me)!;
+    // Monasteries west, north and east of the empty square above the start tile, and a follower in the start tile's city.
+    g(h).tiles.push({ x: -1, y: -1, kind: "B", rot: 0 }, { x: 0, y: -2, kind: "B", rot: 0 }, { x: 1, y: -1, kind: "B", rot: 0 });
+    g(h).pieces.push({ player: id, kind: "follower", tile: 0, seg: 0 });
+    g(h).tile = "Q";
+    // A city on three sides doesn't fit there without a mason.
+    h.send(me, { type: "townsPlace", turn: 0, x: 0, y: -1, rot: 2, move: { kind: "none" } });
+    expect(h.last(me, "error")).toMatchObject({ message: "The tile doesn't fit there" });
+    h.send(me, { type: "townsPlace", turn: 0, x: 0, y: -1, rot: 2, move: { kind: "none" }, power: { kind: "mason" } });
+    expect(g(h).turn).toBe(1);
+    expect(g(h).scores[id]).toBe(2 * 2 + 2);
+    expect(g(h).last).toMatchObject({ used: "mason", earned: [{ player: id }] });
+    const p = powersOf(h, me);
+    expect(p.mason + p.bridge + p.saboteur + p.watchtower).toBe(1);
+    // The mason is spent (unless the power earned was another one).
+    expect(g(h).powers![id]!.mason).toBe(g(h).last!.earned![0]!.power === "mason" ? 1 : 0);
+  });
+
+  it("breaches a city with a saboteur, guards one with a watchtower, and refuses powers you don't have", () => {
+    const h = game({ townsRiver: false, townsPowers: true });
+    const me = turnName(h);
+    const id = h.ids.get(me)!;
+    const other = TWO.find((n) => n !== me)!;
+    g(h).pieces.push({ player: h.ids.get(other)!, kind: "follower", tile: 0, seg: 0 });
+    g(h).tile = "B";
+    h.send(me, { type: "townsPlace", turn: 0, x: 0, y: -1, rot: 0, move: { kind: "none" }, power: { kind: "saboteur" } });
+    expect(h.last(me, "error")).toMatchObject({ message: "You don't have that power" });
+    g(h).powers![id]!.saboteur = 1;
+    h.send(me, { type: "townsPlace", turn: 0, x: 0, y: -1, rot: 0, move: { kind: "none" }, power: { kind: "saboteur" } });
+    expect(g(h).effects!.breaches).toEqual([{ tile: 0, side: 0, player: id }]);
+    expect(g(h).scores[h.ids.get(other)!] ?? 0).toBe(0);
+    expect(g(h).last).toMatchObject({ used: "saboteur" });
+    // The other player repairs it with their mason, and their city scores.
+    const o = state(h, other).options[0]!;
+    h.send(other, { type: "townsPlace", turn: 1, x: o.x, y: o.y, rot: o.rot, move: { kind: "none" }, power: { kind: "repair", breach: 0 } });
+    expect(h.last(other, "error")?.message ?? "").toBe("");
+    expect(g(h).effects!.breaches).toEqual([]);
+    expect(g(h).scores[h.ids.get(other)!]).toBe(2);
+  });
+
+  it("plays a whole game with bots using their powers, every move allowed", () => {
+    for (const seed of [3, 8]) {
+      const h = game({ townsPowers: true, townsScale: 2 }, ["a", "b", "c"], seed);
+      const rng = createRng(seed);
+      const used = new Set<string>();
+      for (let i = 0; i < 400 && h.state.phase === "townsTurn"; i++) {
+        const n = turnName(h);
+        const errors = h.messages(n, "error").length;
+        const msg = townsBotMove(h.state, h.state.players.find((p) => p.id === h.ids.get(n))!, rng) as Extract<ClientMessageBody, { type: "townsPlace" }>;
+        if (msg.power) used.add(msg.power.kind);
+        h.send(n, msg);
+        expect(h.messages(n, "error").length, JSON.stringify(h.last(n, "error"))).toBe(errors);
+      }
+      expect(h.state.phase).toBe("results");
+      expect(used.size).toBeGreaterThan(0);
+    }
+  });
+});
+

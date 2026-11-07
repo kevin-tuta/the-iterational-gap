@@ -1,4 +1,4 @@
-import type { Avatar, CodesClue, CodesEvent, CodesKind, CodesTeam, CodesTurn, Drawing, Emoji, GameId, GeoBox, LatLon, MapContinent, MapKind, MapLevel, MapTeamMode, MindEvent, ModeKey, ModeValue, Phase, PlayerId, ProbeEvent, Reaction, Settings, StepId, ThingsEvent, Tile, TileCell, TimelineCard, TimelineGuess, ShadeSquare, HarvestDev, HarvestEvent, HarvestHarbour, HarvestHex, HarvestOffer, HarvestResource, HarvestSize, HarvestStage, TownsEvent, TownsFeature, TownsKind, TownsPiece, TownsPlaced } from "@dtg/protocol";
+import type { Avatar, CodesClue, CodesEvent, CodesKind, CodesTeam, CodesTurn, Drawing, Emoji, GameId, GeoBox, LatLon, MapContinent, MapKind, MapLevel, MapTeamMode, MindEvent, ModeKey, ModeValue, Phase, PlayerId, ProbeEvent, Reaction, Settings, StepId, ThingsEvent, Tile, TileCell, TimelineCard, TimelineGuess, ShadeSquare, HarvestDev, HarvestEvent, HarvestHarbour, HarvestHex, HarvestOffer, HarvestResource, HarvestSize, HarvestStage, TownsEffects, TownsEvent, TownsFeature, TownsKind, TownsPiece, TownsPlaced, TownsPowers } from "@dtg/protocol";
 
 /**
  * The whole room state. Plain JSON (no Maps, Sets or classes) so an adapter can persist it
@@ -138,6 +138,13 @@ export interface TownsState {
   /** Playing with hands: whether, and each player's tiles once they are dealt (after the river). */
   handMode?: boolean;
   hands?: Record<PlayerId, TownsKind[]> | null;
+  /** Finished roads, cities, monasteries and gardens, and who scored them (nodes as `tile * 16 + seg`). */
+  built?: { players: PlayerId[]; nodes: number[] }[];
+  /** The last tile each player laid (an index into `tiles`). */
+  latest?: Record<PlayerId, number>;
+  /** Playing with power pieces: what each player has, and what powers have left on the map. */
+  powers?: Record<PlayerId, TownsPowers> | null;
+  effects?: TownsEffects;
   tiles: TownsPlaced[];
   pieces: TownsPiece[];
   /** The river's last bend (1 right, 3 left), or null. */

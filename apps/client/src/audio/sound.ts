@@ -11,7 +11,7 @@ import { playOrder, tracksOf, type Genre, type ListChoice, type Track } from "./
 
 export const THEMES = ["lofi", "classical", "jazz", "party"] as const;
 export type Theme = (typeof THEMES)[number];
-export type Sfx = "roundStart" | "tick" | "tock" | "tickUrgent" | "pop" | "buzz" | "step" | "drawing" | "unmask" | "match" | "results" | "bell";
+export type Sfx = "roundStart" | "tick" | "tock" | "tickUrgent" | "pop" | "buzz" | "step" | "drawing" | "unmask" | "match" | "results" | "bell" | "ding";
 
 interface Prefs {
   on: boolean;
@@ -507,6 +507,11 @@ export class SoundSystem {
         [[1, 0.26, 2.6], [2, 0.12, 1.8], [2.76, 0.09, 1.3], [5.4, 0.04, 0.7]].forEach(([ratio, gain, decay]) =>
           s.note(midi(76) * ratio!, t, 0.5, { type: "sine", gain: gain!, attack: 0.002, decay: decay! }),
         );
+        break;
+      // Your turn: a doorbell's two notes, bright enough to hear across a room.
+      case "ding":
+        [[1, 0.24, 1.4], [2, 0.08, 0.9], [3, 0.03, 0.5]].forEach(([ratio, gain, decay]) => s.note(midi(83) * ratio!, t, 0.4, { type: "sine", gain: gain!, attack: 0.003, decay: decay! }));
+        [[1, 0.24, 1.8], [2, 0.08, 1.1], [3, 0.03, 0.6]].forEach(([ratio, gain, decay]) => s.note(midi(79) * ratio!, t + 0.22, 0.5, { type: "sine", gain: gain!, attack: 0.003, decay: decay! }));
         break;
       case "results":
         [60, 64, 67, 72, 76, 79, 84].forEach((n, i) => s.note(midi(n), t + i * 0.08, 0.3, { type: "triangle", gain: 0.15, attack: 0.005, decay: 0.6 }));

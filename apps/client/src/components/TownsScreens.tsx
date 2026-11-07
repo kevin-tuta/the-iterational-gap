@@ -1,8 +1,8 @@
-import { useMemo, useRef, useState } from "react";
-import { DEFAULT_SETTINGS, TOWNS, townsTile, townsTurnPoint, type PlayerId, type ScoreLine, type TownsEvent, type TownsKind, type TownsMove, type TownsPlaced, type TownsScore, type TownsSeat, type TownsTheme } from "@dtg/protocol";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { DEFAULT_SETTINGS, TOWNS, townsTile, townsTurnPoint, type PlayerId, type ScoreLine, type TownsEvent, type TownsKind, type TownsMove, type TownsPowerUse, type TownsPlaced, type TownsScore, type TownsSeat, type TownsTheme } from "@dtg/protocol";
 import { hostOf, isHost, playerName, screenHosts, type RoomView, type TownsView } from "../room-state.js";
 import { S } from "../strings.js";
-import { TileCard, TownsMap, type MapControl, type Spot, type Target } from "../towns/TownsMap.js";
+import { PowerGlyph, TileCard, TownsMap, type MapControl, type Mark, type Spot, type Target } from "../towns/TownsMap.js";
 import { pieceUrl } from "../towns/art.js";
 import type { UseRoom } from "../use-room.js";
 import { PALETTE, swatchFor } from "./Avatar.js";
@@ -71,6 +71,8 @@ function segLabel(kind: TownsKind, rot: number, seg: number): string {
 function eventText(view: RoomView, e: TownsEvent | null, end = false): string | null {
   if (!e) return null;
   const lines = e.scores.map((sc) => scoreText(view, sc, end));
+  if (e.used) lines.unshift(S.towns.used(playerName(view, e.player), e.used));
+  for (const x of e.earned ?? []) lines.push(S.towns.earned(playerName(view, x.player), S.towns.powerNames[x.power].toLowerCase()));
   if (e.discarded.length > 0) lines.push(S.towns.discarded(e.discarded.length));
   return lines.length ? lines.join(" · ") : null;
 }
@@ -84,7 +86,7 @@ function scoreText(view: RoomView, sc: TownsScore, end: boolean): string {
 
 /** What a player has in hand: followers, the abbot, and tiles when playing with hands. */
 const piecesLine = (s: TownsSeat): string =>
-  [S.towns.followersLeft(s.followers), s.abbot ? S.towns.abbotIn : S.towns.abbotOut, ...(s.held !== undefined ? [S.towns.heldTiles(s.held)] : [])].join(" · ");
+  [S.towns.followersLeft(s.followers), s.abbot ? S.towns.abbotIn : S.towns.abbotOut, ...(s.held !== undefined ? [S.towns.heldTiles(s.held)] : []), ...(s.powers ? [S.towns.powersLine(s.powers)] : [])].join(" · ");
 
 /** A player's piece as a small picture, for the lists. */
 function PieceIcon({ theme, kind, colour, size }: { theme: TownsTheme; kind: "follower" | "abbot"; colour: string; size: number }) {
@@ -204,6 +206,37 @@ function HandStrip({ theme, hand, pick, onPick, size }: { theme: TownsTheme; han
   );
 }
 
+/** A power readied on a turn, with where it goes once picked (for those that go on the map). */
+type Arm =
+  | { kind: "mason" }
+  | { kind: "saboteur" }
+  | { kind: "repair"; breach: number | null }
+  | { kind: "bridge"; at: { tile: number; axis: number } | null }
+  | { kind: "watchtower"; at: { tile: number; seg: number } | null }
+  | null;
+
+/** Your power pieces, as buttons: tap one to ready it for this turn (tap again to put it away). */
+function PowerBar({ powers, breaches, arm, disabled, onPick }: { powers: NonNullable<TownsSeat["powers"]>; breaches: number; arm: string | null; disabled: boolean; onPick: (k: "mason" | "repair" | "saboteur" | "bridge" | "watchtower") => void }) {
+  const kinds = (["mason", "repair", "saboteur", "bridge", "watchtower"] as const).filter((k) => (k === "repair" ? powers.mason > 0 && breaches > 0 : powers[k] > 0));
+  if (kinds.length === 0) return null;
+  return (
+    <div className="tt-powers" role="group" aria-label={S.towns.powersTitle}>
+      {kinds.map((k) => {
+        const n = k === "repair" ? powers.mason : powers[k];
+        const name = S.towns.powerNames[k];
+        return (
+          <button key={k} type="button" className={`tt-power${arm === k ? " on" : ""}`} aria-pressed={arm === k} disabled={disabled} onClick={() => onPick(k)}>
+            <svg width="22" height="22" viewBox="-12 -12 24 24" aria-hidden="true">
+              <PowerGlyph kind={k} colour="currentColor" />
+            </svg>
+            {k === "repair" ? name : S.towns.powerCount(n, name)}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function TownsTurnScreen({ room, onLeave }: { room: UseRoom; onLeave: () => void }) {
   const st = room.view.towns?.state;
   if (!st) return <main className="page game" />;
@@ -219,7 +252,15 @@ function MyTurn({ room, st, onLeave }: { room: UseRoom; st: State; onLeave: () =
   const [pick, setPick] = useState<number | null>(null);
   const held = st.hand && pick !== null ? st.hand[pick] : undefined;
   const tile = st.hand ? held?.kind ?? null : st.tile;
-  const options = st.hand ? held?.options ?? [] : st.options;
+  // A power readied for this turn, and where it goes for those that go on the map.
+  const [arm, setArm] = useState<Arm>(null);
+  const loose = arm?.kind === "mason" || arm?.kind === "saboteur" ? arm.kind : null;
+  const asked = room.view.towns?.powerOptions;
+  const looseOptions = loose && asked && asked.turn === st.turn && asked.kind === tile && asked.power === loose ? asked.options : null;
+  useEffect(() => {
+    if (loose && tile) room.townsPowerAsk(st.turn, tile, loose);
+  }, [loose, tile, st.turn]);
+  const options = loose ? (looseOptions ?? []) : st.hand ? (held?.options ?? []) : st.options;
   const [rot, setRot] = useState(() => options[0]?.rot ?? 0);
   const [spot, setSpot] = useState<{ x: number; y: number } | null>(null);
   const [step, setStep] = useState<"place" | "piece">("place");
@@ -275,24 +316,103 @@ function MyTurn({ room, st, onLeave }: { room: UseRoom; st: State; onLeave: () =
   const abbot = st.pieces.find((p) => p.player === view.you && p.kind === "abbot");
   const abbotTile = abbot ? st.board[abbot.tile] : undefined;
   const recallPoints = abbotTile && spot ? Math.min(TOWNS.points.cloister, 1 + neighbours([...st.board, spot], abbotTile.x, abbotTile.y)) : 0;
+  const powerUse: TownsPowerUse | undefined =
+    arm === null
+      ? undefined
+      : arm.kind === "mason" || arm.kind === "saboteur"
+        ? { kind: arm.kind }
+        : arm.kind === "repair"
+          ? arm.breach === null ? undefined : { kind: "repair", breach: arm.breach }
+          : arm.kind === "bridge"
+            ? arm.at === null ? undefined : { kind: "bridge", tile: arm.at.tile, axis: arm.at.axis }
+            : arm.at === null ? undefined : { kind: "watchtower", tile: arm.at.tile, seg: arm.at.seg };
   const send = (m: TownsMove): void => {
     if (!spot || !option || !tile || sent) return;
     setMove(m);
     setSent(true);
-    room.townsPlace(st.turn, spot.x, spot.y, rot, m, st.hand ? tile : undefined);
+    room.townsPlace(st.turn, spot.x, spot.y, rot, m, st.hand ? tile : undefined, powerUse);
   };
+  const myPowers = st.seats.find((x) => x.player === view.you)?.powers;
+  const breaches = st.effects?.breaches ?? [];
+  /** Readies a power, or puts it away if it was ready. */
+  const ready = (kind: "mason" | "repair" | "saboteur" | "bridge" | "watchtower"): void => {
+    if (step !== "place" || sent) return;
+    setSpot(null);
+    if (arm?.kind === kind) return setArm(null);
+    if (kind === "mason" || kind === "saboteur") setArm({ kind });
+    else if (kind === "repair") setArm({ kind, breach: null });
+    else if (kind === "bridge") setArm({ kind, at: null });
+    else setArm({ kind: "watchtower", at: null });
+  };
+  // Places to tap for a power that goes on the map.
+  const marks: Mark[] = [];
+  if (arm?.kind === "repair")
+    breaches.forEach((b, i) => {
+      const t = st.board[b.tile];
+      if (!t) return;
+      const [dx, dy] = [[0, -1], [1, 0], [0, 1], [-1, 0]][b.side]!;
+      marks.push({ key: `r${i}`, x: t.x * 100 + 50 + dx! * 40, y: t.y * 100 + 50 + dy! * 40, glyph: "repair", label: S.towns.markLabel.repair, chosen: arm.breach === i });
+    });
+  if (arm?.kind === "bridge")
+    for (const b of st.bridgeSpots ?? []) {
+      const t = st.board[b.tile];
+      if (t) marks.push({ key: `b${b.tile}:${b.axis}`, x: t.x * 100 + 50, y: t.y * 100 + 50, glyph: "bridge", label: S.towns.markLabel.bridge, chosen: arm.at?.tile === b.tile && arm.at.axis === b.axis });
+    }
+  if (arm?.kind === "watchtower")
+    for (const w of st.towerSpots ?? []) {
+      const t = st.board[w.tile];
+      const seg = t ? townsTile(t.kind).segments[w.seg] : undefined;
+      if (!t || !seg) continue;
+      const [px, py] = townsTurnPoint(seg.at, t.rot);
+      marks.push({ key: `w${w.tile}:${w.seg}`, x: t.x * 100 + px, y: t.y * 100 + py, glyph: "tower", label: S.towns.markLabel.tower, chosen: arm.at?.tile === w.tile && arm.at.seg === w.seg });
+    }
+  const mark = (key: string): void => {
+    if (!arm) return;
+    if (arm.kind === "repair") setArm({ kind: "repair", breach: Number(key.slice(1)) });
+    else if (arm.kind === "bridge") {
+      const [tile2, axis] = key.slice(1).split(":").map(Number);
+      setArm({ kind: "bridge", at: { tile: tile2!, axis: axis! } });
+    } else if (arm.kind === "watchtower") {
+      const [tile2, seg] = key.slice(1).split(":").map(Number);
+      setArm({ kind: "watchtower", at: { tile: tile2!, seg: seg! } });
+    }
+  };
+  // A power that goes on the map waits for its place before the tile can be laid.
+  const waiting = arm !== null && !loose && powerUse === undefined;
   const chosen = move.kind === "follower" || move.kind === "abbot";
   const controls: MapControl[] = piece
     ? [
         { icon: "undo", label: S.towns.undo, disabled: sent, onClick: () => { setMove({ kind: "none" }); setStep("place"); } },
+        { icon: "noFollower", label: S.towns.none, disabled: sent, onClick: () => send({ kind: "none" }) },
         { icon: "check", label: S.towns.confirmPiece, primary: true, disabled: sent || !chosen, onClick: () => send(move) },
       ]
     : [
         { icon: "redo", label: S.towns.turn, disabled: !canTurn, onClick: turn },
+        { icon: "noFollower", label: S.towns.layNone, disabled: sent, onClick: () => send({ kind: "none" }) },
         { icon: "check", label: S.towns.layIt, primary: true, onClick: () => { setMove({ kind: "none" }); setStep("piece"); } },
       ];
 
-  const hint = piece ? (targets.length > 0 ? S.towns.pieceHint : S.towns.noPieceHere) : !tile ? S.towns.handHint : spot ? S.towns.turnHint : S.towns.placeHint;
+  const hint = piece
+    ? targets.length > 0
+      ? S.towns.pieceHint
+      : S.towns.noPieceHere
+    : !tile
+      ? S.towns.handHint
+      : arm && waiting
+        ? marks.length > 0
+          ? S.towns.powerHint[arm.kind]
+          : S.towns.noPowerSpots
+        : arm && !loose && !spot
+          ? S.towns.powerChosen[arm.kind as "repair" | "bridge" | "watchtower"]
+          : loose && !spot
+            ? looseOptions === null
+              ? S.towns.asking
+              : looseOptions.length > 0
+                ? S.towns.powerHint[loose]
+                : S.towns.noPowerSpots
+            : spot
+              ? S.towns.turnHint
+              : S.towns.placeHint;
   return (
     <main className="tt-full">
       <TownsMap
@@ -300,7 +420,12 @@ function MyTurn({ room, st, onLeave }: { room: UseRoom; st: State; onLeave: () =
         board={st.board}
         pieces={st.pieces}
         colours={colours}
-        spots={piece ? undefined : spots}
+        claims={st.claims}
+        latest={st.latest}
+        spots={piece || waiting ? undefined : spots}
+        effects={st.effects}
+        marks={piece ? undefined : marks}
+        onMark={mark}
         ghost={ghost}
         targets={piece ? targets : undefined}
         mine={mine}
@@ -319,16 +444,15 @@ function MyTurn({ room, st, onLeave }: { room: UseRoom; st: State; onLeave: () =
         <p className="small tt-hint">{hint}</p>
         {piece ? (
           <div className="tt-choices">
-            <button type="button" className="btn tt-choice" disabled={sent} onClick={() => send({ kind: "none" })}>
-              {S.towns.none}
-            </button>
             {st.recall ? (
               <button type="button" className="btn tt-choice" disabled={sent} onClick={() => send({ kind: "recall" })}>
                 <PieceIcon theme={theme} kind="abbot" colour={mine} size={24} /> {S.towns.recallFor(recallPoints)}
               </button>
             ) : null}
           </div>
-        ) : st.hand ? (
+        ) : null}
+        {!piece && myPowers ? <PowerBar powers={myPowers} breaches={breaches.length} arm={arm?.kind ?? null} disabled={sent} onPick={ready} /> : null}
+        {piece ? null : st.hand ? (
           <HandStrip theme={theme} hand={st.hand} pick={pick} onPick={choose} size={56} />
         ) : tile ? (
           <div className="tt-hand-strip">
@@ -348,7 +472,7 @@ function Watch({ room, st, onLeave }: { room: UseRoom; st: State; onLeave: () =>
   const playing = view.you !== null && st.order.includes(view.you);
   return (
     <main className="tt-full">
-      <TownsMap theme={theme} board={st.board} pieces={st.pieces} colours={colours} showLast follow={FOLLOW} pannable className="tt-full-map" />
+      <TownsMap theme={theme} board={st.board} pieces={st.pieces} colours={colours} claims={st.claims} latest={st.latest} effects={st.effects} showLast follow={FOLLOW} pannable className="tt-full-map" />
       <Hud view={view} st={st} colours={colours} onLeave={onLeave} />
       <div className="tt-tray">
         <div className="tt-tray-row">
@@ -378,7 +502,7 @@ function ResultsBody({ view, res, big }: { view: RoomView; res: Results; big?: b
   const features = ["road", "city", "monastery", "garden", "field"] as const;
   return (
     <div className={`tt-results${big ? " big" : ""}`}>
-      <TownsMap theme={themeOf(view)} board={res.board} pieces={res.pieces} colours={cs} pannable={!big} className={big ? "tt-big-map" : "tt-phone-map"} />
+      <TownsMap theme={themeOf(view)} board={res.board} pieces={res.pieces} colours={cs} claims={res.claims} effects={res.effects} pannable={!big} className={big ? "tt-big-map" : "tt-phone-map"} />
       <section className="results">
         <ol className="score-list">
           {res.scores.map((s, i) => {
@@ -453,7 +577,7 @@ export function BigTowns({ view }: { view: RoomView }) {
   const name = playerName(view, st.current);
   return (
     <main className="tt-full tt-big">
-      <TownsMap theme={theme} board={st.board} pieces={st.pieces} colours={colours} showLast follow={FOLLOW} className="tt-full-map" />
+      <TownsMap theme={theme} board={st.board} pieces={st.pieces} colours={colours} claims={st.claims} latest={st.latest} effects={st.effects} showLast follow={FOLLOW} className="tt-full-map" />
       <Hud view={view} st={st} colours={colours} big />
       <div className="tt-big-tile">
         {st.tile ? <TileCard theme={theme} kind={st.tile} rot={0} size={110} label={S.towns.theirTile(name)} /> : <span className="big-status">{S.towns.choosing(name)}</span>}

@@ -399,12 +399,18 @@ export const S = {
         ? `Once the river is laid, everyone holds ${TOWNS.handSize} tiles only they can see, lays one a turn and draws back up. When the pile runs out, the hands are played out.`
         : "Draw one tile each turn and lay it.",
     townsHandChip: `Hand of ${TOWNS.handSize}`,
+    townsPowersLabel: "Power pieces",
+    townsPowersHint: (on: boolean) =>
+      on
+        ? "Everyone starts with a mason, and earns a random power for each city with a pennant they help finish: a mason lays a tile anywhere, a saboteur breaks a city wall, a bridge carries a road across a tile, a watchtower guards a city."
+        : "No powers: every tile has to fit.",
+    townsPowersChip: "Power pieces",
     townsThemeLabel: "Tile art",
-    townsThemes: { classic: "Classic", scribble: "Children's scribbles", davinci: "Da Vinci sketchbook" } satisfies Record<TownsTheme, string>,
+    townsThemes: { painted: "Painted countryside", aerial: "Aerial patchwork", scribble: "Children's scribbles" } satisfies Record<TownsTheme, string>,
     townsThemeHint: {
-      classic: "Flat, bold shapes: the easiest to read across a room.",
+      painted: "A painted countryside: mown fields and trees, stone walls and red-tiled roofs.",
+      aerial: "The land from high above: crop fields and hedgerows, and towns packed with rooftops.",
       scribble: "Crayon on cream paper, wobbly lines and colouring over them.",
-      davinci: "Brown ink on parchment, cross-hatched cities and inked grass.",
     } satisfies Record<TownsTheme, string>,
     harvestLayoutLabel: "The board",
     harvestLayouts: { random: "Random and fair", beginner: "Beginner's layout" } satisfies Record<HarvestLayout, string>,
@@ -1041,16 +1047,48 @@ export const S = {
     hudClose: "Close",
     tabs: { scores: "Scores", last: "Last turn", menu: "Menu" },
     nothingYet: "Nothing has scored yet.",
+    powerNames: { mason: "Mason", bridge: "Bridge", saboteur: "Saboteur", watchtower: "Watchtower", repair: "Repair" } as const,
+    powersTitle: "Your powers",
+    powerHint: {
+      mason: "Mason: your tile can go in any empty square next to the map. Sides that don't match close what runs into them.",
+      saboteur: "Saboteur: lay your tile next to a city with a side that isn't city. Its wall breaks, and it can't be finished until a mason repairs it.",
+      repair: "Repair: tap a broken wall to mend it with your mason, then lay your tile as usual.",
+      bridge: "Bridge: tap a tile to bridge, joining the roads either side of it, then lay your tile as usual.",
+      watchtower: "Watchtower: tap one of your cities to guard it against saboteurs, then lay your tile as usual.",
+    } as const,
+    powerChosen: {
+      repair: "The broken wall will be mended. Now lay your tile.",
+      bridge: "The bridge will go there. Now lay your tile.",
+      watchtower: "The watchtower will go there. Now lay your tile.",
+    } as const,
+    noPowerSpots: "There's nowhere to use that just now.",
+    asking: "Finding every square…",
+    powerCount: (n: number, name: string) => `${name} ×${n}`,
+    powersLine: (p: { mason: number; bridge: number; saboteur: number; watchtower: number }) => {
+      const parts = (["mason", "bridge", "saboteur", "watchtower"] as const).filter((k) => p[k] > 0).map((k) => `${p[k]} ${k}${p[k] === 1 ? "" : "s"}`);
+      return parts.length ? `Powers: ${parts.join(", ")}` : "No powers";
+    },
+    used: (name: string, power: "mason" | "repair" | "saboteur" | "bridge" | "watchtower") =>
+      ({
+        mason: `${name} used a mason`,
+        repair: `${name}'s mason mended a broken wall`,
+        saboteur: `${name}'s saboteur broke a city wall`,
+        bridge: `${name} built a bridge`,
+        watchtower: `${name} put up a watchtower`,
+      })[power],
+    earned: (name: string, power: string) => `${name} earned a ${power}`,
+    markLabel: { repair: "Mend this wall", bridge: "Bridge this tile", tower: "Guard this city" } as const,
     theirTile: (name: string) => `The tile ${name} drew`,
     turn: "Turn the tile",
     placeHint: "Tap a glowing square to put your tile there. Slide two fingers or drag to look around, and pinch to zoom.",
-    turnHint: "Turn it with the arrow (or double-tap it), or tap another square. Tick to lay it this way.",
+    turnHint: "Turn it with the arrow (or double-tap it), or tap another square. Tick to lay it this way, or tap the crossed-out follower to lay it with no follower.",
     layIt: "Lay it this way",
-    pieceHint: "Tap a circle on your tile to put a follower there (your abbot goes on a monastery or garden), then tick to confirm. Or lay it without one.",
+    pieceHint: "Tap a circle on your tile to put a follower there (your abbot goes on a monastery or garden), then tick to confirm. Or tap the crossed-out follower to lay it without one.",
     noPieceHere: "There's nowhere to put a piece on this tile.",
     confirmPiece: "Put the piece here",
     undo: "Pick the tile up again",
     none: "No follower",
+    layNone: "Lay it with no follower",
     recallFor: (points: number) => `Take my abbot back (+${points})`,
     followerOn: (what: string) => `Follower on the ${what}`,
     abbotOn: (what: string) => `Abbot on the ${what}`,
@@ -1573,6 +1611,7 @@ export function settingsLabels(settings: Settings, game: GameId): string[] {
     if (!settings.townsRiver) labels.push(S.settings.townsNoRiver);
     if (settings.townsScale > 1) labels.push(S.settings.townsScaleChip(settings.townsScale));
     if (settings.townsHand) labels.push(S.settings.townsHandChip);
+    if (settings.townsPowers) labels.push(S.settings.townsPowersChip);
   } else if (game === "harvest") {
     labels.push(S.settings.harvestLayouts[settings.harvestLayout]);
   } else if (game === "dial") {
@@ -1649,6 +1688,7 @@ export const MODE_TEXT: Record<ModeKey, { label: string; hint?: (value: ModeValu
   shadeSecond: { label: S.settings.shadeSecondLabel, hint: () => S.settings.shadeSecondHint },
   townsRiver: { label: S.settings.townsRiverLabel, hint: (v) => S.settings.townsRiverHint(v === true) },
   townsHand: { label: S.settings.townsHandLabel, hint: (v) => S.settings.townsHandHint(v === true) },
+  townsPowers: { label: S.settings.townsPowersLabel, hint: (v) => S.settings.townsPowersHint(v === true) },
   townsTheme: { label: S.settings.townsThemeLabel, names: S.settings.townsThemes, hint: (v) => S.settings.townsThemeHint[v as TownsTheme] ?? "" },
   harvestLayout: { label: S.settings.harvestLayoutLabel, names: S.settings.harvestLayouts, hint: (v) => S.settings.harvestLayoutHint[v as HarvestLayout] ?? "" },
   dialDeck: { label: S.settings.dialDeckLabel, names: S.settings.dialDecks, hint: (v) => S.settings.dialDeckHint[v as DialDeck] ?? "" },

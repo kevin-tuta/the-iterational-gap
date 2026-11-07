@@ -31,7 +31,7 @@ import { TimelineCardSchema, TimelineGuessSchema, TimelineYearSchema } from "./t
 import { DIAL, DialValueSchema } from "./dial.js";
 import { SHADE, ShadeSquareSchema } from "./shade.js";
 import { HarvestCardsSchema, HarvestDevSchema, HarvestEventSchema, HarvestHarbourSchema, HarvestHexSchema, HarvestMovesSchema, HarvestOfferSchema, HarvestPieceSchema, HarvestPlayerSchema, HarvestResourceSchema, HarvestStageSchema } from "./harvest.js";
-import { TownsEventSchema, TownsHeldSchema, TownsKindSchema, TownsMoveSchema, TownsOptionSchema, TownsPieceSchema, TownsPlacedSchema, TownsRotSchema, TownsScoreSchema, TownsSeatSchema, TownsTallySchema } from "./towns.js";
+import { TownsClaimSchema, TownsEffectsSchema, TownsEventSchema, TownsHeldSchema, TownsPowerUseSchema, TownsKindSchema, TownsMoveSchema, TownsOptionSchema, TownsPieceSchema, TownsPlacedSchema, TownsRotSchema, TownsScoreSchema, TownsSeatSchema, TownsTallySchema } from "./towns.js";
 
 /** Bump on any incompatible change. A client on an older version is asked to refresh. */
 export const PROTOCOL_VERSION = 26;
@@ -217,7 +217,11 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     move: TownsMoveSchema,
     /** Playing with hands: which of the tiles in hand. */
     kind: TownsKindSchema.optional(),
+    /** A power piece used with the tile. */
+    power: TownsPowerUseSchema.optional(),
   }),
+  /** Tile Towns, the player whose turn it is: every place a tile could go with a mason or a saboteur (sent back to them alone). */
+  msg("townsPowerAsk", { turn: z.number().int().min(0), kind: TownsKindSchema, power: z.enum(["mason", "saboteur"]) }),
   /** Testing: the host adds a computer player to the lobby (it prompts, draws, guesses and votes by itself). */
   msg("addBot", {}),
   /** Testing: the host removes every computer player from the lobby. */
@@ -884,6 +888,14 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     pieces: z.array(TownsPieceSchema),
     seats: z.array(TownsSeatSchema),
     last: TownsEventSchema.nullable(),
+    /** Who holds what on the map, and who built what was finished. */
+    claims: z.array(TownsClaimSchema).optional(),
+    /** The last tile each player laid, which glows in their colour until they lay another. */
+    latest: z.record(PlayerIdSchema, z.number().int().min(0)).optional(),
+    /** Playing with power pieces: what they have left on the map, and for the player whose turn it is, where a bridge or watchtower could go. */
+    effects: TownsEffectsSchema.optional(),
+    bridgeSpots: z.array(z.object({ tile: z.number().int().min(0), axis: z.number().int().min(0).max(1) })).optional(),
+    towerSpots: z.array(z.object({ tile: z.number().int().min(0), seg: z.number().int().min(0) })).optional(),
   }),
   /** Tile Towns: the game is over. The final map, what scored at the end, and everyone's points by where they came from. */
   msg("townsResults", {
@@ -894,7 +906,11 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     tally: z.array(TownsTallySchema),
     scores: z.array(ScoreLineSchema),
     last: TownsEventSchema.nullable(),
+    claims: z.array(TownsClaimSchema).optional(),
+    effects: TownsEffectsSchema.optional(),
   }),
+  /** Tile Towns: the answer to `townsPowerAsk`, every place the tile could go with that power. */
+  msg("townsPowerOptions", { turn: z.number().int().min(0), kind: TownsKindSchema, power: z.enum(["mason", "saboteur"]), options: z.array(TownsOptionSchema) }),
   /** On the Dial: the game is over. */
   msg("dialResults", { scores: z.array(ScoreLineSchema) }),
   /** Then & Now: the game is over, with the whole timeline it built. */
