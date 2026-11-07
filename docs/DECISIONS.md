@@ -1207,3 +1207,28 @@ players beside it at 1080p.
 clue lands within two squares of the target.
 
 **Not yet:** a final name; sounds; a check of the grid's colours with colour-blind players.
+
+## A host passcode (2026-11-06)
+
+**Cloudflare Access can't protect part of a `workers.dev` address.** Put on the Worker itself (a Workers
+destination), it puts a sign-in in front of every page, so players scanning the QR code were asked to sign
+in. Protecting only the host paths needs a custom domain, which costs money. So hosting can now be locked
+with a passcode instead, for free.
+
+**The passcode is a Worker secret, `HOST_PASSCODE`**; without it set nothing changes (local dev included).
+`/host` and the big screen first ask the server whether this device may host (`GET /api/host/session`) and,
+if not, ask for the passcode (`POST /api/host/login`). The right passcode gets a cookie scoped to
+`/api/host`, `HttpOnly`, `SameSite=Strict`, `Secure` on https, for a year. It holds an HMAC of a fixed text keyed
+with the passcode, so it never carries the passcode and changing the secret signs every device out. A cookie,
+rather than a header or a query string, because a browser can't add headers to a WebSocket and a passcode in a
+URL ends up in logs; the big screen's socket sends the cookie by itself.
+
+**Guessing is slowed**, per address: five tries, then one every 30 seconds, in the isolate's memory like the
+other limits. That stops someone hammering from one place; a long passcode (four or five random words) does
+the rest. The comparison doesn't stop at the first wrong character.
+
+**It sits beside the Access check**, which is unchanged: with both set, a host request needs both.
+
+**The browser checks' stand-in server** knows the two new routes and can play a passcode, so a check covers
+the gate: a wrong passcode turned down, the right one remembered across a reload, a big screen opened, and a
+phone joining by the room's link without being asked.

@@ -1,9 +1,10 @@
 import { DurableObject } from "cloudflare:workers";
 import type { AccessEnv } from "./access.js";
+import type { PasscodeEnv } from "./passcode.js";
 import { RoomHost, type SocketKind, type Sockets } from "./room-host.js";
 import { ChunkedStore, type Rows } from "./store.js";
 
-export interface Env extends AccessEnv {
+export interface Env extends AccessEnv, PasscodeEnv {
   ROOM: DurableObjectNamespace<RoomDO>;
 }
 

@@ -1,6 +1,7 @@
 import { isWord } from "@dtg/core";
 import { accessAllowed } from "./access.js";
 import { generateRoomCode, normalizeRoomCode, secureInt } from "./codes.js";
+import { passcodeGate } from "./passcode.js";
 import { RateLimiter } from "./rate-limit.js";
 import type { Env } from "./room-do.js";
 
@@ -10,6 +11,8 @@ export { RoomDO } from "./room-do.js";
  * The Worker: creates rooms and routes WebSocket upgrades to the right room. Nothing about the
  * game lives here.
  *
+ *   GET  /api/host/session          is this device signed in to host? → { ok, passcode }
+ *   POST /api/host/login            { passcode } → signs this device in to host (sets a cookie)
  *   POST /api/host/rooms            create a room → { code }                     (host only)
  *   GET  /api/host/rooms/:code/ws   WebSocket upgrade for a big screen            (host only)
  *   GET  /api/rooms/:code           does it exist? → { exists }
@@ -17,7 +20,8 @@ export { RoomDO } from "./room-do.js";
  *   GET  /api/words/:word           is it in the word list? → { word, valid } (for the rule book's "Check a word")
  *   GET  /api/health                → { ok: true }
  *
- * "Host only" paths sit behind Cloudflare Access (see access.ts and docs/ACCESS.md); players never need them.
+ * "Host only" paths sit behind Cloudflare Access and/or a host passcode (see access.ts, passcode.ts and
+ * docs/ACCESS.md); players never need them.
  * Anything else under /api is a 404. The web client's files are static assets served by the platform
  * (see `assets` in wrangler.jsonc), so this Worker never sees those requests.
  */
@@ -40,6 +44,11 @@ export default {
     if (path === "/api/health") return json({ ok: true });
 
     if (path.startsWith("/api/host/") && !(await accessAllowed(request, env))) return json({ error: "forbidden" }, 403);
+
+    if (path.startsWith("/api/host/")) {
+      const gate = await passcodeGate(request, env);
+      if (gate) return gate;
+    }
 
     if (path === "/api/host/rooms") {
       if (request.method !== "POST") return json({ error: "method not allowed" }, 405);

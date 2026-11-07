@@ -1,11 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { createRoom, lookupRoom, roomSocketUrl } from "./api.js";
+import { createRoom, hostLogin, hostSession, lookupRoom, roomSocketUrl } from "./api.js";
 
 const reply = (status: number, body: unknown): typeof fetch =>
   (async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })) as typeof fetch;
 const failing: typeof fetch = (async () => {
   throw new TypeError("network down");
 }) as typeof fetch;
+
+describe("host passcode API", () => {
+  it("says whether this device may host, needs the passcode, is turned away, or can't reach the server", async () => {
+    expect(await hostSession(reply(200, { ok: true, passcode: false }))).toBe("ok");
+    expect(await hostSession(reply(200, { ok: false, passcode: true }))).toBe("passcode");
+    expect(await hostSession(reply(403, { error: "forbidden" }))).toBe("forbidden");
+    expect(await hostSession(reply(500, {}))).toBe("unreachable");
+    expect(await hostSession(failing)).toBe("unreachable");
+  });
+  it("signs in with the passcode, and tells a wrong one and too many tries apart", async () => {
+    expect(await hostLogin("x", reply(200, { ok: true }))).toBe("ok");
+    expect(await hostLogin("x", reply(401, { error: "wrongPasscode" }))).toBe("wrong");
+    expect(await hostLogin("x", reply(429, { error: "rateLimited" }))).toBe("rateLimited");
+    expect(await hostLogin("x", failing)).toBe("failed");
+  });
+});
 
 describe("room API", () => {
   it("creates a room and returns its code", async () => {
