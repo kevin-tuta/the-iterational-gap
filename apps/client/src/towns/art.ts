@@ -1,95 +1,18 @@
 import type { TownsKind, TownsTheme } from "@dtg/protocol";
+import { ART, LAKE, SPRING, VILLAGE, Rand, houseSpots, samples, tileGeometry, type GardenBox, type Spot } from "./geometry.js";
 
 /**
- * Tile Towns' art, ported from docs/tile-towns-art.html (the agreed reference). Tiles are data: what each
- * kind of tile shows (its roads, river, city shapes, monastery, garden, pennant). A theme is a set of drawing
- * functions, one per feature (field, city with its walls, road, river, spring, lake, monastery, garden,
- * pennant, crossroads), plus the pieces. City walls are drawn only where a city meets a field. Everything is
- * drawn as SVG markup in a 100 × 100 box, and handed out as data URLs the map lays as images.
+ * Tile Towns' art styles. The ground (grass and the inside of cities) is a texture laid across the whole map,
+ * so it carries on from tile to tile however they are turned; a tile itself draws what sits on that ground:
+ * roads, rivers, city walls, houses, trees, monasteries, gardens, pennants and villages. A style is a set of
+ * drawing functions for those, the textures, and the pieces. Everything is SVG markup in a 100 × 100 tile,
+ * handed out as data URLs the map lays as images.
  */
 
-/* ------------------------------------------------------------------ what each tile shows */
-
-type CityShape = "full" | "cap" | "corner" | "three" | "band";
-type Dir = "N" | "E" | "S" | "W";
-
-interface TileArt {
-  /** The tile's place in the reference page, which seeds its scribbles and grass. */
-  seed: number;
-  roads?: readonly string[];
-  river?: readonly string[];
-  city?: readonly (readonly [CityShape, Dir?])[];
-  mon?: boolean;
-  /** A small monastery, on a river tile. */
-  mon2?: boolean;
-  garden?: readonly [number, number];
-  pen?: readonly [number, number];
-  /** A village where roads end. */
-  end?: boolean;
-  spring?: boolean;
-  lake?: boolean;
-}
-
-const J3 = ["M0,50 L42,50", "M100,50 L58,50", "M50,100 L50,58"];
-const base = (i: number): number => 97 + i * 31;
-const river = (i: number): number => 97 + (i + 50) * 31;
-
-const ART: Record<TownsKind, TileArt> = {
-  A: { seed: base(0), mon: true, roads: ["M50,100 L50,64"] },
-  B: { seed: base(1), mon: true },
-  C: { seed: base(2), city: [["full"]], pen: [50, 50] },
-  D: { seed: base(3), city: [["cap", "N"]], roads: ["M0,50 L100,50"] },
-  E: { seed: base(4), city: [["cap", "N"]] },
-  Eg: { seed: base(4), city: [["cap", "N"]], garden: [50, 70] },
-  F: { seed: base(5), city: [["band", "N"]], pen: [50, 50] },
-  G: { seed: base(6), city: [["band", "E"]] },
-  H: { seed: base(7), city: [["cap", "E"], ["cap", "W"]] },
-  Hg: { seed: base(7), city: [["cap", "E"], ["cap", "W"]], garden: [50, 50] },
-  I: { seed: base(8), city: [["cap", "N"], ["cap", "E"]] },
-  J: { seed: base(9), city: [["cap", "N"]], roads: ["M50,100 Q50,50 100,50"] },
-  K: { seed: base(10), city: [["cap", "N"]], roads: ["M50,100 Q50,50 0,50"] },
-  L: { seed: base(11), city: [["cap", "N"]], roads: J3, end: true },
-  M: { seed: base(12), city: [["corner", "N"]], pen: [72, 24] },
-  N: { seed: base(13), city: [["corner", "N"]] },
-  Ng: { seed: base(13), city: [["corner", "N"]], garden: [28, 72] },
-  O: { seed: base(14), city: [["corner", "N"]], roads: ["M50,100 Q50,50 0,50"], pen: [72, 24] },
-  P: { seed: base(15), city: [["corner", "N"]], roads: ["M50,100 Q50,50 0,50"] },
-  Q: { seed: base(16), city: [["three", "N"]], pen: [50, 30] },
-  R: { seed: base(17), city: [["three", "N"]] },
-  S: { seed: base(18), city: [["three", "N"]], roads: ["M50,100 L50,70"], pen: [50, 30] },
-  T: { seed: base(19), city: [["three", "N"]], roads: ["M50,100 L50,70"] },
-  U: { seed: base(20), roads: ["M50,0 L50,100"] },
-  Ug: { seed: base(20), roads: ["M50,0 L50,100"], garden: [24, 30] },
-  V: { seed: base(21), roads: ["M50,100 Q50,50 0,50"] },
-  Vg: { seed: base(21), roads: ["M50,100 Q50,50 0,50"], garden: [72, 28] },
-  W: { seed: base(22), roads: J3, end: true },
-  X: { seed: base(23), roads: [...J3, "M50,0 L50,42"], end: true },
-  r1: { seed: river(0), river: ["M50,100 L50,58"], spring: true },
-  r2: { seed: river(1), river: ["M0,50 L100,50"] },
-  r3: { seed: river(2), river: ["M0,50 Q50,50 50,100"] },
-  r4: { seed: river(3), river: ["M0,50 L100,50"], roads: ["M50,0 L50,100"] },
-  r5: { seed: river(4), river: ["M0,50 Q50,50 50,100"], roads: ["M50,0 Q60,40 100,50"] },
-  r6: { seed: river(5), river: ["M0,50 L100,50"], city: [["cap", "N"], ["cap", "S"]] },
-  r7: { seed: river(6), river: ["M0,50 Q50,50 50,100"], city: [["corner", "N"]] },
-  r8: { seed: river(7), river: ["M0,50 L100,50"], mon2: true, roads: ["M50,100 L50,82"] },
-  r9: { seed: river(8), river: ["M0,50 L100,50"], city: [["cap", "N"]], roads: ["M0,78 Q50,70 100,78"] },
-  r10: { seed: river(9), river: ["M50,0 L50,42"], lake: true },
-};
-
-const ROT: Record<Dir, number> = { N: 0, E: 90, S: 180, W: 270 };
-/** Each city shape: its fill, and its wall (where it meets a field; a city on all four sides has none). */
-const SHAPES: Record<CityShape, readonly [string, string | null]> = {
-  full: ["M0,0 L100,0 L100,100 L0,100 Z", null],
-  cap: ["M0,0 L100,0 Q50,38 0,0 Z", "M100,0 Q50,38 0,0"],
-  corner: ["M0,0 L100,0 L100,100 Q42,58 0,0 Z", "M100,100 Q42,58 0,0"],
-  three: ["M0,0 L100,0 L100,100 Q50,58 0,100 Z", "M100,100 Q50,58 0,100"],
-  band: ["M0,0 Q50,30 100,0 L100,100 Q50,70 0,100 Z", "M0,0 Q50,30 100,0 M0,100 Q50,70 100,100"],
-};
-
-/* ------------------------------------------------------------------ drawing helpers */
+/* ------------------------------------------------------------------ building SVG */
 
 /** An SVG element being built; written out as markup at the end. */
-interface El {
+export interface El {
   tag: string;
   attrs: Record<string, string | number>;
   kids: El[];
@@ -107,121 +30,6 @@ function markup(e: El): string {
     .map(([k, v]) => ` ${k}="${esc(v)}"`)
     .join("");
   return e.kids.length ? `<${e.tag}${attrs}>${e.kids.map(markup).join("")}</${e.tag}>` : `<${e.tag}${attrs}/>`;
-}
-
-/** The reference page's random numbers (Park–Miller), so scribbles and grass come out the same. */
-class Rand {
-  constructor(private seed: number) {}
-  next(): number {
-    this.seed = (this.seed * 16807) % 2147483647;
-    return this.seed / 2147483647;
-  }
-}
-
-type Pt = [number, number];
-
-/** A path of absolute M, L, Q, C, A and Z commands as a fine polyline. */
-function flatten(d: string): Pt[] {
-  const tokens = d.match(/[MLQCAZ]|-?\d*\.?\d+(?:e-?\d+)?/gi) ?? [];
-  const pts: Pt[] = [];
-  let i = 0;
-  let cur: Pt = [0, 0];
-  let start: Pt = [0, 0];
-  let cmd = "M";
-  const num = (): number => Number(tokens[i++]);
-  const curve = (f: (t: number) => Pt): void => {
-    for (let k = 1; k <= 48; k++) pts.push(f(k / 48));
-  };
-  while (i < tokens.length) {
-    if (/^[a-z]$/i.test(tokens[i]!)) cmd = tokens[i++]!.toUpperCase();
-    if (cmd === "M") {
-      cur = [num(), num()];
-      start = cur;
-      pts.push(cur);
-      cmd = "L";
-    } else if (cmd === "L") {
-      cur = [num(), num()];
-      pts.push(cur);
-    } else if (cmd === "Q") {
-      const [x0, y0] = cur;
-      const c: Pt = [num(), num()];
-      const e: Pt = [num(), num()];
-      curve((t) => [(1 - t) ** 2 * x0 + 2 * t * (1 - t) * c[0] + t * t * e[0], (1 - t) ** 2 * y0 + 2 * t * (1 - t) * c[1] + t * t * e[1]]);
-      cur = e;
-    } else if (cmd === "C") {
-      const [x0, y0] = cur;
-      const c1: Pt = [num(), num()];
-      const c2: Pt = [num(), num()];
-      const e: Pt = [num(), num()];
-      const b = (t: number, a: number, p: number, q: number, z: number): number => (1 - t) ** 3 * a + 3 * t * (1 - t) ** 2 * p + 3 * t * t * (1 - t) * q + t ** 3 * z;
-      curve((t) => [b(t, x0, c1[0], c2[0], e[0]), b(t, y0, c1[1], c2[1], e[1])]);
-      cur = e;
-    } else if (cmd === "A") {
-      const rx = num();
-      const ry = num();
-      num();
-      const large = num();
-      const sweep = num();
-      const e: Pt = [num(), num()];
-      pts.push(...arc(cur, e, rx, ry, large === 1, sweep === 1));
-      cur = e;
-    } else if (cmd === "Z") {
-      cur = start;
-      pts.push(cur);
-      cmd = "M";
-    } else i++;
-  }
-  return pts;
-}
-
-/** An arc without rotation, from the SVG spec's endpoint-to-centre conversion. */
-function arc(from: Pt, to: Pt, rx: number, ry: number, large: boolean, sweep: boolean): Pt[] {
-  const [x1, y1] = from;
-  const [x2, y2] = to;
-  const dx = (x1 - x2) / 2;
-  const dy = (y1 - y2) / 2;
-  const scale = Math.max(1, Math.sqrt((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry)));
-  rx *= scale;
-  ry *= scale;
-  const num = rx * rx * ry * ry - rx * rx * dy * dy - ry * ry * dx * dx;
-  const den = rx * rx * dy * dy + ry * ry * dx * dx;
-  const k = (large === sweep ? -1 : 1) * Math.sqrt(Math.max(0, num / den));
-  const cx = k * ((rx * dy) / ry) + (x1 + x2) / 2;
-  const cy = k * (-(ry * dx) / rx) + (y1 + y2) / 2;
-  const a1 = Math.atan2((y1 - cy) / ry, (x1 - cx) / rx);
-  let da = Math.atan2((y2 - cy) / ry, (x2 - cx) / rx) - a1;
-  if (sweep && da < 0) da += 2 * Math.PI;
-  if (!sweep && da > 0) da -= 2 * Math.PI;
-  const out: Pt[] = [];
-  for (let s = 1; s <= 96; s++) {
-    const a = a1 + (da * s) / 96;
-    out.push([cx + rx * Math.cos(a), cy + ry * Math.sin(a)]);
-  }
-  return out;
-}
-
-/** Points every `step` along a path, and its end (as the reference's getPointAtLength loop). */
-function samples(d: string, step: number): Pt[] {
-  const line = flatten(d);
-  const out: Pt[] = [];
-  if (line.length === 0) return out;
-  let next = 0;
-  let walked = 0;
-  out.push(line[0]!);
-  next = step;
-  for (let i = 1; i < line.length; i++) {
-    const [ax, ay] = line[i - 1]!;
-    const [bx, by] = line[i]!;
-    const len = Math.hypot(bx - ax, by - ay);
-    while (len > 0 && walked + len >= next) {
-      const f = (next - walked) / len;
-      out.push([ax + (bx - ax) * f, ay + (by - ay) * f]);
-      next += step;
-    }
-    walked += len;
-  }
-  out.push(line[line.length - 1]!);
-  return out;
 }
 
 /** Drawing context for one picture: its random numbers and its clip-path ids. */
@@ -251,22 +59,52 @@ class Pen {
 
 const small = (g: El, x: number, y: number, s: number): El => el("g", { transform: `translate(${x} ${y}) scale(${s}) translate(-50 -50)` }, g);
 
-/* ------------------------------------------------------------------ themes */
+/** A rectangle turned about its middle, as a path. */
+function box(x: number, y: number, w: number, h: number, a: number): string {
+  const r = (a * Math.PI) / 180;
+  const c = Math.cos(r);
+  const s = Math.sin(r);
+  const pts = [
+    [-w / 2, -h / 2],
+    [w / 2, -h / 2],
+    [w / 2, h / 2],
+    [-w / 2, h / 2],
+  ].map(([px, py]) => `${(x + px! * c - py! * s).toFixed(1)},${(y + px! * s + py! * c).toFixed(1)}`);
+  return `M${pts.join(" L")} Z`;
+}
 
-/** One theme: a drawing function per feature, the pieces, and the colours around the map. */
+/* ------------------------------------------------------------------ styles */
+
+/** One style: its textures, a drawing function per thing on a tile, the pieces, and the colours around the map. */
 export interface TownsArt {
-  bg(g: El, p: Pen): void;
-  city(w: El, fill: string, wall: string | null, p: Pen): void;
-  road(g: El, d: string, p: Pen): void;
+  /**
+   * The ground's textures as SVG patterns, lined up with the map rather than a tile: `${id}-field` for grass and
+   * `${id}-city` for the inside of cities (and any helpers they need, named from `id`).
+   */
+  defs(id: string): string;
   river(g: El, d: string, p: Pen): void;
   spring(g: El, p: Pen): void;
   lake(g: El, p: Pen): void;
+  road(g: El, d: string, p: Pen): void;
+  /** A city wall, where a city meets a field. */
+  wall(g: El, d: string, p: Pen): void;
+  /** Houses in cities, `houseSpacing` apart; `roof` is a house's shape, which the map paints in the colour of whoever holds the city. */
+  house(g: El, h: Spot, p: Pen): void;
+  roof(h: Spot): string;
+  /** Roofs drawn as outlines (scribbles) rather than filled. */
+  roofOutline?: boolean;
+  houseSpacing: number;
+  tree(g: El, s: Spot, p: Pen): void;
+  /** Trees on a tile, at most. */
+  trees: number;
   mon(g: El, p: Pen): void;
-  garden(g: El, p: Pen): void;
+  garden(g: El, b: GardenBox, p: Pen): void;
   pen(g: El, x: number, y: number, p: Pen): void;
   end(g: El, p: Pen): void;
   /** A follower or the abbot in a player's colour, standing on (0, 0), about 30 across. */
   piece(g: El, kind: "follower" | "abbot", colour: string, p: Pen): void;
+  /** How wide a road's surface is, which the map paints in the colour of whoever holds it. */
+  roadWidth: number;
   /** The table under the map, the outline of a place the tile fits, and of the last tile laid. */
   table: string;
   spot: string;
@@ -276,100 +114,316 @@ export interface TownsArt {
 const MEEPLE =
   "M0,-15 C5,-15 7,-11 6,-7 C11,-6 17,-4 17,0 C17,3 13,3 9,2 L12,13 C12,15 10,15 8,15 L3,15 L0,9 L-3,15 L-8,15 C-10,15 -12,15 -12,13 L-9,2 C-13,3 -17,3 -17,0 C-17,-4 -11,-6 -6,-7 C-7,-11 -5,-15 0,-15 Z";
 const ABBOT = "M0,-17 C6,-17 8,-12 7,-8 C11,-4 12,6 13,15 L-13,15 C-12,6 -11,-4 -7,-8 C-8,-12 -6,-17 0,-17 Z";
+export const MEEPLE_PATH = MEEPLE;
 
-const classic: TownsArt = {
-  bg: (g, p) => {
-    el("rect", { x: 0, y: 0, width: 100, height: 100, fill: "#8fbf5c" }, g);
-    for (let i = 0; i < 12; i++) el("circle", { cx: 8 + p.rnd() * 84, cy: 8 + p.rnd() * 84, r: 1.2, fill: "#7aa94b" }, g);
-  },
-  city: (w, f, wall) => {
-    el("path", { d: f, fill: "#d8b878" }, w);
-    if (wall) el("path", { d: wall, fill: "none", stroke: "#7a5a33", "stroke-width": 3.5, "stroke-linecap": "round" }, w);
-    const houses = wall ? [[38, 6]] : [[22, 22], [70, 26], [26, 70], [72, 72]];
-    for (const [x, y] of houses) el("rect", { x: x!, y: y!, width: 9, height: 7, fill: "#b2563a", stroke: "#6d3322", "stroke-width": 0.8 }, w);
-  },
-  road: (g, d) => {
-    el("path", { d, fill: "none", stroke: "#6f6a5c", "stroke-width": 10, "stroke-linecap": "round" }, g);
-    el("path", { d, fill: "none", stroke: "#efe7d2", "stroke-width": 7, "stroke-linecap": "round" }, g);
+/** A solid figure with a shadow on the ground, for the painted and aerial styles. */
+function solidPiece(g: El, kind: "follower" | "abbot", colour: string): void {
+  const d = kind === "abbot" ? ABBOT : MEEPLE;
+  el("ellipse", { cx: 3, cy: 14, rx: 13, ry: 4, fill: "#000", opacity: 0.28 }, g);
+  el("path", { d, fill: colour, stroke: "#14110c", "stroke-width": 2, "stroke-linejoin": "round" }, g);
+  el("path", { d: "M-6,-9 C-4,-12 2,-13 3,-11", fill: "none", stroke: "#fff", "stroke-width": 1.6, opacity: 0.35, "stroke-linecap": "round" }, g);
+  if (kind === "abbot") el("path", { d: "M-8,3 L8,3 M0,-4 L0,12", stroke: "#14110c", "stroke-width": 1.6, opacity: 0.6 }, g);
+}
+
+/** Flowers in rows inside a hedge, for a garden that shows round the abbot standing in it. */
+function flowerBeds(g: El, b: GardenBox, p: Pen, colours: readonly string[], hedge: string, edge: string, path: string): void {
+  const x0 = b.x - b.w / 2;
+  const y0 = b.y - b.h / 2;
+  el("rect", { x: x0, y: y0, width: b.w, height: b.h, rx: 5, fill: hedge, stroke: edge, "stroke-width": 2 }, g);
+  el("rect", { x: x0 + 3.5, y: y0 + 3.5, width: b.w - 7, height: b.h - 7, rx: 3, fill: "#6a9a3c" }, g);
+  // A path across the middle each way, and flowers in the four beds.
+  el("path", { d: `M${x0 + 3.5},${b.y} L${x0 + b.w - 3.5},${b.y} M${b.x},${y0 + 3.5} L${b.x},${y0 + b.h - 3.5}`, stroke: path, "stroke-width": 3.2 }, g);
+  for (let y = y0 + 8; y < y0 + b.h - 5; y += 6)
+    for (let x = x0 + 8; x < x0 + b.w - 5; x += 6) {
+      if (Math.abs(x - b.x) < 4 || Math.abs(y - b.y) < 4) continue;
+      el("circle", { cx: x + (p.rnd() - 0.5) * 1.5, cy: y + (p.rnd() - 0.5) * 1.5, r: 2.1, fill: colours[Math.floor(p.rnd() * colours.length)]! }, g);
+    }
+}
+
+/* ---------------------------------------------------------------- painted countryside */
+
+const PAINT = {
+  grass: "#86b957",
+  mow: "#79ad4a",
+  fleck: "#5f9338",
+  cobble: "#cbbb95",
+  cobbleDark: "#b4a37d",
+  roof: ["#b9532f", "#a9472a", "#c26a3c", "#9c4a33"],
+};
+
+const painted: TownsArt = {
+  defs: (id) => {
+    const rand = new Rand(4711);
+    let flecks = "";
+    // Short blades of grass, every which way, a shade darker than the stripes.
+    for (let i = 0; i < 70; i++) {
+      const x = rand.next() * 200;
+      const y = rand.next() * 200;
+      const a = rand.next() * Math.PI;
+      flecks += `M${x.toFixed(1)},${y.toFixed(1)} l${(Math.cos(a) * 2.2).toFixed(1)},${(Math.sin(a) * 2.2).toFixed(1)} `;
+    }
+    let stones = "";
+    for (let y = 0; y < 24; y += 6) for (let x = (y / 6) % 2 ? 3 : 0; x < 24; x += 6) stones += `<rect x="${x + 0.6}" y="${y + 0.6}" width="4.8" height="4.8" rx="1.4" fill="${PAINT.cobbleDark}"/>`;
+    return (
+      `<pattern id="${id}-mow" width="300" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(-24)"><rect width="300" height="8" fill="${PAINT.grass}"/><rect y="8" width="300" height="8" fill="${PAINT.mow}"/></pattern>` +
+      `<pattern id="${id}-field" width="200" height="200" patternUnits="userSpaceOnUse"><rect width="200" height="200" fill="url(#${id}-mow)"/><path d="${flecks}" fill="none" stroke="${PAINT.fleck}" stroke-width=".7" stroke-linecap="round" opacity=".6"/></pattern>` +
+      `<pattern id="${id}-city" width="24" height="24" patternUnits="userSpaceOnUse"><rect width="24" height="24" fill="${PAINT.cobble}"/>${stones}</pattern>`
+    );
   },
   river: (g, d) => {
-    el("path", { d, fill: "none", stroke: "#3d7fc4", "stroke-width": 15 }, g);
-    el("path", { d, fill: "none", stroke: "#a8d2f2", "stroke-width": 1.2, "stroke-dasharray": "6 7" }, g);
+    el("path", { d, fill: "none", stroke: "#4c7a34", "stroke-width": 19 }, g);
+    el("path", { d, fill: "none", stroke: "#2f6fb0", "stroke-width": 15 }, g);
+    el("path", { d, fill: "none", stroke: "#4f8fd0", "stroke-width": 9 }, g);
+    el("path", { d, fill: "none", stroke: "#bfe0f7", "stroke-width": 1, "stroke-dasharray": "6 9", opacity: 0.9 }, g);
   },
   spring: (g) => {
-    el("circle", { cx: 50, cy: 52, r: 10, fill: "#3d7fc4" }, g);
-    el("circle", { cx: 50, cy: 52, r: 4, fill: "#a8d2f2" }, g);
+    el("circle", { cx: SPRING.x, cy: SPRING.y, r: SPRING.r + 2, fill: "#8d8676" }, g);
+    el("circle", { cx: SPRING.x, cy: SPRING.y, r: SPRING.r - 1, fill: "#4f8fd0" }, g);
+    el("circle", { cx: SPRING.x - 2, cy: SPRING.y - 2, r: 3, fill: "#bfe0f7" }, g);
   },
-  lake: (g) => {
-    el("ellipse", { cx: 50, cy: 56, rx: 28, ry: 20, fill: "#3d7fc4" }, g);
-    el("path", { d: "M36,56 q4,-3 8,0 q4,3 8,0 M50,64 q4,-3 8,0", fill: "none", stroke: "#a8d2f2", "stroke-width": 1.2 }, g);
+  lake: (g, p) => {
+    el("ellipse", { cx: LAKE.x, cy: LAKE.y, rx: LAKE.rx + 3, ry: LAKE.ry + 3, fill: "#4c7a34" }, g);
+    el("ellipse", { cx: LAKE.x, cy: LAKE.y, rx: LAKE.rx, ry: LAKE.ry, fill: "#2f6fb0" }, g);
+    el("ellipse", { cx: LAKE.x, cy: LAKE.y + 2, rx: LAKE.rx - 6, ry: LAKE.ry - 5, fill: "#4f8fd0" }, g);
+    let reeds = "";
+    for (let i = 0; i < 8; i++) {
+      const a = p.rnd() * Math.PI * 2;
+      const x = LAKE.x + Math.cos(a) * (LAKE.rx + 1);
+      const y = LAKE.y + Math.sin(a) * (LAKE.ry + 1);
+      reeds += `M${x.toFixed(1)},${y.toFixed(1)} l-1,-5 M${(x + 1.5).toFixed(1)},${y.toFixed(1)} l.5,-6 `;
+    }
+    el("path", { d: reeds, stroke: "#2f5a22", "stroke-width": 1.1, fill: "none" }, g);
   },
+  road: (g, d) => {
+    el("path", { d, fill: "none", stroke: "#6b5a40", "stroke-width": 12.5, "stroke-linecap": "round" }, g);
+    el("path", { d, fill: "none", stroke: "#cdb48a", "stroke-width": 9, "stroke-linecap": "round" }, g);
+    el("path", { d, fill: "none", stroke: "#a58e66", "stroke-width": 1.6, "stroke-dasharray": "1 5", "stroke-linecap": "round" }, g);
+  },
+  wall: (g, d) => {
+    el("path", { d, fill: "none", stroke: "#4f4a42", "stroke-width": 8, "stroke-linecap": "round" }, g);
+    el("path", { d, fill: "none", stroke: "#b9b2a3", "stroke-width": 4.6, "stroke-linecap": "round" }, g);
+    el("path", { d, fill: "none", stroke: "#4f4a42", "stroke-width": 8, "stroke-dasharray": "2.4 3.4", opacity: 0.85 }, g);
+  },
+  house: (g, h, p) => {
+    el("path", { d: box(h.x + 1.6, h.y + 1.8, 13, 9.5, h.a), fill: "#2d1f14", opacity: 0.45 }, g);
+    el("path", { d: box(h.x, h.y, 13, 9.5, h.a), fill: PAINT.roof[Math.floor(p.rnd() * PAINT.roof.length)]!, stroke: "#5b2a17", "stroke-width": 0.7 }, g);
+    const r = (h.a * Math.PI) / 180;
+    el("path", { d: `M${(h.x - 6.5 * Math.cos(r)).toFixed(1)},${(h.y - 6.5 * Math.sin(r)).toFixed(1)} L${(h.x + 6.5 * Math.cos(r)).toFixed(1)},${(h.y + 6.5 * Math.sin(r)).toFixed(1)}`, stroke: "#6e2c17", "stroke-width": 1.1 }, g);
+  },
+  roof: (h) => box(h.x, h.y, 13, 9.5, h.a),
+  houseSpacing: 15,
+  tree: (g, s) => {
+    el("circle", { cx: s.x + 2.2, cy: s.y + 2.8, r: s.a + 1.5, fill: "#1f3a14", opacity: 0.35 }, g);
+    el("circle", { cx: s.x, cy: s.y, r: s.a + 1.5, fill: "#3f7a2a" }, g);
+    el("circle", { cx: s.x - 1.6, cy: s.y - 1.6, r: s.a - 0.5, fill: "#5d9b3a" }, g);
+    el("circle", { cx: s.x - 2.6, cy: s.y - 2.8, r: s.a * 0.35, fill: "#7cb850" }, g);
+  },
+  trees: 4,
   mon: (g) => {
-    el("rect", { x: 36, y: 44, width: 28, height: 22, fill: "#efe2c4", stroke: "#6d5a3a", "stroke-width": 1.5 }, g);
-    el("path", { d: "M32,46 L50,30 L68,46 Z", fill: "#b2563a", stroke: "#6d3322", "stroke-width": 1.5 }, g);
-    el("rect", { x: 46, y: 54, width: 8, height: 12, fill: "#6d5a3a" }, g);
-    el("path", { d: "M50,20 L50,30 M46,24 L54,24", stroke: "#6d3322", "stroke-width": 2 }, g);
+    el("rect", { x: 33, y: 31, width: 38, height: 38, fill: "#2d1f14", opacity: 0.3 }, g);
+    el("rect", { x: 30, y: 28, width: 40, height: 40, fill: "#e9dcc0", stroke: "#5a4a33", "stroke-width": 1.2 }, g);
+    el("rect", { x: 38, y: 36, width: 24, height: 24, fill: "#79ad4a", stroke: "#5a4a33", "stroke-width": 0.8 }, g);
+    el("path", { d: "M30,28 L70,28 L64,34 L36,34 Z M30,68 L70,68 L64,62 L36,62 Z", fill: "#a5432a", stroke: "#5b2a17", "stroke-width": 0.8 }, g);
+    el("rect", { x: 45, y: 20, width: 10, height: 12, fill: "#b9b2a3", stroke: "#4f4a42", "stroke-width": 1 }, g);
+    el("path", { d: "M50,10 L50,20 M46,14 L54,14", stroke: "#4f4a42", "stroke-width": 1.8 }, g);
   },
-  garden: (g) => {
-    el("rect", { x: 30, y: 30, width: 40, height: 40, rx: 6, fill: "#5f9a3a", stroke: "#3f6e24", "stroke-width": 2.5 }, g);
-    const flowers: [number, number, string][] = [[40, 40, "#e5527a"], [60, 40, "#f2c94c"], [40, 60, "#f2c94c"], [60, 60, "#e5527a"], [50, 50, "#fff"]];
-    for (const [cx, cy, fill] of flowers) el("circle", { cx, cy, r: 5, fill }, g);
-  },
+  garden: (g, b, p) => flowerBeds(g, b, p, ["#e5527a", "#f2c94c", "#ffffff", "#b26bd6", "#f08a3c"], "#3f6e24", "#2a4b18", "#d9c8a0"),
   pen: (g, x, y) => {
-    el("path", { d: `M${x - 6},${y - 6} L${x + 6},${y - 6} L${x + 6},${y + 2} L${x},${y + 8} L${x - 6},${y + 2} Z`, fill: "#2f5fa8", stroke: "#f4efe2", "stroke-width": 1.5 }, g);
+    el("path", { d: `M${x - 6.5},${y - 7} L${x + 6.5},${y - 7} L${x + 6.5},${y + 2} L${x},${y + 9} L${x - 6.5},${y + 2} Z`, fill: "#2f5fa8", stroke: "#f4efe2", "stroke-width": 1.6 }, g);
+    el("path", { d: `M${x - 3},${y - 3} L${x + 3},${y - 3} M${x},${y - 5} L${x},${y + 4}`, stroke: "#f2c94c", "stroke-width": 1.4 }, g);
   },
   end: (g) => {
-    el("circle", { cx: 50, cy: 50, r: 9, fill: "#efe7d2", stroke: "#6f6a5c", "stroke-width": 1.5 }, g);
-    el("rect", { x: 45, y: 45, width: 10, height: 8, fill: "#b2563a" }, g);
+    el("circle", { cx: VILLAGE.x, cy: VILLAGE.y, r: VILLAGE.r + 1, fill: "#cdb48a", stroke: "#6b5a40", "stroke-width": 1.2 }, g);
+    for (const [dx, dy, a] of [
+      [-4, -4, 10],
+      [4, -3, -15],
+      [0, 4, 5],
+    ] as const)
+      el("path", { d: box(VILLAGE.x + dx, VILLAGE.y + dy, 7, 5, a), fill: "#b9532f", stroke: "#5b2a17", "stroke-width": 0.6 }, g);
   },
-  piece: (g, kind, colour) => {
-    el("path", { d: kind === "abbot" ? ABBOT : MEEPLE, fill: colour, stroke: "#1d1a14", "stroke-width": 2, "stroke-linejoin": "round" }, g);
-    if (kind === "abbot") el("path", { d: "M-8,3 L8,3 M0,-4 L0,12", stroke: "#1d1a14", "stroke-width": 1.6, opacity: 0.6 }, g);
-  },
-  table: "#3f5a2c",
+  piece: (g, kind, colour) => solidPiece(g, kind, colour),
+  roadWidth: 9,
+  table: "#33491f",
   spot: "#fff4b8",
   last: "#ffd23f",
 };
 
+/* ---------------------------------------------------------------- aerial patchwork */
+
+const AIR = {
+  roof: ["#b85c3b", "#a2502f", "#8d8a83", "#c4704a", "#9a5a3c"],
+};
+
+/** Fields seen from above: crops in rows at different angles, a meadow, hedgerows between them; 300 across, so it doesn't line up with the tiles. */
+function patchwork(id: string): string {
+  const rows = (name: string, angle: number, a: string, b: string, gap = 5): string =>
+    `<pattern id="${id}-${name}" width="${gap}" height="${gap}" patternUnits="userSpaceOnUse" patternTransform="rotate(${angle})"><rect width="${gap}" height="${gap}" fill="${a}"/><rect width="${gap}" height="${(gap * 0.36).toFixed(2)}" fill="${b}"/></pattern>`;
+  const fills = [`url(#${id}-wheat)`, `url(#${id}-green)`, `url(#${id}-meadow)`, `url(#${id}-barley)`, `url(#${id}-green2)`, `url(#${id}-wheat2)`];
+  const patches = [
+    "M0,0 L110,0 L118,150 L0,140 Z",
+    "M110,0 L210,0 L205,128 L118,150 Z",
+    "M210,0 L300,0 L300,140 L205,128 Z",
+    "M0,140 L118,150 L110,300 L0,300 Z",
+    "M118,150 L205,128 L210,300 L110,300 Z",
+    "M205,128 L300,140 L300,300 L210,300 Z",
+  ];
+  const hedges = "M110,0 L118,150 L110,300 M210,0 L205,128 L210,300 M0,140 L118,150 L205,128 L300,140 M0,0 L300,0 M0,300 L300,300 M0,0 L0,300 M300,0 L300,300";
+  const rand = new Rand(9001);
+  let bushes = "";
+  for (const seg of [
+    [110, 0, 118, 150],
+    [118, 150, 110, 300],
+    [210, 0, 205, 128],
+    [205, 128, 210, 300],
+    [0, 140, 118, 150],
+    [118, 150, 205, 128],
+    [205, 128, 300, 140],
+  ] as const)
+    for (let t = 0.05; t < 1; t += 0.11 + rand.next() * 0.1) {
+      const x = seg[0] + (seg[2] - seg[0]) * t;
+      const y = seg[1] + (seg[3] - seg[1]) * t;
+      bushes += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(2.6 + rand.next() * 2).toFixed(1)}" fill="#2c4f1d"/>`;
+    }
+  return (
+    rows("wheat", 32, "#b3a35c", "#9c8d4a") +
+    rows("wheat2", -40, "#a8a058", "#918a46") +
+    rows("green", -58, "#6f9447", "#5d7f39") +
+    rows("green2", 12, "#7c9e4e", "#698a40") +
+    rows("barley", 75, "#9aa65a", "#868f4a", 4) +
+    `<pattern id="${id}-meadow" width="14" height="14" patternUnits="userSpaceOnUse"><rect width="14" height="14" fill="#7fa65a"/><circle cx="3" cy="4" r="1" fill="#6c934a"/><circle cx="10" cy="10" r="1.2" fill="#6c934a"/></pattern>` +
+    `<pattern id="${id}-field" width="300" height="300" patternUnits="userSpaceOnUse">${patches.map((d, i) => `<path d="${d}" fill="${fills[i]}"/>`).join("")}<path d="${hedges}" fill="none" stroke="#3a5e27" stroke-width="3.2"/>${bushes}</pattern>`
+  );
+}
+
+const aerial: TownsArt = {
+  defs: (id) =>
+    patchwork(id) +
+    `<pattern id="${id}-city" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="#a39a8a"/><path d="M0,5 L10,5 M5,0 L5,10" stroke="#8f8676" stroke-width=".8"/></pattern>`,
+  river: (g, d) => {
+    el("path", { d, fill: "none", stroke: "#4e6b3a", "stroke-width": 17 }, g);
+    el("path", { d, fill: "none", stroke: "#2b5f8f", "stroke-width": 13 }, g);
+    el("path", { d, fill: "none", stroke: "#3a73a8", "stroke-width": 6 }, g);
+  },
+  spring: (g) => {
+    el("circle", { cx: SPRING.x, cy: SPRING.y, r: SPRING.r, fill: "#2b5f8f", stroke: "#4e6b3a", "stroke-width": 2 }, g);
+  },
+  lake: (g) => {
+    el("ellipse", { cx: LAKE.x, cy: LAKE.y, rx: LAKE.rx + 2, ry: LAKE.ry + 2, fill: "#4e6b3a" }, g);
+    el("ellipse", { cx: LAKE.x, cy: LAKE.y, rx: LAKE.rx, ry: LAKE.ry, fill: "#2b5f8f" }, g);
+    el("ellipse", { cx: LAKE.x + 4, cy: LAKE.y + 3, rx: LAKE.rx - 10, ry: LAKE.ry - 8, fill: "#3a73a8" }, g);
+  },
+  road: (g, d) => {
+    el("path", { d, fill: "none", stroke: "#857e6f", "stroke-width": 10.5, "stroke-linecap": "round" }, g);
+    el("path", { d, fill: "none", stroke: "#dcd4c2", "stroke-width": 7.5, "stroke-linecap": "round" }, g);
+  },
+  wall: (g, d) => {
+    el("path", { d, fill: "none", stroke: "#36322c", "stroke-width": 6.5, "stroke-linecap": "round" }, g);
+    el("path", { d, fill: "none", stroke: "#77716a", "stroke-width": 3.5, "stroke-linecap": "round" }, g);
+  },
+  house: (g, h, p) => {
+    el("path", { d: box(h.x + 1.3, h.y + 1.5, 9, 7, h.a), fill: "#1d1914", opacity: 0.5 }, g);
+    el("path", { d: box(h.x, h.y, 9, 7, h.a), fill: AIR.roof[Math.floor(p.rnd() * AIR.roof.length)]!, stroke: "#3b2418", "stroke-width": 0.5 }, g);
+    const r = (h.a * Math.PI) / 180;
+    el("path", { d: `M${(h.x - 4.5 * Math.cos(r)).toFixed(1)},${(h.y - 4.5 * Math.sin(r)).toFixed(1)} L${(h.x + 4.5 * Math.cos(r)).toFixed(1)},${(h.y + 4.5 * Math.sin(r)).toFixed(1)}`, stroke: "#3b2418", "stroke-width": 0.7, opacity: 0.7 }, g);
+  },
+  roof: (h) => box(h.x, h.y, 9, 7, h.a),
+  houseSpacing: 10,
+  tree: (g, s, p) => {
+    for (let k = 0; k < 3; k++) {
+      const x = s.x + (p.rnd() - 0.5) * 7;
+      const y = s.y + (p.rnd() - 0.5) * 7;
+      el("circle", { cx: x + 1.5, cy: y + 1.8, r: s.a * 0.62, fill: "#121c0c", opacity: 0.4 }, g);
+      el("circle", { cx: x, cy: y, r: s.a * 0.62, fill: k % 2 ? "#2f5a22" : "#3b6e2b" }, g);
+    }
+  },
+  trees: 5,
+  mon: (g) => {
+    el("rect", { x: 31, y: 30, width: 40, height: 40, fill: "#1d1914", opacity: 0.35 }, g);
+    el("rect", { x: 29, y: 28, width: 40, height: 40, fill: "#d9d1bf", stroke: "#2b2620", "stroke-width": 0.8 }, g);
+    el("rect", { x: 37, y: 36, width: 24, height: 24, fill: "#7fa65a" }, g);
+    // The church, a cross of roofs from above.
+    el("path", { d: "M44,14 L56,14 L56,24 L64,24 L64,32 L56,32 L56,48 L44,48 L44,32 L36,32 L36,24 L44,24 Z", fill: "#a85536", stroke: "#2b2620", "stroke-width": 0.8 }, g);
+    el("path", { d: "M50,14 L50,48 M36,28 L64,28", stroke: "#6e3420", "stroke-width": 0.9 }, g);
+  },
+  garden: (g, b, p) => flowerBeds(g, b, p, ["#d9497a", "#efc23f", "#f5f1e6", "#9d5fc4"], "#2f5a22", "#1f3d15", "#cfc6b0"),
+  pen: (g, x, y) => {
+    el("path", { d: `M${x - 6},${y - 6} L${x + 6},${y - 6} L${x + 6},${y + 2} L${x},${y + 8} L${x - 6},${y + 2} Z`, fill: "#2f5fa8", stroke: "#f4efe2", "stroke-width": 1.4 }, g);
+  },
+  end: (g) => {
+    el("circle", { cx: VILLAGE.x, cy: VILLAGE.y, r: VILLAGE.r, fill: "#dcd4c2", stroke: "#857e6f", "stroke-width": 1 }, g);
+    for (const [dx, dy] of [
+      [-3.5, -3],
+      [3.5, -3],
+      [0, 3.5],
+    ] as const)
+      el("path", { d: box(VILLAGE.x + dx, VILLAGE.y + dy, 5.5, 4.2, 0), fill: "#b85c3b", stroke: "#3b2418", "stroke-width": 0.5 }, g);
+  },
+  piece: (g, kind, colour) => solidPiece(g, kind, colour),
+  roadWidth: 7.5,
+  table: "#2f3d24",
+  spot: "#fff4b8",
+  last: "#ffd23f",
+};
+
+/* ---------------------------------------------------------------- children's scribbles */
+
 const scribble: TownsArt = {
-  bg: (g, p) => {
-    el("rect", { x: 0, y: 0, width: 100, height: 100, fill: "#fffdf5" }, g);
-    let d = "";
-    for (let y = 6; y < 100; y += 9) d += `${p.wob(`M2,${y} L98,${y + 3}`, 3, 6)} `;
-    el("path", { d, fill: "none", stroke: "#58c24a", "stroke-width": 2.4, "stroke-linecap": "round", opacity: 0.7 }, g);
-  },
-  city: (w, f, wall, p) => {
-    let z = "M-5,0";
-    for (let y = 0; y < 105; y += 5) z += ` L${y % 10 ? 105 : -5},${y + p.rnd() * 3}`;
-    el("path", { d: p.wob(z, 2, 5), fill: "none", stroke: "#f2a93b", "stroke-width": 4, "stroke-linejoin": "round", "clip-path": p.clip(w, f) }, w);
-    if (wall) for (let k = 0; k < 2; k++) el("path", { d: p.wob(wall, 3, 3), fill: "none", stroke: "#d2462f", "stroke-width": 2.6, "stroke-linecap": "round" }, w);
-    const houses = wall ? [[38, 2]] : [[20, 20], [60, 22], [24, 60], [62, 62]];
-    for (const [x, y] of houses as [number, number][])
-      el("path", { d: p.wob(`M${x},${y + 16} L${x},${y + 6} L${x + 8},${y} L${x + 16},${y + 6} L${x + 16},${y + 16}`, 2, 3), fill: "none", stroke: "#7b3fa0", "stroke-width": 2.4, "stroke-linejoin": "round" }, w);
-  },
-  road: (g, d, p) => {
-    for (let k = 0; k < 2; k++) el("path", { d: p.wob(d, 3, 4), fill: "none", stroke: "#7d7d86", "stroke-width": 5.5, "stroke-linecap": "round", opacity: 0.85 }, g);
+  defs: (id) => {
+    const p = new Pen(new Rand(1234));
+    let grass = "";
+    // Crayon lines across, each starting and ending at the same height so they run on into the next tile.
+    for (let y = 5; y < 100; y += 9) {
+      const pts = samples(`M0,${y} L100,${y}`, 6).map(([x, yy], i, all) => [x, i === 0 || i === all.length - 1 ? yy : yy + (p.rnd() - 0.5) * 3.5] as const);
+      grass += `M${pts.map(([x, yy]) => `${x.toFixed(1)},${yy.toFixed(1)}`).join(" L")} `;
+    }
+    let zig = "M0,0";
+    for (let y = 0; y <= 100; y += 5) zig += ` L${y % 10 ? 100 : 0},${y}`;
+    return (
+      `<pattern id="${id}-field" width="100" height="100" patternUnits="userSpaceOnUse"><rect width="100" height="100" fill="#fffdf5"/><path d="${grass}" fill="none" stroke="#58c24a" stroke-width="2.4" stroke-linecap="round" opacity=".7"/></pattern>` +
+      `<pattern id="${id}-city" width="100" height="100" patternUnits="userSpaceOnUse"><rect width="100" height="100" fill="#fff4dc"/><path d="${p.wob(zig, 2, 5)}" fill="none" stroke="#f2a93b" stroke-width="4" stroke-linejoin="round"/></pattern>`
+    );
   },
   river: (g, d, p) => {
     for (let k = 0; k < 3; k++) el("path", { d: p.wob(d, 5, 4), fill: "none", stroke: "#3b8fe0", "stroke-width": 5, "stroke-linecap": "round", opacity: 0.75 }, g);
   },
   spring: (g, p) => {
-    el("path", { d: p.wob("M50,42 A10,10 0 1 1 49.9,42", 2, 2), fill: "#9fd0ff", stroke: "#3b8fe0", "stroke-width": 3 }, g);
+    el("path", { d: p.wob(`M${SPRING.x},${SPRING.y - 10} A10,10 0 1 1 ${SPRING.x - 0.1},${SPRING.y - 10}`, 2, 2), fill: "#9fd0ff", stroke: "#3b8fe0", "stroke-width": 3 }, g);
   },
   lake: (g, p) => {
     el("path", { d: p.wob("M22,56 C22,30 78,30 78,56 C78,80 22,80 22,56 Z", 3, 3), fill: "#9fd0ff", stroke: "#3b8fe0", "stroke-width": 3 }, g);
   },
+  road: (g, d, p) => {
+    for (let k = 0; k < 2; k++) el("path", { d: p.wob(d, 3, 4), fill: "none", stroke: "#7d7d86", "stroke-width": 5.5, "stroke-linecap": "round", opacity: 0.85 }, g);
+  },
+  wall: (g, d, p) => {
+    for (let k = 0; k < 2; k++) el("path", { d: p.wob(d, 3, 3), fill: "none", stroke: "#d2462f", "stroke-width": 2.6, "stroke-linecap": "round" }, g);
+  },
+  house: (g, h, p) => {
+    el("path", { d: p.wob(scribbleHouse(h), 1.6, 3), fill: "none", stroke: "#7b3fa0", "stroke-width": 2.2, "stroke-linejoin": "round" }, g);
+  },
+  roof: (h) => scribbleHouse(h),
+  roofOutline: true,
+  houseSpacing: 22,
+  tree: (g, s, p) => {
+    el("path", { d: p.wob(`M${s.x},${s.y + 9} L${s.x},${s.y}`, 1, 2), stroke: "#8a5a2b", "stroke-width": 2.4, fill: "none" }, g);
+    el("path", { d: p.wob(`M${s.x - 6},${s.y - 1} C${s.x - 8},${s.y - 10} ${s.x + 8},${s.y - 10} ${s.x + 6},${s.y - 1} C${s.x + 4},${s.y + 3} ${s.x - 4},${s.y + 3} ${s.x - 6},${s.y - 1} Z`, 1.6, 2), fill: "#8fd46a", stroke: "#2f9a3a", "stroke-width": 2 }, g);
+  },
+  trees: 2,
   mon: (g, p) => {
     el("path", { d: p.wob("M36,66 L36,46 L64,46 L64,66 Z", 2.5, 3), fill: "#ffe9a8", stroke: "#3b6fd1", "stroke-width": 2.6, "stroke-linejoin": "round" }, g);
     el("path", { d: p.wob("M32,47 L50,28 L68,47", 2.5, 3), fill: "none", stroke: "#d2462f", "stroke-width": 3 }, g);
     el("path", { d: p.wob("M50,28 L50,16 M45,21 L55,21", 1.5, 2), fill: "none", stroke: "#7b3fa0", "stroke-width": 2.6 }, g);
   },
-  garden: (g, p) => {
-    const flowers: [number, number, string][] = [[34, 38, "#e5527a"], [58, 34, "#f2a93b"], [42, 58, "#7b3fa0"], [64, 56, "#e5527a"]];
-    for (const [x, y, fill] of flowers) {
-      el("path", { d: p.wob(`M${x},${y + 18} L${x},${y + 4}`, 1.5, 2), fill: "none", stroke: "#2f9a3a", "stroke-width": 3.5 }, g);
-      el("circle", { cx: x, cy: y, r: 6, fill }, g);
-    }
+  garden: (g, b, p) => {
+    const x0 = b.x - b.w / 2;
+    const y0 = b.y - b.h / 2;
+    el("path", { d: p.wob(`M${x0},${y0} L${x0 + b.w},${y0} L${x0 + b.w},${y0 + b.h} L${x0},${y0 + b.h} Z`, 2, 4), fill: "#e3f7c9", stroke: "#2f9a3a", "stroke-width": 2.4 }, g);
+    const colours = ["#e5527a", "#f2a93b", "#7b3fa0", "#3b8fe0"];
+    for (let y = y0 + 9; y < y0 + b.h - 4; y += 11)
+      for (let x = x0 + 8; x < x0 + b.w - 4; x += 11) {
+        el("path", { d: p.wob(`M${x},${y + 6} L${x},${y}`, 1, 2), fill: "none", stroke: "#2f9a3a", "stroke-width": 2 }, g);
+        el("circle", { cx: x, cy: y, r: 3.6, fill: colours[Math.floor(p.rnd() * colours.length)]! }, g);
+      }
   },
   pen: (g, x, y, p) => {
     el("path", { d: p.wob(`M${x - 7},${y + 7} L${x},${y - 8} L${x + 7},${y + 7} L${x - 8},${y - 2} L${x + 8},${y - 2} Z`, 1.5, 2), fill: "none", stroke: "#3b6fd1", "stroke-width": 2.4, "stroke-linejoin": "round" }, g);
@@ -384,131 +438,68 @@ const scribble: TownsArt = {
     for (let k = 0; k < 2; k++) el("path", { d: p.wob(d, 2.2, 3), fill: "none", stroke: "#2b2b33", "stroke-width": 2.2, "stroke-linejoin": "round" }, g);
     if (kind === "abbot") el("path", { d: p.wob("M0,-3 L0,11 M-6,2 L6,2", 1.2, 2), fill: "none", stroke: "#2b2b33", "stroke-width": 2 }, g);
   },
+  roadWidth: 6,
   table: "#efe6cc",
   spot: "#e5527a",
   last: "#3b8fe0",
 };
 
-const davinci: TownsArt = {
-  bg: (g, p) => {
-    el("rect", { x: 0, y: 0, width: 100, height: 100, fill: "#ead9b0" }, g);
-    el("rect", { x: 1, y: 1, width: 98, height: 98, fill: "none", stroke: "#b99a62", "stroke-width": 0.6 }, g);
-    let d = "";
-    for (let i = 0; i < 20; i++) {
-      const x = 6 + p.rnd() * 86;
-      const y = 8 + p.rnd() * 86;
-      d += `M${x},${y} q1.5,-4 3,-5 M${x + 2},${y} q.5,-3 1.5,-4 `;
-    }
-    el("path", { d, fill: "none", stroke: "#7b5a32", "stroke-width": 0.5, opacity: 0.8 }, g);
-  },
-  city: (w, f, wall, p) => {
-    const c = p.clip(w, f);
-    el("path", { d: f, fill: "#dcc391" }, w);
-    let h = "";
-    for (let i = -100; i < 200; i += 3.2) h += `M${i},0 L${i + 100},100 `;
-    for (let i = 0; i < 300; i += 5.5) h += `M${i},0 L${i - 100},100 `;
-    el("path", { d: h, fill: "none", stroke: "#5b3a1e", "stroke-width": 0.35, opacity: 0.75, "clip-path": c }, w);
-    if (wall) {
-      el("path", { d: wall, fill: "none", stroke: "#3e2612", "stroke-width": 1.4 }, w);
-      el("path", { d: wall, fill: "none", stroke: "#3e2612", "stroke-width": 0.5, transform: "translate(0 -2.5)", opacity: 0.7 }, w);
-    }
-    const towers = wall ? [[46, 2]] : [[30, 26], [66, 30], [46, 62]];
-    for (const [x, y] of towers as [number, number][])
-      el("path", { d: `M${x - 4},${y + 14} L${x - 4},${y + 4} L${x},${y} L${x + 4},${y + 4} L${x + 4},${y + 14} M${x - 4},${y + 4} L${x + 4},${y + 4}`, fill: "#e2cc9c", stroke: "#3e2612", "stroke-width": 0.8 }, w);
-  },
-  road: (g, d) => {
-    el("path", { d, fill: "none", stroke: "#3e2612", "stroke-width": 8.5 }, g);
-    el("path", { d, fill: "none", stroke: "#ead9b0", "stroke-width": 7 }, g);
-    el("path", { d, fill: "none", stroke: "#7b5a32", "stroke-width": 0.4, "stroke-dasharray": "1.5 3" }, g);
-  },
-  river: (g, d) => {
-    el("path", { d, fill: "none", stroke: "#3e2612", "stroke-width": 15 }, g);
-    el("path", { d, fill: "none", stroke: "#d6c79f", "stroke-width": 13.4 }, g);
-    for (const o of [-3.5, 0, 3.5]) el("path", { d, fill: "none", stroke: "#4a5f6a", "stroke-width": 0.45, "stroke-dasharray": "5 2 1 2", transform: `translate(${o * 0.3} ${o})` }, g);
-  },
-  spring: (g) => {
-    el("circle", { cx: 50, cy: 52, r: 10, fill: "#d6c79f", stroke: "#3e2612", "stroke-width": 1 }, g);
-    for (const r of [3, 6]) el("circle", { cx: 50, cy: 52, r, fill: "none", stroke: "#4a5f6a", "stroke-width": 0.5 }, g);
-  },
-  lake: (g, p) => {
-    el("ellipse", { cx: 50, cy: 56, rx: 28, ry: 20, fill: "#d6c79f", stroke: "#3e2612", "stroke-width": 1 }, g);
-    let d = "";
-    for (let y = 42; y < 74; y += 3.5) d += `M${30 + p.rnd() * 6},${y} q10,-1.5 ${30 + p.rnd() * 8},0 `;
-    el("path", { d, fill: "none", stroke: "#4a5f6a", "stroke-width": 0.45 }, g);
-  },
-  mon: (g) => {
-    el("path", { d: "M34,66 L34,48 L66,48 L66,66 Z M34,48 Q50,26 66,48 M50,33 L50,22 M47,25 L53,25 M44,66 L44,56 Q50,50 56,56 L56,66", fill: "#e2cc9c", stroke: "#3e2612", "stroke-width": 1 }, g);
-    let h = "";
-    for (let x = 35; x < 66; x += 2.4) h += `M${x},49 L${x - 3},66 `;
-    el("path", { d: h, fill: "none", stroke: "#5b3a1e", "stroke-width": 0.3, opacity: 0.6 }, g);
-  },
-  garden: (g) => {
-    el("rect", { x: 28, y: 28, width: 44, height: 44, fill: "#e2cc9c", stroke: "#3e2612", "stroke-width": 1.4 }, g);
-    el("path", { d: "M28,50 L72,50 M50,28 L50,72", stroke: "#3e2612", "stroke-width": 0.8 }, g);
-    for (const [px, py] of [[39, 39], [61, 39], [39, 61], [61, 61]] as [number, number][])
-      for (let a = 0; a < 6; a++) {
-        const t = (a * Math.PI) / 3;
-        const cx = px + Math.cos(t) * 3.5;
-        const cy = py + Math.sin(t) * 3.5;
-        el("ellipse", { cx, cy, rx: 2.8, ry: 1.4, transform: `rotate(${a * 60} ${cx} ${cy})`, fill: "#ead9b0", stroke: "#3e2612", "stroke-width": 0.5 }, g);
-      }
-  },
-  pen: (g, x, y) => {
-    el("path", { d: `M${x - 6},${y - 6} L${x + 6},${y - 6} L${x + 6},${y + 1} Q${x},${y + 9} ${x - 6},${y + 1} Z M${x},${y - 6} L${x},${y + 5} M${x - 6},${y - 1} L${x + 6},${y - 1}`, fill: "#c9a86a", stroke: "#3e2612", "stroke-width": 0.8 }, g);
-  },
-  end: (g) => {
-    el("circle", { cx: 50, cy: 50, r: 8, fill: "#e2cc9c", stroke: "#3e2612", "stroke-width": 1 }, g);
-    el("circle", { cx: 50, cy: 50, r: 4.5, fill: "none", stroke: "#3e2612", "stroke-width": 0.5 }, g);
-  },
-  piece: (g, kind, colour, p) => {
-    const d = kind === "abbot" ? ABBOT : MEEPLE;
-    // An ink figure with a wash of the player's colour, and a little hatching for shade.
-    el("path", { d, fill: colour, opacity: 0.85 }, g);
-    const c = p.clip(g, d);
-    let h = "";
-    for (let x = -20; x < 24; x += 2.6) h += `M${x},-18 L${x - 10},18 `;
-    el("path", { d: h, fill: "none", stroke: "#3e2612", "stroke-width": 0.5, opacity: 0.55, "clip-path": c }, g);
-    el("path", { d, fill: "none", stroke: "#3e2612", "stroke-width": 1.4, "stroke-linejoin": "round" }, g);
-    if (kind === "abbot") el("path", { d: "M0,-4 L0,11 M-6,2 L6,2", stroke: "#3e2612", "stroke-width": 1.2 }, g);
-  },
-  table: "#cdb68a",
-  spot: "#7a1f12",
-  last: "#b3261e",
-};
+function scribbleHouse(h: Spot): string {
+  return `M${h.x - 7},${h.y + 7} L${h.x - 7},${h.y - 1} L${h.x},${h.y - 7} L${h.x + 7},${h.y - 1} L${h.x + 7},${h.y + 7} Z`;
+}
 
-export const TOWNS_ART: Record<TownsTheme, TownsArt> = { classic, scribble, davinci };
+export const TOWNS_ART: Record<TownsTheme, TownsArt> = { painted, aerial, scribble };
+
+/** A style that exists: a room saved with art since retired gets the first one. */
+export const artOf = (theme: string | undefined): TownsArt => TOWNS_ART[(theme ?? "") as TownsTheme] ?? painted;
+export const themeName = (theme: string | undefined): TownsTheme => (TOWNS_ART[(theme ?? "") as TownsTheme] ? (theme as TownsTheme) : "painted");
 
 /* ------------------------------------------------------------------ pictures */
 
-/** One tile, unturned, as SVG markup in a 100 × 100 box. */
-export function tileSvg(theme: TownsTheme, kind: TownsKind): string {
-  const T = TOWNS_ART[theme];
+/**
+ * One tile, unturned, as SVG markup in a 100 × 100 box. On the map the ground comes from the map's textures, so
+ * the tile is drawn without it (`ground` false); on its own (in a hand, on the options screen) it has its own.
+ */
+export function tileSvg(theme: TownsTheme, kind: TownsKind, ground = true): string {
+  const T = artOf(theme);
   const t = ART[kind];
+  const geo = tileGeometry(kind);
   const p = new Pen(new Rand(t.seed));
   const svg = el("svg", { xmlns: "http://www.w3.org/2000/svg", viewBox: "0 0 100 100" });
   const g = el("g", {}, svg);
-  T.bg(g, p);
+  if (ground) {
+    el("defs", {}, svg).kids.push({ tag: "raw", attrs: {}, kids: [] });
+    raw.set(svg, T.defs("g"));
+    el("rect", { x: 0, y: 0, width: 100, height: 100, fill: "url(#g-field)" }, g);
+    for (const c of geo.cities) el("path", { d: c.fill, fill: "url(#g-city)" }, g);
+  }
   for (const d of t.river ?? []) T.river(g, d, p);
   if (t.spring) T.spring(g, p);
   if (t.lake) T.lake(g, p);
-  for (const d of t.roads ?? []) T.road(g, d, p);
-  for (const [shape, dir] of t.city ?? []) {
-    const w = el("g", { transform: `rotate(${dir ? ROT[dir] : 0} 50 50)` }, g);
-    const [fill, wall] = SHAPES[shape];
-    T.city(w, fill, wall, p);
-  }
+  for (const r of geo.roads) T.road(g, r.d, p);
+  for (const h of houseSpots(kind, T.houseSpacing)) T.house(g, h, p);
+  for (const c of geo.cities) if (c.wall) T.wall(g, c.wall, p);
+  for (const s of geo.treeSpots.slice(0, T.trees)) T.tree(g, s, p);
   if (t.mon) T.mon(g, p);
   if (t.mon2) T.mon(small(g, 50, 72, 0.55), p);
-  if (t.garden) T.garden(small(g, t.garden[0], t.garden[1], 0.42), p);
+  if (t.garden) T.garden(g, t.garden, p);
   if (t.end) T.end(g, p);
   if (t.pen) T.pen(g, t.pen[0], t.pen[1], p);
-  return markup(svg);
+  return withRaw(svg);
+}
+
+/** Raw markup (the textures) to put in a picture's first `<defs>`. */
+const raw = new WeakMap<El, string>();
+function withRaw(svg: El): string {
+  const extra = raw.get(svg);
+  const out = markup(svg);
+  return extra ? out.replace("<raw/>", extra) : out;
 }
 
 /** A piece, as SVG markup in a 40 × 40 box with the figure in the middle. */
 export function pieceSvg(theme: TownsTheme, kind: "follower" | "abbot", colour: string): string {
   const svg = el("svg", { xmlns: "http://www.w3.org/2000/svg", viewBox: "-20 -20 40 40" });
-  TOWNS_ART[theme].piece(el("g", {}, svg), kind, colour, new Pen(new Rand(kind === "abbot" ? 4242 : 1717)));
+  artOf(theme).piece(el("g", {}, svg), kind, colour, new Pen(new Rand(kind === "abbot" ? 4242 : 1717)));
   return markup(svg);
 }
 
@@ -520,6 +511,6 @@ function cached(key: string, make: () => string): string {
   return url;
 }
 
-/** A tile's picture as a data URL, made once per theme. */
-export const tileUrl = (theme: TownsTheme, kind: TownsKind): string => cached(`t:${theme}:${kind}`, () => tileSvg(theme, kind));
+/** A tile's picture as a data URL, made once per style: with its own ground, or without for the map. */
+export const tileUrl = (theme: TownsTheme, kind: TownsKind, ground = true): string => cached(`t:${theme}:${kind}:${ground}`, () => tileSvg(theme, kind, ground));
 export const pieceUrl = (theme: TownsTheme, kind: "follower" | "abbot", colour: string): string => cached(`p:${theme}:${kind}:${colour}`, () => pieceSvg(theme, kind, colour));

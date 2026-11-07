@@ -94,9 +94,26 @@ that data. A theme is a separate drawing module with one function per feature: f
 river, spring, lake, monastery, garden, pennant and crossroads. Walls are drawn only where a city meets a field,
 never along a tile edge where the city carries on. The host picks the theme in the game options.
 
-- Classic (the default): flat, bold shapes; easiest to read across a room.
+- Painted countryside (the default): mown fields with trees, stone walls, red-tiled roofs, dirt roads.
+- Aerial patchwork: the land from above; crop fields at different angles with hedgerows, packed rooftops.
 - Children's scribbles: crayon on cream paper, wobbly outlines, colouring over the lines.
-- Da Vinci sketchbook: brown ink on parchment, cross-hatched cities, ink-stroke grass.
+
+Classic and Da Vinci were retired; a room saved with either loads with the painted countryside.
+
+**Seamless ground.** The grass and the inside of cities are textures laid across the whole map (SVG patterns in
+map units), not drawn in each tile, so they run on from tile to tile however the tiles are turned. A tile's
+picture on the map has no ground of its own: just its roads, river, walls, houses, trees and buildings. On its own
+(in a hand, on the options screen) a tile draws its own ground. `towns/geometry.ts` works out, per kind of tile,
+which shape is which segment of the rules, each field's area (filling a fine grid between roads, rivers, cities
+and buildings), and places for houses and trees.
+
+**Colour shading.** The server sends who holds what (`claims`): every road, city, field, monastery and garden with
+pieces on it and who has the most there, and every finished one with who scored it. The map paints a held city's
+roofs and walls in that colour with flags on the walls, a road's surface, a field (with a fence inside its edges)
+and a ring round a monastery or garden. Ties are striped in all the tied players' colours. Each player's latest tile
+glows in their colour until they lay another (`latest`).
+
+Gardens fill most of their side of the tile, so they show round an abbot standing in them.
 
 Followers and the abbot change with the theme too; each player keeps their colour.
 

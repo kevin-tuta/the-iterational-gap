@@ -28,7 +28,7 @@ export const TOWNS = {
   scaleFollowers: { 1: 7, 2: 10, 3: 14, 5: 20, 10: 28 } as Record<number, number>,
   /** Tiles each player holds when playing with a hand. */
   handSize: 5,
-  themes: ["classic", "scribble", "davinci"],
+  themes: ["painted", "aerial", "scribble"],
   /** The start tile with the river off (one of the four D tiles), and the river's first and last tiles. */
   start: "D",
   spring: "r1",
@@ -87,11 +87,11 @@ export const TOWNS_TILES = {
   C: { count: 1, segments: [city(ALL, [30, 40], true)] },
   D: { count: 4, segments: [city([0, 1, 2], [50, 11]), road([4, 10], [26, 50]), field([3, 11], [74, 33], [0]), field([5, 6, 7, 8, 9], [50, 78])] },
   E: { count: 4, segments: [city([0, 1, 2], [50, 11]), field(except(0, 1, 2), [24, 62], [0])] },
-  Eg: { count: 1, segments: [city([0, 1, 2], [50, 11]), field(except(0, 1, 2), [22, 52], [0]), garden([50, 70])] },
+  Eg: { count: 1, segments: [city([0, 1, 2], [50, 11]), field(except(0, 1, 2), [13, 36], [0]), garden([50, 68])] },
   F: { count: 2, segments: [city([3, 4, 5, 9, 10, 11], [28, 50], true), field([0, 1, 2], [50, 7], [0]), field([6, 7, 8], [50, 93], [0])] },
   G: { count: 1, segments: [city([0, 1, 2, 6, 7, 8], [50, 50]), field([3, 4, 5], [93, 50], [0]), field([9, 10, 11], [7, 50], [0])] },
   H: { count: 2, segments: [city([3, 4, 5], [89, 50]), city([9, 10, 11], [11, 50]), field([0, 1, 2, 6, 7, 8], [50, 30], [0, 1])] },
-  Hg: { count: 1, segments: [city([3, 4, 5], [89, 50]), city([9, 10, 11], [11, 50]), field([0, 1, 2, 6, 7, 8], [50, 18], [0, 1]), garden([50, 50])] },
+  Hg: { count: 1, segments: [city([3, 4, 5], [89, 50]), city([9, 10, 11], [11, 50]), field([0, 1, 2, 6, 7, 8], [50, 13], [0, 1]), garden([50, 54])] },
   I: { count: 2, segments: [city([0, 1, 2], [40, 11]), city([3, 4, 5], [89, 60]), field([6, 7, 8, 9, 10, 11], [36, 62], [0, 1])] },
   J: { count: 3, segments: [city([0, 1, 2], [50, 11]), road([4, 7], [64, 64]), field([3, 8, 9, 10, 11], [26, 50], [0]), field([5, 6], [86, 86])] },
   K: { count: 3, segments: [city([0, 1, 2], [50, 11]), road([7, 10], [36, 64]), field([3, 4, 5, 6, 11], [74, 50], [0]), field([8, 9], [14, 86])] },
@@ -106,9 +106,9 @@ export const TOWNS_TILES = {
   S: { count: 2, segments: [city([0, 1, 2, 3, 4, 5, 9, 10, 11], [26, 26], true), road([7], [50, 86]), field([6], [86, 95], [0]), field([8], [14, 95], [0])] },
   T: { count: 1, segments: [city([0, 1, 2, 3, 4, 5, 9, 10, 11], [50, 32]), road([7], [50, 86]), field([6], [86, 95], [0]), field([8], [14, 95], [0])] },
   U: { count: 6, segments: [road([1, 7], [50, 50]), field([0, 8, 9, 10, 11], [22, 70]), field([2, 3, 4, 5, 6], [78, 50])] },
-  Ug: { count: 2, segments: [road([1, 7], [50, 50]), field([0, 8, 9, 10, 11], [22, 70]), field([2, 3, 4, 5, 6], [78, 50]), garden([24, 30])] },
+  Ug: { count: 2, segments: [road([1, 7], [50, 50]), field([0, 8, 9, 10, 11], [22, 70]), field([2, 3, 4, 5, 6], [78, 50]), garden([24, 35])] },
   V: { count: 7, segments: [road([7, 10], [36, 64]), field([0, 1, 2, 3, 4, 5, 6, 11], [70, 32]), field([8, 9], [14, 86])] },
-  Vg: { count: 2, segments: [road([7, 10], [36, 64]), field([0, 1, 2, 3, 4, 5, 6, 11], [74, 68]), field([8, 9], [14, 86]), garden([72, 28])] },
+  Vg: { count: 2, segments: [road([7, 10], [36, 64]), field([0, 1, 2, 3, 4, 5, 6, 11], [74, 68]), field([8, 9], [14, 86]), garden([73, 27])] },
   W: { count: 4, segments: [road([10], [22, 50]), road([4], [78, 50]), road([7], [50, 80]), field([11, 0, 1, 2, 3], [50, 24]), field([5, 6], [80, 80]), field([8, 9], [20, 80])] },
   X: { count: 1, segments: [road([1], [50, 20]), road([4], [80, 50]), road([7], [50, 80]), road([10], [20, 50]), field([2, 3], [80, 20]), field([5, 6], [80, 80]), field([8, 9], [20, 80]), field([11, 0], [20, 20])] },
   r1: { count: 1, river: true, segments: [field(except(7), [24, 26])] },
@@ -189,6 +189,15 @@ export type TownsMove = z.infer<typeof TownsMoveSchema>;
 /** A place the drawn tile fits, and the segments of it a follower or the abbot could go on there. */
 export const TownsOptionSchema = z.object({ x: CoordSchema, y: CoordSchema, rot: TownsRotSchema, follower: z.array(TownsSegSchema), abbot: z.array(TownsSegSchema) });
 export type TownsOption = z.infer<typeof TownsOptionSchema>;
+
+/**
+ * Who holds part of the map, for shading it in their colour: the players with the most pieces on a road, city,
+ * field, monastery or garden (all of them when tied), or who scored it when it was finished (`built`). Each node is
+ * a segment of a laid tile, `tile * 16 + seg`.
+ */
+export const TownsClaimSchema = z.object({ players: z.array(TownsPlayerSchema), nodes: z.array(z.number().int().min(0)), built: z.boolean().optional() });
+export type TownsClaim = z.infer<typeof TownsClaimSchema>;
+export const townsNode = (tile: number, seg: number): number => tile * 16 + seg;
 
 /** A tile in your hand, and (on your turn) every place it fits. */
 export const TownsHeldSchema = z.object({ kind: TownsKindSchema, options: z.array(TownsOptionSchema) });

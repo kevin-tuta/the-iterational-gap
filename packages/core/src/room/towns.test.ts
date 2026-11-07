@@ -299,3 +299,24 @@ describe("more tiles and hands", () => {
     expect(g(h).hands![h.ids.get(leaver)!]).toBeUndefined();
   });
 });
+
+describe("shading the map", () => {
+  it("sends who holds what, who built what was finished, and everyone's latest tile", () => {
+    const h = game({ townsRiver: false });
+    const me = turnName(h);
+    const id = h.ids.get(me)!;
+    // The first player closes the start tile's city with a city edge above it and a follower in it.
+    g(h).tile = "E";
+    h.send(me, { type: "townsPlace", turn: 0, x: 0, y: -1, rot: 2, move: { kind: "follower", seg: 0 } });
+    const s = state(h);
+    expect(s.latest).toEqual({ [id]: 1 });
+    expect(s.claims).toContainEqual({ players: [id], nodes: [16 + 0, 0], built: true });
+    // The other player puts a follower on the road: they hold it now.
+    const other = turnName(h);
+    const o = state(h, other).options.find((x) => x.follower.length > 0)!;
+    h.send(other, { type: "townsPlace", turn: 1, x: o.x, y: o.y, rot: o.rot, move: { kind: "follower", seg: o.follower[0]! } });
+    const after = state(h);
+    expect(Object.keys(after.latest!)).toHaveLength(2);
+    expect(after.claims!.some((c) => !c.built && c.players.includes(h.ids.get(other)!))).toBe(true);
+  });
+});

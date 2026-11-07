@@ -1188,6 +1188,9 @@ button.cn-card.armed{box-shadow:0 0 0 3px var(--c-accent) inset}
 .tt-end ul{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
 .tt-end summary{cursor:pointer}
 @media (max-aspect-ratio:1/1),(max-width:800px){.tt-big-body,.tt-results.big{grid-template-columns:1fr}.tt-big-map{height:60dvh}}
+.tt-glow{animation:tt-pulse 1.8s ease-in-out infinite}
+@keyframes tt-pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion:reduce){.tt-glow{animation:none}}
 .tt-full{position:fixed;inset:0;overflow:hidden;background:var(--c-bg)}
 .tt-full-map{position:absolute;inset:0;height:100%;border-radius:0;box-shadow:none}
 .tt-full .tt-zoom{top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right))}

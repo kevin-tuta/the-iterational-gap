@@ -285,10 +285,12 @@ function MyTurn({ room, st, onLeave }: { room: UseRoom; st: State; onLeave: () =
   const controls: MapControl[] = piece
     ? [
         { icon: "undo", label: S.towns.undo, disabled: sent, onClick: () => { setMove({ kind: "none" }); setStep("place"); } },
+        { icon: "noFollower", label: S.towns.none, disabled: sent, onClick: () => send({ kind: "none" }) },
         { icon: "check", label: S.towns.confirmPiece, primary: true, disabled: sent || !chosen, onClick: () => send(move) },
       ]
     : [
         { icon: "redo", label: S.towns.turn, disabled: !canTurn, onClick: turn },
+        { icon: "noFollower", label: S.towns.layNone, disabled: sent, onClick: () => send({ kind: "none" }) },
         { icon: "check", label: S.towns.layIt, primary: true, onClick: () => { setMove({ kind: "none" }); setStep("piece"); } },
       ];
 
@@ -300,6 +302,8 @@ function MyTurn({ room, st, onLeave }: { room: UseRoom; st: State; onLeave: () =
         board={st.board}
         pieces={st.pieces}
         colours={colours}
+        claims={st.claims}
+        latest={st.latest}
         spots={piece ? undefined : spots}
         ghost={ghost}
         targets={piece ? targets : undefined}
@@ -319,9 +323,6 @@ function MyTurn({ room, st, onLeave }: { room: UseRoom; st: State; onLeave: () =
         <p className="small tt-hint">{hint}</p>
         {piece ? (
           <div className="tt-choices">
-            <button type="button" className="btn tt-choice" disabled={sent} onClick={() => send({ kind: "none" })}>
-              {S.towns.none}
-            </button>
             {st.recall ? (
               <button type="button" className="btn tt-choice" disabled={sent} onClick={() => send({ kind: "recall" })}>
                 <PieceIcon theme={theme} kind="abbot" colour={mine} size={24} /> {S.towns.recallFor(recallPoints)}
@@ -348,7 +349,7 @@ function Watch({ room, st, onLeave }: { room: UseRoom; st: State; onLeave: () =>
   const playing = view.you !== null && st.order.includes(view.you);
   return (
     <main className="tt-full">
-      <TownsMap theme={theme} board={st.board} pieces={st.pieces} colours={colours} showLast follow={FOLLOW} pannable className="tt-full-map" />
+      <TownsMap theme={theme} board={st.board} pieces={st.pieces} colours={colours} claims={st.claims} latest={st.latest} showLast follow={FOLLOW} pannable className="tt-full-map" />
       <Hud view={view} st={st} colours={colours} onLeave={onLeave} />
       <div className="tt-tray">
         <div className="tt-tray-row">
@@ -378,7 +379,7 @@ function ResultsBody({ view, res, big }: { view: RoomView; res: Results; big?: b
   const features = ["road", "city", "monastery", "garden", "field"] as const;
   return (
     <div className={`tt-results${big ? " big" : ""}`}>
-      <TownsMap theme={themeOf(view)} board={res.board} pieces={res.pieces} colours={cs} pannable={!big} className={big ? "tt-big-map" : "tt-phone-map"} />
+      <TownsMap theme={themeOf(view)} board={res.board} pieces={res.pieces} colours={cs} claims={res.claims} pannable={!big} className={big ? "tt-big-map" : "tt-phone-map"} />
       <section className="results">
         <ol className="score-list">
           {res.scores.map((s, i) => {
@@ -453,7 +454,7 @@ export function BigTowns({ view }: { view: RoomView }) {
   const name = playerName(view, st.current);
   return (
     <main className="tt-full tt-big">
-      <TownsMap theme={theme} board={st.board} pieces={st.pieces} colours={colours} showLast follow={FOLLOW} className="tt-full-map" />
+      <TownsMap theme={theme} board={st.board} pieces={st.pieces} colours={colours} claims={st.claims} latest={st.latest} showLast follow={FOLLOW} className="tt-full-map" />
       <Hud view={view} st={st} colours={colours} big />
       <div className="tt-big-tile">
         {st.tile ? <TileCard theme={theme} kind={st.tile} rot={0} size={110} label={S.towns.theirTile(name)} /> : <span className="big-status">{S.towns.choosing(name)}</span>}

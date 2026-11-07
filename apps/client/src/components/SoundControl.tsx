@@ -219,9 +219,25 @@ function useImposterSounds(view: RoomView, serverNow: () => number, enabled: boo
   }, [enabled, always, view.phase]);
 }
 
+/** Tile Towns: a ding (and a buzz, where the phone can) when the turn comes round to you. */
+function useTownsTurnDing(view: RoomView): void {
+  const st = view.towns?.state;
+  const mine = view.phase === "townsTurn" && st !== undefined && st !== null && st.current === view.you;
+  const turn = mine ? st.turn : null;
+  useEffect(() => {
+    if (turn === null) return;
+    sound.play("ding", true);
+    try {
+      navigator.vibrate?.(120);
+    } catch {
+      // Not every phone can buzz.
+    }
+  }, [turn]);
+}
+
 /**
- * Sound on a phone: only Imposter's countdown and bell, and only when no big screen is there to play
- * them. Effects only, never the music. The first tap on the page lets the browser play sound.
+ * Sound on a phone: Imposter's countdown and bell when no big screen is there to play them, and Tile Towns'
+ * ding when it's your turn. Effects only, never the music. The first tap on the page lets the browser play sound.
  */
 export function usePhoneSounds(view: RoomView, serverNow: () => number): void {
   useEffect(() => {
@@ -234,4 +250,5 @@ export function usePhoneSounds(view: RoomView, serverNow: () => number): void {
     };
   }, []);
   useImposterSounds(view, serverNow, view.hostScreen === null, true);
+  useTownsTurnDing(view);
 }

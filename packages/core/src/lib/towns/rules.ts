@@ -275,6 +275,11 @@ export class MapIndex {
     return out;
   }
 
+  /** The feature a segment on the map is part of. */
+  featureOf(n: Node): number | undefined {
+    return this.ids.get(nodeKey(n));
+  }
+
   /** Whether anyone stands on what a segment of a tile laid so would join. */
   occupied(placed: TownsPlaced, seg: number): boolean {
     return this.joins(placed, seg).some((id) => this.taken[id]);
@@ -329,7 +334,7 @@ export function townsOptions(map: TownsMap, kind: TownsKind, hand: Hand = { foll
 /* ------------------------------------------------------------------ scoring */
 
 /** The players with the most followers on a feature (all of them when they tie). */
-function majority(pieces: readonly TownsPiece[], nodes: readonly Node[]): PlayerId[] {
+export function majority(pieces: readonly TownsPiece[], nodes: readonly Node[]): PlayerId[] {
   const counts = new Map<PlayerId, number>();
   for (const n of nodes) {
     const p = pieceOn(pieces, n);
@@ -363,7 +368,10 @@ const lift = (map: TownsMap, nodes: readonly Node[]): void => {
  * what that finished: roads and cities the tile is part of, and monasteries and gardens it surrounded. Their
  * pieces go home. Returns what scored, in order.
  */
-export function layTile(map: TownsMap, player: PlayerId, placed: TownsPlaced, move: TownsMove, before?: Grid): TownsScore[] {
+/** A score, and the segments of what scored (for remembering who built it). */
+export type Scored = TownsScore & { nodes?: Node[] };
+
+export function layTile(map: TownsMap, player: PlayerId, placed: TownsPlaced, move: TownsMove, before?: Grid): Scored[] {
   let grid = before && before.tiles === map.tiles ? before : new Grid(map.tiles);
   if (townsTile(placed.kind).river) {
     const inSide = [0, 1, 2, 3].find((side) => {
@@ -376,7 +384,7 @@ export function layTile(map: TownsMap, player: PlayerId, placed: TownsPlaced, mo
   grid = grid.with(placed);
   map.tiles = grid.tiles as TownsPlaced[];
   const tile = map.tiles.length - 1;
-  const scores: TownsScore[] = [];
+  const scores: Scored[] = [];
   if (move.kind === "follower" || move.kind === "abbot") map.pieces = [...map.pieces, { player, kind: move.kind, tile, seg: move.seg }];
   if (move.kind === "recall") {
     const abbot = map.pieces.find((p) => p.player === player && p.kind === "abbot");
@@ -396,7 +404,7 @@ export function layTile(map: TownsMap, player: PlayerId, placed: TownsPlaced, mo
     if (!f.done) return;
     const players = majority(map.pieces, f.nodes);
     if (players.length === 0) return;
-    scores.push({ feature: f.type, players, points: featurePoints(f), tiles: f.tiles, done: true });
+    scores.push({ feature: f.type, players, points: featurePoints(f), tiles: f.tiles, done: true, nodes: f.nodes });
     lift(map, f.nodes);
   });
   // Monasteries and gardens this tile surrounded (its own included).
@@ -405,7 +413,7 @@ export function layTile(map: TownsMap, player: PlayerId, placed: TownsPlaced, mo
     if (Math.abs(t.x - placed.x) > 1 || Math.abs(t.y - placed.y) > 1) continue;
     const type = grid.segment(p).type;
     if ((type !== "monastery" && type !== "garden") || grid.around(p.tile) < 8) continue;
-    scores.push({ feature: type, players: [p.player], points: TOWNS.points.cloister, tiles: 9, done: true });
+    scores.push({ feature: type, players: [p.player], points: TOWNS.points.cloister, tiles: 9, done: true, nodes: [{ tile: p.tile, seg: p.seg }] });
     lift(map, [p]);
   }
   return scores;
@@ -438,6 +446,29 @@ export function endScores(map: TownsMap): TownsScore[] {
       const cities = grid.fieldCities(f).length;
       if (cities > 0) out.push({ feature: "field", players, points: cities * TOWNS.points.farm, tiles: f.tiles, done: false, cities });
     } else out.push({ feature: f.type, players, points: featurePoints(f), tiles: f.tiles, done: f.done });
+  }
+  return out;
+}
+
+/**
+ * Who holds what on the map: every road, city and field with pieces on it, with the players who have the most
+ * there, and every monastery or garden with a piece on it.
+ */
+export function holdings(index: MapIndex): { players: PlayerId[]; nodes: Node[] }[] {
+  const out: { players: PlayerId[]; nodes: Node[] }[] = [];
+  const pieces = index.map.pieces;
+  const done = new Set<number>();
+  for (const p of pieces) {
+    const type = index.grid.segment(p).type;
+    if (type === "monastery" || type === "garden") {
+      out.push({ players: [p.player], nodes: [{ tile: p.tile, seg: p.seg }] });
+      continue;
+    }
+    const id = index.featureOf(p);
+    if (id === undefined || done.has(id)) continue;
+    done.add(id);
+    const f = index.features[id]!;
+    out.push({ players: majority(pieces, f.nodes), nodes: f.nodes });
   }
   return out;
 }

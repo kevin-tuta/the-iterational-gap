@@ -1,6 +1,6 @@
 import { TOWNS, type TownsKind, type TownsMove, type TownsPiece, type TownsPlaced } from "@dtg/protocol";
 import { describe, expect, it } from "vitest";
-import { Grid, endScores, fits, handOf, layTile, riverTurn, townsOptions, type TownsMap } from "./rules.js";
+import { Grid, MapIndex, endScores, fits, handOf, holdings, layTile, riverTurn, townsOptions, type TownsMap } from "./rules.js";
 
 const t = (kind: TownsKind, x: number, y: number, rot = 0): TownsPlaced => ({ x, y, kind, rot });
 const mapOf = (tiles: TownsPlaced[], pieces: TownsPiece[] = [], bend: number | null = null): TownsMap => ({ tiles, pieces, bend });
@@ -11,7 +11,8 @@ const follower = (seg: number): TownsMove => ({ kind: "follower", seg });
 function play(map: TownsMap, turns: [string, TownsPlaced, TownsMove?][]) {
   return turns.flatMap(([player, tile, move]) => {
     expect(fits(new Grid(map.tiles), tile.kind, tile.x, tile.y, tile.rot, map.bend), `${tile.kind} at ${tile.x},${tile.y} turned ${tile.rot}`).toBe(true);
-    return layTile(map, player, tile, move ?? none);
+    // What scored, without the segments it covered (checked on their own below).
+    return layTile(map, player, tile, move ?? none).map((sc) => ({ ...sc, nodes: undefined }));
   });
 }
 
@@ -92,7 +93,7 @@ describe("scoring as features finish", () => {
     const pieces = (who: string[]): TownsPiece[] => who.map((player, i) => ({ player, kind: "follower", tile: i, seg: 0 }));
     const build = (who: string[]) => {
       const map = mapOf([t("E", 0, 0), t("E", 1, 0), t("M", 0, -1, 1)], pieces(who));
-      return layTile(map, "c", t("M", 1, -1, 2), none);
+      return layTile(map, "c", t("M", 1, -1, 2), none).map((sc) => ({ ...sc, nodes: undefined }));
     };
     // Four tiles and two pennants.
     expect(build(["a", "b"])).toEqual([{ feature: "city", players: ["a", "b"], points: 12, tiles: 4, done: true }]);
@@ -196,5 +197,24 @@ describe("the river", () => {
     const map = mapOf([t("r2", 0, 0)]);
     play(map, [["a", t("r9", 1, 0, 0), follower(1)]]);
     expect(new Grid(map.tiles).feature({ tile: 1, seg: 1 })).toMatchObject({ type: "road", open: 1, done: false });
+  });
+});
+
+describe("who holds what", () => {
+  it("lists every road, city and field with pieces on it and who has the most there, and remembers finished ones", () => {
+    const map = mapOf([t("D", 0, 0)]);
+    // A follower on the start tile's road, and a farmer in its field below the road.
+    map.pieces = [
+      { player: "a", kind: "follower", tile: 0, seg: 1 },
+      { player: "b", kind: "follower", tile: 0, seg: 3 },
+    ];
+    const held = holdings(new MapIndex(map));
+    expect(held).toEqual([
+      { players: ["a"], nodes: [{ tile: 0, seg: 1 }] },
+      { players: ["b"], nodes: [{ tile: 0, seg: 3 }] },
+    ]);
+    // Closing the city on top: what scored says which segments it covered.
+    const scored = layTile(map, "c", t("E", 0, -1, 2), follower(0));
+    expect(scored[0]).toMatchObject({ feature: "city", players: ["c"], nodes: [{ tile: 1, seg: 0 }, { tile: 0, seg: 0 }] });
   });
 });

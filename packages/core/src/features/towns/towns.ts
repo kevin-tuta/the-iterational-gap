@@ -1,5 +1,5 @@
-import { DEFAULT_SETTINGS, TOWNS, TOWNS_BASE, TOWNS_RIVER, townsFollowers, townsTile, type PlayerId, type ScoreLine, type ServerMessageBody, type TownsFeature, type TownsKind, type TownsOption, type TownsScore } from "@dtg/protocol";
-import { Grid, MapIndex, endScores, fitsAnywhere, handOf, layTile, townsOptions, type TownsMap } from "../../lib/towns/rules.js";
+import { DEFAULT_SETTINGS, TOWNS, TOWNS_BASE, TOWNS_RIVER, townsFollowers, townsTile, type PlayerId, type ScoreLine, type ServerMessageBody, type TownsFeature, type TownsClaim, type TownsKind, type TownsOption, type TownsScore, townsNode } from "@dtg/protocol";
+import { Grid, MapIndex, endScores, fitsAnywhere, handOf, holdings, layTile, townsOptions, type Scored, type TownsMap } from "../../lib/towns/rules.js";
 import type { Ctx, Feature } from "../../shared/context.js";
 import { shuffle } from "../../shared/rng.js";
 import type { TownsState } from "../../shared/types.js";
@@ -36,15 +36,16 @@ export const towns: Feature = {
       if (m.kind === "follower" && !option.follower.includes(m.seg)) return ctx.error(from.conn, "badMessage", "A follower can't go there");
       if (m.kind === "abbot" && !option.abbot.includes(m.seg)) return ctx.error(from.conn, "badMessage", "The abbot can't go there");
       if (m.kind === "recall" && hand.abbot) return ctx.error(from.conn, "badMessage", "Your abbot isn't on the map");
-      const scores = layTile(map, player, { x: msg.x, y: msg.y, kind, rot: msg.rot }, m);
+      const scored = layTile(map, player, { x: msg.x, y: msg.y, kind, rot: msg.rot }, m);
       if (held) {
         held.splice(held.indexOf(kind), 1);
         if (g.stack.length > 0) held.push(g.stack.shift()!);
       }
       g.tiles = map.tiles;
+      (g.latest ??= {})[player] = map.tiles.length - 1;
       g.pieces = map.pieces;
       g.bend = map.bend;
-      award(g, scores);
+      const scores = award(g, scored);
       g.turn++;
       g.seat = (g.seat + 1) % g.order.length;
       g.tile = null;
@@ -147,13 +148,18 @@ const followersOf = (g: TownsState): number => g.followers ?? TOWNS.followers;
 
 const mapOf = (g: TownsState): TownsMap => ({ tiles: g.tiles, pieces: g.pieces, bend: g.bend });
 
-/** Adds what scored to the scores (everyone tied for the most pieces scores in full). */
-function award(g: TownsState, scores: readonly TownsScore[]): void {
+/** Adds what scored to the scores (everyone tied for the most pieces scores in full), and remembers who built what was finished. */
+function award(g: TownsState, scored: readonly Scored[]): TownsScore[] {
+  const scores = scored.map(({ nodes, ...sc }) => {
+    if (sc.done && nodes && sc.players.length > 0) (g.built ??= []).push({ players: sc.players, nodes: nodes.map((n) => townsNode(n.tile, n.seg)) });
+    return sc;
+  });
   for (const sc of scores)
     for (const p of sc.players) {
       g.scores[p] = (g.scores[p] ?? 0) + sc.points;
       (g.tally[p] ??= emptyTally())[sc.feature] += sc.points;
     }
+  return scores;
 }
 
 /**
@@ -238,7 +244,15 @@ function stateMessage(g: TownsState, viewer: PlayerId | null, options: Map<Towns
     pieces: g.pieces,
     seats: g.order.map((p) => ({ player: p, points: g.scores[p] ?? 0, ...handOf(map, p, followersOf(g)), ...(g.hands ? { held: g.hands[p]?.length ?? 0 } : {}) })),
     last: g.last,
+    claims: claimsOf(g, index),
+    latest: Object.fromEntries(Object.entries(g.latest ?? {}).filter(([p]) => g.order.includes(p))),
   };
+}
+
+/** Who holds what on the map, and who built what was finished, for shading it. */
+function claimsOf(g: TownsState, index: MapIndex): TownsClaim[] {
+  const held: TownsClaim[] = holdings(index).map((h) => ({ players: h.players, nodes: h.nodes.map((n) => townsNode(n.tile, n.seg)) }));
+  return [...held, ...(g.built ?? []).map((b) => ({ ...b, built: true }))];
 }
 
 const resultsMessage = (g: TownsState): ServerMessageBody => ({
@@ -251,6 +265,7 @@ const resultsMessage = (g: TownsState): ServerMessageBody => ({
   tally: Object.entries(g.tally).map(([player, t]) => ({ player, ...t })),
   scores: scoreLines(g),
   last: g.last,
+  claims: claimsOf(g, new MapIndex(mapOf(g))),
 });
 
 /** Sends everyone the turn, each player with their own hand (the places tiles fit are worked out once). */

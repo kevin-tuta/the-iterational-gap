@@ -138,6 +138,10 @@ export interface TownsState {
   /** Playing with hands: whether, and each player's tiles once they are dealt (after the river). */
   handMode?: boolean;
   hands?: Record<PlayerId, TownsKind[]> | null;
+  /** Finished roads, cities, monasteries and gardens, and who scored them (nodes as `tile * 16 + seg`). */
+  built?: { players: PlayerId[]; nodes: number[] }[];
+  /** The last tile each player laid (an index into `tiles`). */
+  latest?: Record<PlayerId, number>;
   tiles: TownsPlaced[];
   pieces: TownsPiece[];
   /** The river's last bend (1 right, 3 left), or null. */

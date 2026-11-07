@@ -6,6 +6,7 @@ import {
   type ServerMessageBody,
   type Settings,
   PROTOCOL_VERSION,
+  TOWNS,
   parseClientMessage,
 } from "@dtg/protocol";
 import { bluff } from "../features/bluff/bluff.js";
@@ -65,7 +66,11 @@ export class Room {
   }
 
   static restore(state: RoomState): Room {
-    return new Room(JSON.parse(JSON.stringify(state)) as RoomState);
+    const copy = JSON.parse(JSON.stringify(state)) as RoomState;
+    // Tile art that has been retired: rooms saved with it get the first theme.
+    for (const st of [copy.settings, copy.hostSettings])
+      if (st && !(TOWNS.themes as readonly string[]).includes(st.townsTheme)) st.townsTheme = TOWNS.themes[0];
+    return new Room(copy);
   }
 
   /** Earliest time the adapter should call `handle({type: "alarm"})`, or null. */

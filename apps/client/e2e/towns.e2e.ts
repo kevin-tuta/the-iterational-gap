@@ -104,10 +104,10 @@ try {
     check(await eventually(async () => g().turn === turn + 1 || state().phase === "results"), `turn ${turn}: the tile is laid`);
   };
 
-  /* ---------------------------------------------------------------- game 1: classic, with the river */
+  /* ---------------------------------------------------------------- game 1: painted, with the river */
   await startGame(async (s) => {
     check(await eventually(async () => (await s.getByRole("switch", { name: /The river/ }).isChecked())), "the river is on by default");
-    check((await s.getByRole("radio", { name: "Classic" }).getAttribute("aria-checked")) === "true", "...and the classic art");
+    check((await s.getByRole("radio", { name: "Painted countryside" }).getAttribute("aria-checked")) === "true", "...and the painted countryside");
     await s.screenshot({ path: join(shots, "90-towns-screen-options.png") });
   });
   check(g().tiles[0]!.kind === "r1", "the river's spring starts the map");
@@ -151,14 +151,14 @@ try {
   await first.getByRole("button", { name: "Pick the tile up again" }).click();
   check(await eventually(async () => (await first.getByRole("button", { name: "Lay it this way" }).count()) === 1), "undo picks the tile up again");
   check(await eventually(async () => (await text(otherPhone(), ".tt-hud-turn")).includes("'s turn")), "the other phone says whose turn it is");
-  await playTurn({ follower: true, shot: "91-towns-phone-classic" });
+  await playTurn({ follower: true, shot: "91-towns-phone-painted" });
   check(g().pieces.length === 1 || g().last !== null, "the follower went down (or scored at once)");
   check(await eventually(async () => (await screen.locator(".tt-full-map image").count()) >= 3), "the big screen shows the new tile and the follower");
   await playTurn();
   await playTurn({ follower: true });
-  await otherPhone().screenshot({ path: join(shots, "92-towns-phone-classic-watch.png"), fullPage: true });
+  await otherPhone().screenshot({ path: join(shots, "92-towns-phone-painted-watch.png"), fullPage: true });
   check(await fitsWidth(phones.get("Ben")!), "the iPhone SE screen fits its width");
-  await screen.screenshot({ path: join(shots, "93-towns-screen-classic.png") });
+  await screen.screenshot({ path: join(shots, "93-towns-screen-painted.png") });
   // Run the tiles out: the next tile laid is the last.
   g().stack = [];
   await playTurn();
@@ -199,15 +199,15 @@ try {
   await screen.getByRole("button", { name: "Play again" }).click();
   check(await eventually(async () => state().phase === "lobby"), "back to the lobby again");
 
-  /* ---------------------------------------------------------------- game 3: the Da Vinci sketchbook */
+  /* ---------------------------------------------------------------- game 3: the aerial patchwork */
   await startGame(async (s) => {
-    await s.getByRole("radio", { name: "Da Vinci sketchbook" }).click();
-    check(await eventually(async () => state().settings.townsTheme === "davinci"), "the host picks the sketchbook");
+    await s.getByRole("radio", { name: "Aerial patchwork" }).click();
+    check(await eventually(async () => state().settings.townsTheme === "aerial"), "the host picks the aerial patchwork");
   });
-  for (let i = 0; i < 4; i++) await playTurn({ follower: i % 2 === 0, shot: i === 2 ? "99-towns-phone-davinci" : undefined });
-  await otherPhone().screenshot({ path: join(shots, "99-towns-phone-davinci-watch.png"), fullPage: true });
+  for (let i = 0; i < 4; i++) await playTurn({ follower: i % 2 === 0, shot: i === 2 ? "99-towns-phone-aerial" : undefined });
+  await otherPhone().screenshot({ path: join(shots, "99-towns-phone-aerial-watch.png"), fullPage: true });
   check(await fitsWidth(phones.get("Ben")!), "the iPhone SE screen still fits its width");
-  await screen.screenshot({ path: join(shots, "99-towns-screen-davinci.png") });
+  await screen.screenshot({ path: join(shots, "99-towns-screen-aerial.png") });
 
   g().stack = [];
   await playTurn();
@@ -217,7 +217,7 @@ try {
 
   /* ---------------------------------------------------------------- game 4: three times the tiles, with hands */
   await startGame(async (s) => {
-    await s.getByRole("radio", { name: "Classic" }).click();
+    await s.getByRole("radio", { name: "Painted countryside" }).click();
     await s.getByRole("switch", { name: /A hand of tiles/ }).click();
     await s.getByRole("button", { name: /^More how many tiles/i }).click();
     await s.getByRole("button", { name: /^More how many tiles/i }).click();

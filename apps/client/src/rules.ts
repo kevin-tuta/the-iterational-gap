@@ -1004,10 +1004,14 @@ export const RULES: readonly Rule[] = [
   {
     game: "towns",
     id: "towns-art",
-    title: "The tile art",
-    text: ["The host picks how the tiles are drawn: Classic (flat, bold shapes), Children's scribbles (crayon on paper) or a Da Vinci sketchbook (ink on parchment). The rules are the same in every style, and each player keeps their colour."],
+    title: "The tile art and colours",
+    text: [
+      "The host picks how the tiles are drawn: a Painted countryside (mown fields, trees, stone walls and red roofs), an Aerial patchwork (the land from high above: crop fields, hedgerows and rooftops) or Children's scribbles (crayon on paper). The rules are the same in every style.",
+      "Whatever someone holds is shaded in their colour: the roofs and walls of a city (with flags on its walls), the surface of a road, a field (with a fence along its edges) and the ground round a monastery or garden. When two or more players tie, it is striped in all their colours. Finished cities and roads keep the colour of whoever scored them.",
+      "Each player's latest tile glows in their colour until they lay their next one.",
+    ],
     option: "The tile art is a mode",
-    words: "theme style look art classic scribbles da vinci sketchbook",
+    words: "theme style look art painted aerial scribbles colour shading glow latest held owner",
   },
   {
     game: "towns",

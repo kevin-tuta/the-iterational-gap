@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { townsTile, townsTurnPoint, type PlayerId, type TownsPiece, type TownsPlaced, type TownsTheme } from "@dtg/protocol";
+import { townsTile, townsTurnPoint, type PlayerId, type TownsClaim, type TownsPiece, type TownsPlaced, type TownsTheme } from "@dtg/protocol";
 import { ICONS, type IconName } from "@dtg/ui";
 import { Icon } from "../components/Icon.js";
 import { S } from "../strings.js";
-import { TOWNS_ART, pieceUrl, tileUrl } from "./art.js";
+import { MEEPLE_PATH, artOf, pieceUrl, themeName, tileUrl } from "./art.js";
+import { onMap, tileGeometry } from "./geometry.js";
+import { shading } from "./shading.js";
 
 /**
- * The Tile Towns map as SVG: one image per tile (turned as it lies), the pieces on them, and on a turn the
- * places the drawn tile fits. It zooms to fit the whole map; with `pannable` it can be dragged and pinched
+ * The Tile Towns map as SVG. The ground (grass, and the inside of cities) is one texture across the whole map, so
+ * it runs on from tile to tile; over it, one image per tile (turned as it lies) with its roads, walls, houses,
+ * trees and buildings; over that, everything someone holds shaded in their colour (`claims`); then the pieces,
+ * and on a turn the places the drawn tile fits. It zooms to fit the whole map; with `pannable` it can be dragged and pinched
  * (or zoomed with the buttons and the mouse wheel), and a tap on a cell calls `onTap`.
  *
  * On a turn, `controls` puts round buttons just above the new tile (turn it, lay it, undo...). They keep the same
@@ -33,7 +37,8 @@ export interface Target {
 
 /** A round button over the new tile. */
 export interface MapControl {
-  icon: IconName;
+  /** An icon, or "noFollower": a follower crossed out. */
+  icon: IconName | "noFollower";
   label: string;
   onClick: () => void;
   disabled?: boolean;
@@ -73,6 +78,10 @@ export function TownsMap(props: {
   board: readonly TownsPlaced[];
   pieces: readonly TownsPiece[];
   colours: Record<PlayerId, string>;
+  /** Who holds what, to shade it in their colour. */
+  claims?: readonly TownsClaim[];
+  /** The last tile each player laid, which glows in their colour. */
+  latest?: Readonly<Record<PlayerId, number>>;
   /** Outline the newest tile. */
   showLast?: boolean;
   spots?: readonly Spot[];
@@ -97,8 +106,20 @@ export function TownsMap(props: {
   closeUp?: { x: number; y: number } | null;
   className?: string;
 }) {
-  const { theme, board, pieces, colours } = props;
-  const art = TOWNS_ART[theme];
+  const { board, pieces, colours } = props;
+  const theme = themeName(props.theme);
+  const art = artOf(theme);
+  // The ground under the tiles: every tile's square, and every city's area, filled with the style's textures.
+  const ground = useMemo(() => {
+    let squares = "";
+    let cities = "";
+    for (const t of board) {
+      squares += `M${t.x * CELL},${t.y * CELL} h${CELL} v${CELL} h${-CELL} Z `;
+      for (const c of tileGeometry(t.kind).cities) cities += `${onMap(t, c.fill)} `;
+    }
+    return { squares, cities };
+  }, [board]);
+  const shade = useMemo(() => shading(board, props.claims, colours, art), [board, props.claims, colours, art]);
   const svgRef = useRef<SVGSVGElement>(null);
   const whole = useMemo(() => bounds([...board, ...(props.spots ?? [])], 0.5), [board, props.spots]);
   const following = !props.focus && props.follow !== undefined && board.length > props.follow;
@@ -289,7 +310,7 @@ export function TownsMap(props: {
   const last = board.length - 1;
   const tileImage = (t: TownsPlaced, key: string, extra?: Record<string, unknown>) => (
     // A hair bigger than the cell, so no seam shows between tiles.
-    <image key={key} href={tileUrl(theme, t.kind)} x={t.x * CELL - 0.4} y={t.y * CELL - 0.4} width={CELL + 0.8} height={CELL + 0.8} transform={`rotate(${t.rot * 90} ${t.x * CELL + 50} ${t.y * CELL + 50})`} preserveAspectRatio="none" {...extra} />
+    <image key={key} href={tileUrl(theme, t.kind, key === "ghost")} x={t.x * CELL - 0.4} y={t.y * CELL - 0.4} width={CELL + 0.8} height={CELL + 0.8} transform={`rotate(${t.rot * 90} ${t.x * CELL + 50} ${t.y * CELL + 50})`} preserveAspectRatio="none" {...extra} />
   );
   const ghostAt = props.ghost;
 
@@ -305,7 +326,27 @@ export function TownsMap(props: {
         onPointerUp={up}
         onPointerCancel={up}
       >
+        <defs dangerouslySetInnerHTML={{ __html: art.defs("tt") + shade.defs }} />
+        <path d={ground.squares} fill="url(#tt-field)" />
+        <path d={ground.cities} fill="url(#tt-city)" />
         {board.map((t, i) => tileImage(t, `t${i}`))}
+        {shade.shades.map((s, i) => (
+          <g key={`sh${i}`} className="tt-shade">
+            <path d={s.fields} fill={s.paint} opacity={0.42} style={{ mixBlendMode: "multiply" }} />
+            <path d={s.fences} fill="none" stroke={s.paint} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" />
+            <path d={s.cities} fill={s.paint} opacity={0.5} style={{ mixBlendMode: "multiply" }} />
+            {art.roofOutline ? <path d={s.roofs} fill="none" stroke={s.paint} strokeWidth={2.4} strokeLinejoin="round" /> : <path d={s.roofs} fill={s.paint} stroke="#1d1a14" strokeWidth={0.6} />}
+            <path d={s.walls} fill="none" stroke={s.paint} strokeWidth={3.4} strokeLinecap="round" />
+            <path d={s.roads} fill="none" stroke={s.paint} strokeWidth={art.roadWidth} strokeLinecap="round" strokeLinejoin="round" />
+            <path d={s.cloisters} fill="none" stroke={s.paint} strokeWidth={4} strokeLinejoin="round" />
+            {s.flags.map(([x, y], k) => (
+              <g key={k} transform={`translate(${x} ${y})`}>
+                <path d="M0,0 L0,-17" stroke="#2d2418" strokeWidth={1.6} />
+                <path d="M0,-17 L12,-13.5 L0,-10 Z" fill={s.paint} stroke="#14110c" strokeWidth={0.8} />
+              </g>
+            ))}
+          </g>
+        ))}
         {(props.spots ?? []).map((s) => (
           <rect
             key={`s${s.x},${s.y}`}
@@ -326,7 +367,18 @@ export function TownsMap(props: {
             <rect x={ghostAt.x * CELL + 1.5} y={ghostAt.y * CELL + 1.5} width={CELL - 3} height={CELL - 3} fill="none" stroke={art.spot} strokeWidth={3} />
           </g>
         ) : null}
-        {props.showLast && last >= 0 && !ghostAt ? (
+        {Object.entries(props.latest ?? {}).map(([player, i]) => {
+          const t = board[i];
+          if (!t) return null;
+          const c = colours[player] ?? "#fff";
+          return (
+            <g key={`glow-${player}`} className="tt-glow" pointerEvents="none">
+              <rect x={t.x * CELL + 3} y={t.y * CELL + 3} width={CELL - 6} height={CELL - 6} rx={6} fill="none" stroke={c} strokeWidth={14} opacity={0.35} />
+              <rect x={t.x * CELL + 3} y={t.y * CELL + 3} width={CELL - 6} height={CELL - 6} rx={6} fill="none" stroke={c} strokeWidth={4.5} />
+            </g>
+          );
+        })}
+        {props.showLast && !props.latest && last >= 0 && !ghostAt ? (
           <rect className="tt-last" x={board[last]!.x * CELL + 2} y={board[last]!.y * CELL + 2} width={CELL - 4} height={CELL - 4} fill="none" stroke={art.last} strokeWidth={4} />
         ) : null}
         {pieces.map((p, i) => {
@@ -426,7 +478,14 @@ function Controls({ cell, view, upp, controls }: { cell: { x: number; y: number 
           >
             <title>{c.label}</title>
             <circle cx={x} cy={cy} r={r} strokeWidth={2 * upp} />
-            <svg className="icon" x={x - r * 0.55} y={cy - r * 0.55} width={r * 1.1} height={r * 1.1} viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICONS[c.icon] }} />
+            {c.icon === "noFollower" ? (
+              <svg x={x - r * 0.62} y={cy - r * 0.62} width={r * 1.24} height={r * 1.24} viewBox="0 0 24 24" aria-hidden="true">
+                <path d={MEEPLE_PATH} transform="translate(12 12.5) scale(0.6)" fill="#fff" stroke="#14110c" strokeWidth={2} />
+                <path d="M4,4 L20,20 M20,4 L4,20" stroke="#e5383b" strokeWidth={3.2} strokeLinecap="round" />
+              </svg>
+            ) : (
+              <svg className="icon" x={x - r * 0.55} y={cy - r * 0.55} width={r * 1.1} height={r * 1.1} viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICONS[c.icon] }} />
+            )}
           </g>
         );
       })}

@@ -174,7 +174,7 @@ export const DEFAULT_SETTINGS: Settings = {
   shadeSecond: true,
   harvestLayout: "random",
   townsRiver: true,
-  townsTheme: "classic",
+  townsTheme: "painted",
   townsScale: 1,
   townsHand: false,
 };

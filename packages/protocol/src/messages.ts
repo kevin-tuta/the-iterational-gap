@@ -31,7 +31,7 @@ import { TimelineCardSchema, TimelineGuessSchema, TimelineYearSchema } from "./t
 import { DIAL, DialValueSchema } from "./dial.js";
 import { SHADE, ShadeSquareSchema } from "./shade.js";
 import { HarvestCardsSchema, HarvestDevSchema, HarvestEventSchema, HarvestHarbourSchema, HarvestHexSchema, HarvestMovesSchema, HarvestOfferSchema, HarvestPieceSchema, HarvestPlayerSchema, HarvestResourceSchema, HarvestStageSchema } from "./harvest.js";
-import { TownsEventSchema, TownsHeldSchema, TownsKindSchema, TownsMoveSchema, TownsOptionSchema, TownsPieceSchema, TownsPlacedSchema, TownsRotSchema, TownsScoreSchema, TownsSeatSchema, TownsTallySchema } from "./towns.js";
+import { TownsClaimSchema, TownsEventSchema, TownsHeldSchema, TownsKindSchema, TownsMoveSchema, TownsOptionSchema, TownsPieceSchema, TownsPlacedSchema, TownsRotSchema, TownsScoreSchema, TownsSeatSchema, TownsTallySchema } from "./towns.js";
 
 /** Bump on any incompatible change. A client on an older version is asked to refresh. */
 export const PROTOCOL_VERSION = 26;
@@ -884,6 +884,10 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     pieces: z.array(TownsPieceSchema),
     seats: z.array(TownsSeatSchema),
     last: TownsEventSchema.nullable(),
+    /** Who holds what on the map, and who built what was finished. */
+    claims: z.array(TownsClaimSchema).optional(),
+    /** The last tile each player laid, which glows in their colour until they lay another. */
+    latest: z.record(PlayerIdSchema, z.number().int().min(0)).optional(),
   }),
   /** Tile Towns: the game is over. The final map, what scored at the end, and everyone's points by where they came from. */
   msg("townsResults", {
@@ -894,6 +898,7 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     tally: z.array(TownsTallySchema),
     scores: z.array(ScoreLineSchema),
     last: TownsEventSchema.nullable(),
+    claims: z.array(TownsClaimSchema).optional(),
   }),
   /** On the Dial: the game is over. */
   msg("dialResults", { scores: z.array(ScoreLineSchema) }),
