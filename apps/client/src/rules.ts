@@ -772,6 +772,105 @@ export const RULES: readonly Rule[] = [
     words: "late disconnect reconnect quit refresh leave",
   },
 
+  /* ------------------------------------------------------------------ Tile Towns */
+  {
+    game: "towns",
+    id: "towns-goal",
+    title: "The aim",
+    text: [
+      "Together you lay square tiles to build a countryside of roads, walled cities, monasteries, gardens and fields. On your turn you lay one tile and may put one of your followers on it.",
+      "Followers score when what they stand on is finished, and at the end of the game. The most points when the tiles run out wins; players level on points share the place.",
+    ],
+    words: "objective how to play win winner meeple",
+  },
+  {
+    game: "towns",
+    id: "towns-players",
+    title: "Players and pieces",
+    text: [
+      "2 to 5 players. Each has 7 followers and 1 abbot in their own colour. The order of play is dealt at random, and there is no clock: take your time.",
+      "All 72 tiles are played every game. A follower that scores comes back to your hand, so you can use it again.",
+    ],
+    words: "minimum maximum how many followers abbot pieces colour order timer time limit",
+  },
+  {
+    game: "towns",
+    id: "towns-turn",
+    title: "A turn",
+    text: [
+      "Your phone shows the tile you drew. Turn it, and tap one of the glowing squares on the map: every place it fits is marked. A tile fits when every side matches the tile next to it: road to road, city to city, field to field.",
+      "Then you may put one follower on a road, city, monastery or field of that tile, or your abbot on its monastery or garden, or nothing. You can only use a road, city or field nobody already stands on anywhere along it. Instead of putting a piece down you may take your abbot back from the map; it scores where it stood.",
+      "A tile that fits nowhere is shown to everyone, put away, and you draw another.",
+    ],
+    words: "rotate turn place lay tile match edge follower discard no place skip",
+  },
+  {
+    game: "towns",
+    id: "towns-scoring",
+    title: "Scoring during the game",
+    text: [
+      "A road scores as soon as both its ends are closed (by a village, a city, a monastery or by looping round): 1 point a tile.",
+      "A city scores as soon as its walls are closed all the way round: 2 points a tile and 2 for each pennant.",
+      "A monastery or garden scores 9 as soon as all eight tiles around it are laid. Only the abbot can go on a garden; a follower or the abbot can go on a monastery.",
+      "Taking your abbot back scores its monastery or garden as it stands: 1 point for its own tile and 1 for each tile around it.",
+      "When a road or city is shared (two cities or roads joined by a tile), it scores for whoever has the most followers on it. A tie scores in full for everyone tied. Its followers then go home.",
+    ],
+    words: "points score road city pennant monastery garden abbot majority tie shared finished complete",
+  },
+  {
+    game: "towns",
+    id: "towns-end",
+    title: "The end of the game and fields",
+    text: [
+      "When the last tile is laid, every piece still on the map scores. An unfinished road: 1 point a tile. An unfinished city: 1 a tile and 1 a pennant. A monastery or garden: 1 for itself and 1 for each tile around it.",
+      "Followers on fields are farmers. They lie down, never come back during the game, and score only at the end: each field scores 3 points for every finished city it touches, for whoever has the most farmers in it. Rivers, roads and city walls split fields.",
+    ],
+    words: "end final farmer farmers field fields unfinished incomplete lie down",
+  },
+  {
+    game: "towns",
+    id: "towns-river",
+    title: "The river",
+    text: [
+      "With the river on, the game starts at the spring instead of the start tile, and the 12 river tiles are drawn first, the lake last. Each one must carry the river on from its open end, and the river can't bend the same way twice in a row, so it never turns back on itself.",
+      "Nobody can stand on the river; it splits the fields either side of it. River tiles otherwise score like any other tile.",
+    ],
+    option: "The river is a mode, on unless the host turns it off",
+    words: "river spring lake water bend u-turn",
+  },
+  {
+    game: "towns",
+    id: "towns-tiles",
+    title: "The tiles",
+    text: [
+      "A (2): a monastery with a road. B (4): a monastery. C (1): a city on all four sides, with a pennant. D (4): a city edge and a straight road; one of them is the start tile. E (5): a city edge; one has a garden. F (2): a city across the tile, with a pennant. G (1): a city across the tile.",
+      "H (3): two city edges on opposite sides; one has a garden. I (2): two city edges on sides next to each other. J (3): a city edge and a road bending right. K (3): a city edge and a road bending left. L (3): a city edge and three roads meeting at a village.",
+      "M (2): a city corner with a pennant. N (3): a city corner; one has a garden. O (2): a city corner with a pennant and a road bend. P (3): a city corner and a road bend. Q (1): a city on three sides with a pennant. R (3): a city on three sides. S (2): a city on three sides with a pennant and a road. T (1): a city on three sides and a road.",
+      "U (8): a straight road; two have a garden. V (9): a road bend; two have a garden. W (4): three roads meeting at a village. X (1): a crossroads. That is 72 tiles, 7 of them with a garden.",
+      "The river (12): the spring (1), straight river (2), river bends (2), a bridge (1), a bend with a road (1), a city on both banks (1), a bend with a city corner (1), a monastery with a road (1), a city with a road along the river (1) and the lake (1).",
+    ],
+    house: "Gardens are on 7 of the base tiles: our own choice of tiles. The river is our own mix, close to the official one.",
+    words: "tile list counts how many kinds start tile garden",
+  },
+  {
+    game: "towns",
+    id: "towns-art",
+    title: "The tile art",
+    text: ["The host picks how the tiles are drawn: Classic (flat, bold shapes), Children's scribbles (crayon on paper) or a Da Vinci sketchbook (ink on parchment). The rules are the same in every style, and each player keeps their colour."],
+    option: "The tile art is a mode",
+    words: "theme style look art classic scribbles da vinci sketchbook",
+  },
+  {
+    game: "towns",
+    id: "towns-joining",
+    title: "Joining late, leaving, and dropped connections",
+    text: [
+      "Someone who joins during a game watches it and plays the next one. A refreshed or dropped phone picks the game up where it is.",
+      "A player who leaves takes their pieces off the map, and their turns are skipped. With fewer than 2 players left the game ends there and scores as it stands.",
+    ],
+    words: "late disconnect reconnect quit refresh leave",
+  },
+
   /* ------------------------------------------------------------------ On the Dial */
   {
     game: "dial",
@@ -1524,6 +1623,18 @@ export const RULES: readonly Rule[] = [
       "You are asked for your name once on a device. A new room uses the same name, and you can change it in the lobby.",
     ],
     words: "vote game choose pick kick remove big screen tie random lobby next round",
+  },
+  {
+    game: "towns",
+    id: "room-host-towns",
+    title: "The host, and choosing the game",
+    text: [
+      "The big screen is the host whenever one is connected; otherwise the first player to join is. The host changes settings, starts games and can remove players.",
+      "In the lobby each player has one vote for the next game. When the host closes the vote, the game with the most votes is chosen. A tie is settled at random between the tied games that suit the number of players, and with no votes at all the room plays Drawing Telephone.",
+      "Then everyone sees that game's options. Players can vote on its modes, and the count shows beside each one. Only the host can change anything, and can take the room's picks in one tap. A mode that doesn't go with another is switched off and says why. The host starts the game, or sends the room back to the vote.",
+      "You are asked for your name once on a device. A new room uses the same name, and you can change it in the lobby.",
+    ],
+    words: "vote game choose pick kick remove big screen tie random lobby options settings setup name rename change",
   },
   {
     game: "dial",

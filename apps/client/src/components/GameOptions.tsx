@@ -3,6 +3,7 @@ import { BLUFF, CODES, DIAL, SHADE, TIMELINE, GAME_MODES, MAP, MAP_CONTINENTS, M
 import { botCount, playingPlayers, presentPlayers, type RoomView } from "../room-state.js";
 import { MODE_TEXT, S, modeValueName } from "../strings.js";
 import { Icon } from "./Icon.js";
+import { TownsArtPreview } from "./TownsScreens.js";
 
 /** Timer choices, inside the ranges the server accepts. */
 const PROMPT_TIMES = [15, 30, 45, 60, 90, 120, 180];
@@ -465,6 +466,8 @@ export function GameOptions(props: { view: RoomView; game: GameId; onChange: ((s
             </Section>
             <Segmented label={S.settings.packLabel} options={PROMPT_PACKS} names={S.settings.packs} value={s.pack} onPick={(pack) => onChange({ pack })} />
           </>
+        ) : game === "towns" ? (
+          <TownsArtPreview theme={s.townsTheme} river={s.townsRiver} />
         ) : null}
 
         <h3 className="lbl settings-room">{S.settings.roomLabel}</h3>

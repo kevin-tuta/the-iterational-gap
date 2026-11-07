@@ -2,10 +2,11 @@
  * Every piece of UI text lives here, so translation can be added later (English only for now).
  * Functions are used where a string has a number or a name in it.
  */
-import { CODES, type CodesTeam, SHADE, DIAL, type DialDeck, TIMELINE, type TimelineGuess, type TimelineLevel, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, ZOOM_CITIES, PATCH, PROBE, patchGridSize, type GameId, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type MapPickedKind, type MapScoring, type MapTeamMode, type MapZoom, type ModeKey, type ModeLock, type ModeValue, type PatchGrid, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
+import { CODES, type CodesTeam, SHADE, TOWNS, type TownsFeature, type TownsTheme, DIAL, type DialDeck, TIMELINE, type TimelineGuess, type TimelineLevel, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, ZOOM_CITIES, PATCH, PROBE, patchGridSize, type GameId, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type MapPickedKind, type MapScoring, type MapTeamMode, type MapZoom, type ModeKey, type ModeLock, type ModeValue, type PatchGrid, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
 import type { FatalCode } from "./room-state.js";
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+const TOWNS_SEGS = { road: "road", city: "city", field: "field", monastery: "monastery", garden: "garden" } satisfies Record<TownsFeature, string>;
 
 export const S = {
   appName: "Game Room",
@@ -13,7 +14,7 @@ export const S = {
 
   games: {
     title: "Games",
-    names: { telephone: "Drawing Telephone", tiles: "Word Tiles", imposter: "Imposter", probe: "Letter Probe", bluff: "Fake Definitions", things: "Who Wrote That?", patch: "Patchwork", map: "Pinpoint", mind: "In Sync", codes: "Cover Names", timeline: "Then & Now", dial: "On the Dial", shade: "Shade Hunt" } satisfies Record<GameId, string>,
+    names: { telephone: "Drawing Telephone", tiles: "Word Tiles", imposter: "Imposter", probe: "Letter Probe", bluff: "Fake Definitions", things: "Who Wrote That?", patch: "Patchwork", map: "Pinpoint", mind: "In Sync", codes: "Cover Names", timeline: "Then & Now", dial: "On the Dial", shade: "Shade Hunt", towns: "Tile Towns" } satisfies Record<GameId, string>,
     blurbs: {
       telephone: "Draw what you're told. Guess what you see. Watch the story fall apart.",
       tiles: "Race to fit all your letter tiles into your own crossword grid. Peel, dump, and be first to go out.",
@@ -27,6 +28,7 @@ export const S = {
       mind: "Everyone holds numbered cards. Play them all in rising order, together, without a word about what you hold. Needs the big screen.",
       shade: "A grid of hundreds of colours. One player gives a one-word clue to a colour only they can see; everyone else tries to pick it out.",
       dial: "One player sees where the target sits between two opposites and gives a clue. Everyone else turns a dial to where they think it is.",
+      towns: "Lay tiles to build a countryside of roads, walled cities, monasteries and fields, and put your followers on them to score.",
       timeline: "Moments in history, one at a time. Put each where it belongs on a growing timeline, or guess the year and bet on whose guess is closest.",
     } satisfies Record<GameId, string>,
     players: (min: number, max: number | null = null) => (max !== null ? `${min} to ${max} players` : min <= 1 ? "Any number of players" : `${min} or more players`),
@@ -379,6 +381,17 @@ export const S = {
     shadeSecondLabel: "A second clue",
     shadeSecondHint: "After everyone picks, the cue giver adds a clue of up to two words and everyone picks again. Both picks score.",
     shadeOneClue: "One clue",
+    townsRiverLabel: "The river",
+    townsRiverHint: (on: boolean) =>
+      on ? "The game starts at the spring, and the twelve river tiles are laid first, out to the lake. Then the other tiles." : "No river: the game starts from a single tile with a city and a road.",
+    townsNoRiver: "No river",
+    townsThemeLabel: "Tile art",
+    townsThemes: { classic: "Classic", scribble: "Children's scribbles", davinci: "Da Vinci sketchbook" } satisfies Record<TownsTheme, string>,
+    townsThemeHint: {
+      classic: "Flat, bold shapes: the easiest to read across a room.",
+      scribble: "Crayon on cream paper, wobbly lines and colouring over them.",
+      davinci: "Brown ink on parchment, cross-hatched cities and inked grass.",
+    } satisfies Record<TownsTheme, string>,
     dialRoundsLabel: "Rounds",
     dialRounds: (n: number) => plural(n, "round", "rounds"),
     dialRoundsHint: "Each round has a new scale, and the next player reads. With fewer rounds than players, not everyone reads.",
@@ -491,6 +504,7 @@ export const S = {
       shadeClue: "The cue giver's clue",
       shadePick: "Picking a colour",
       shadeReveal: "The colour",
+      townsTurn: "Laying tiles",
       dialClue: "The reader's clue",
       dialGuess: "Turning the dial",
       dialReveal: "The target",
@@ -863,6 +877,53 @@ export const S = {
     waitNextScreen: "Waiting for the big screen to move on",
     winner: (names: string[]) => (names.length === 1 ? `${names[0]} wins` : `${names.join(" & ")} tie`),
     scoringNote: `A pick on the colour: ${SHADE.points[0]}. Next to it: ${SHADE.points[1]}. One further out: ${SHADE.points[2]}. The cue giver scores ${SHADE.cuePoint} for each pick on it or next to it.`,
+  },
+
+  towns: {
+    label: (left: number) => `Tile Towns · ${plural(left, "tile", "tiles")} left`,
+    yourTurn: "Your turn",
+    turnOf: (name: string) => `${name}'s turn`,
+    yourTile: "The tile you drew",
+    theirTile: (name: string) => `The tile ${name} drew`,
+    turn: "Turn the tile",
+    placeHint: "Turn the tile, then tap a glowing square on the map. Drag the map to look around, and pinch or use + and − to zoom.",
+    noFitTurned: "It doesn't fit anywhere turned this way. Turn it, or tap a dotted square.",
+    toPiece: "Next: a follower",
+    pieceTitle: "Put a piece on it?",
+    pieceHint: "Tap a road, city, monastery or field on the new tile for a follower, or a monastery or garden for your abbot. Or lay it without one.",
+    none: "No follower",
+    recall: "Take my abbot back",
+    recallHint: (points: number) => `Instead of putting a piece down: your abbot comes home and scores ${plural(points, "point", "points")} now.`,
+    confirm: "Lay the tile",
+    back: "Back",
+    followerOn: (what: string) => `Follower on the ${what}`,
+    abbotOn: (what: string) => `Abbot on the ${what}`,
+    segs: TOWNS_SEGS,
+    /** Where on the tile, for telling two roads or fields apart. */
+    place: (h: "left" | "right" | "", v: "top" | "bottom" | "") => [v, h].filter(Boolean).join(" ") || "middle",
+    spot: (x: number, y: number, on: boolean) => (on ? `Lay the tile here (${x}, ${y})` : `Fits here turned another way (${x}, ${y})`),
+    mapLabel: "The map",
+    zoomIn: "Zoom in",
+    zoomOut: "Zoom out",
+    fit: "Show the whole map",
+    waitTurn: (name: string) => `Waiting for ${name} to lay their tile`,
+    watching: "You joined during the game, so you're watching this one.",
+    followersLeft: (n: number) => plural(n, "follower", "followers"),
+    abbotIn: "abbot in hand",
+    abbotOut: "abbot on the map",
+    you: "you",
+    scored: (names: string[], points: number, feature: TownsFeature, done: boolean) =>
+      `${names.join(" & ")} ${names.length === 1 ? "scores" : "each score"} ${points} for ${done ? "a finished" : "an unfinished"} ${TOWNS_SEGS[feature]}`,
+    abbotHome: (name: string, points: number) => `${name}'s abbot comes home: ${points} points`,
+    discarded: (n: number) => (n === 1 ? "A tile fitted nowhere: it was put away and another drawn" : `${n} tiles fitted nowhere: they were put away`),
+    seatsTitle: "Players",
+    scoresTitle: "Scores",
+    endTitle: "Scored at the end",
+    tallyTitle: "Where the points came from",
+    tally: { road: "Roads", city: "Cities", monastery: "Monasteries", garden: "Gardens", field: "Fields" } satisfies Record<TownsFeature, string>,
+    gameOver: "The tiles are all laid",
+    winner: (names: string[]) => (names.length === 1 ? `${names[0]} wins` : `${names.join(" & ")} tie`),
+    scoringNote: `Roads: ${TOWNS.points.road} a tile. Cities: ${TOWNS.points.city} a tile and ${TOWNS.points.pennant} a pennant when finished, ${TOWNS.points.cityOpen} and ${TOWNS.points.pennantOpen} at the end if not. Monasteries and gardens: ${TOWNS.points.cloister} when surrounded, otherwise 1 and 1 for each tile around. Fields, at the end: ${TOWNS.points.farm} for each finished city they touch.`,
   },
 
   dial: {
@@ -1344,6 +1405,9 @@ export function settingsLabels(settings: Settings, game: GameId): string[] {
   } else if (game === "shade") {
     labels.push(S.settings.shadeRounds(settings.shadeRounds), S.settings.shadeSeconds(settings.shadeSeconds));
     if (!settings.shadeSecond) labels.push(S.settings.shadeOneClue);
+  } else if (game === "towns") {
+    labels.push(S.settings.townsThemes[settings.townsTheme]);
+    if (!settings.townsRiver) labels.push(S.settings.townsNoRiver);
   } else if (game === "dial") {
     labels.push(S.settings.dialRounds(settings.dialRounds), S.settings.dialSeconds(settings.dialSeconds), S.settings.dialDecks[settings.dialDeck]);
   } else if (game === "timeline") {
@@ -1416,6 +1480,8 @@ export const MODE_TEXT: Record<ModeKey, { label: string; hint?: (value: ModeValu
   mapSpeedBonus: { label: S.settings.mapSpeedLabel, hint: (v) => S.settings.mapSpeedHint(v === true) },
   mapBets: { label: S.settings.mapBetsLabel, hint: () => S.settings.mapBetsHint },
   shadeSecond: { label: S.settings.shadeSecondLabel, hint: () => S.settings.shadeSecondHint },
+  townsRiver: { label: S.settings.townsRiverLabel, hint: (v) => S.settings.townsRiverHint(v === true) },
+  townsTheme: { label: S.settings.townsThemeLabel, names: S.settings.townsThemes, hint: (v) => S.settings.townsThemeHint[v as TownsTheme] ?? "" },
   dialDeck: { label: S.settings.dialDeckLabel, names: S.settings.dialDecks, hint: (v) => S.settings.dialDeckHint[v as DialDeck] ?? "" },
   timelineLevel: { label: S.settings.timelineLevelLabel, names: S.settings.timelineLevels, hint: (v) => S.settings.timelineLevelHint[v as TimelineLevel] ?? "" },
   timelineGuess: { label: S.settings.timelineGuessLabel, names: S.settings.timelineGuesses, hint: (v) => S.settings.timelineGuessHint[v as TimelineGuess] ?? "" },

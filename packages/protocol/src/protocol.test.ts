@@ -18,6 +18,15 @@ import {
   parseClientMessage,
   parseServerMessage,
   serverMsg,
+  TOWNS_BASE,
+  TOWNS_KINDS,
+  TOWNS_RIVER,
+  townsCount,
+  townsFacingPort,
+  townsSide,
+  townsTile,
+  townsTurnPoint,
+  townsTurnPort,
 } from "./index.js";
 
 const drawing: Drawing = {
@@ -103,6 +112,8 @@ const clientSamples: ClientMessage[] = [
   clientMsg({ type: "shadeClue", round: 0, text: "Avocado" }),
   clientMsg({ type: "shadePick", round: 0, stage: 2, square: { col: 4, row: 7 } }),
   clientMsg({ type: "shadeNext" }),
+  clientMsg({ type: "townsPlace", turn: 3, x: -1, y: 2, rot: 3, move: { kind: "follower", seg: 2 } }),
+  clientMsg({ type: "townsPlace", turn: 4, x: 0, y: 1, rot: 0, move: { kind: "recall" } }),
   clientMsg({ type: "dialClue", round: 0, text: "Lukewarm tea" }),
   clientMsg({ type: "dialGuess", round: 0, dial: 37 }),
   clientMsg({ type: "dialNext" }),
@@ -187,6 +198,8 @@ const serverSamples: ServerMessage[] = [
   serverMsg({ type: "shadeRound", round: 0, totalRounds: 8, cue: "p1", stage: 1, stages: 2, clues: ["Avocado"], target: null, players: ["p2"], done: [], mine: [{ col: 1, row: 2 }], earlier: [{ player: "p2", square: { col: 3, row: 4 } }] }),
   serverMsg({ type: "shadeReveal", round: 0, totalRounds: 8, cue: "p1", clues: ["Avocado", "Ripe avocado"], target: { col: 5, row: 6 }, picks: [{ player: "p2", stage: 1, square: { col: 5, row: 7 }, distance: 1, points: 2 }], cuePoints: 1, scores: [], last: true }),
   serverMsg({ type: "shadeResults", scores: [] }),
+  serverMsg({ type: "townsState", turn: 2, order: ["p1", "p2"], current: "p1", tile: "Vg", options: [{ x: 1, y: 0, rot: 2, follower: [0, 1], abbot: [3] }], recall: false, left: 70, board: [{ x: 0, y: 0, kind: "r1", rot: 0 }], pieces: [{ player: "p2", kind: "abbot", tile: 0, seg: 0 }], seats: [{ player: "p1", points: 4, followers: 6, abbot: true }], last: { id: 1, player: "p2", scores: [{ feature: "city", players: ["p2"], points: 4, tiles: 2, done: true }], discarded: ["X"] } }),
+  serverMsg({ type: "townsResults", order: ["p1", "p2"], board: [], pieces: [], end: [{ feature: "field", players: ["p1", "p2"], points: 6, tiles: 9, done: false, cities: 2 }], tally: [{ player: "p1", road: 3, city: 10, monastery: 0, garden: 9, field: 6 }], scores: [{ player: "p1", points: 28 }], last: null }),
   serverMsg({ type: "dialRound", round: 0, totalRounds: 8, left: "Cold", right: "Hot", reader: "p1", clue: null, target: 40, players: ["p2"], done: [], mine: null }),
   serverMsg({ type: "dialReveal", round: 0, totalRounds: 8, left: "Cold", right: "Hot", reader: "p1", clue: "Tea", target: 40, guesses: [{ player: "p2", dial: 43, off: 3, points: 4 }], readerPoints: 4, scores: [{ player: "p1", points: 4 }], last: false }),
   serverMsg({ type: "dialResults", scores: [] }),
@@ -287,5 +300,43 @@ describe("close codes", () => {
     expect(errorCodeFromClose(1000)).toBeNull();
     expect(errorCodeFromClose(1006)).toBeNull();
     expect(errorCodeFromClose(4000 + ERROR_CODES.length)).toBeNull();
+  });
+});
+
+describe("Tile Towns tiles", () => {
+  it("has the 72 base tiles, 7 of them with a garden, and the river's 12", () => {
+    expect(townsCount(TOWNS_BASE)).toBe(72);
+    expect(townsCount(TOWNS_RIVER)).toBe(12);
+    expect(townsCount(TOWNS_BASE.filter((k) => townsTile(k).segments.some((s) => s.type === "garden")))).toBe(7);
+  });
+
+  it("gives every port to one segment, and leaves only the river's middle ports to none", () => {
+    for (const kind of TOWNS_KINDS) {
+      const owned = townsTile(kind).segments.flatMap((s) => [...s.ports]);
+      expect(new Set(owned).size, kind).toBe(owned.length);
+      const free = [...Array(12).keys()].filter((p) => !owned.includes(p));
+      if (!townsTile(kind).river) expect(free, kind).toEqual([]);
+      else expect(free.every((p) => p % 3 === 1) && free.length > 0, kind).toBe(true);
+      // A city or road edge is that all the way across its middle; a city edge is city at all three ports.
+      for (const seg of townsTile(kind).segments) {
+        if (seg.type === "city") for (const p of seg.ports) expect(seg.ports.includes(Math.floor(p / 3) * 3 + 1), `${kind} ${p}`).toBe(true);
+        if (seg.type === "field") for (const c of seg.cities ?? []) expect(townsTile(kind).segments[c]!.type).toBe("city");
+      }
+    }
+  });
+
+  it("turns ports and points clockwise, and faces each port with its neighbour's", () => {
+    expect(townsTurnPort(1, 1)).toBe(4);
+    expect(townsTurnPort(11, 1)).toBe(2);
+    expect(townsFacingPort(0)).toBe(8);
+    expect(townsFacingPort(4)).toBe(10);
+    expect(townsFacingPort(9)).toBe(5);
+    for (let p = 0; p < 12; p++) expect(townsFacingPort(townsFacingPort(p))).toBe(p);
+    expect(townsTurnPoint([50, 0], 1)).toEqual([100, 50]);
+    expect(townsTurnPoint([50, 0], 2)).toEqual([50, 100]);
+    expect(townsSide("D", 0, 0)).toBe("city");
+    expect(townsSide("D", 1, 1)).toBe("city");
+    expect(townsSide("D", 0, 2)).toBe("field");
+    expect(townsSide("r1", 0, 2)).toBe("river");
   });
 });

@@ -1,4 +1,4 @@
-import type { Avatar, CodesClue, CodesEvent, CodesKind, CodesTeam, CodesTurn, Drawing, Emoji, GameId, GeoBox, LatLon, MapContinent, MapKind, MapLevel, MapTeamMode, MindEvent, ModeKey, ModeValue, Phase, PlayerId, ProbeEvent, Reaction, Settings, StepId, ThingsEvent, Tile, TileCell, TimelineCard, TimelineGuess, ShadeSquare } from "@dtg/protocol";
+import type { Avatar, CodesClue, CodesEvent, CodesKind, CodesTeam, CodesTurn, Drawing, Emoji, GameId, GeoBox, LatLon, MapContinent, MapKind, MapLevel, MapTeamMode, MindEvent, ModeKey, ModeValue, Phase, PlayerId, ProbeEvent, Reaction, Settings, StepId, ThingsEvent, Tile, TileCell, TimelineCard, TimelineGuess, ShadeSquare, TownsEvent, TownsFeature, TownsKind, TownsPiece, TownsPlaced } from "@dtg/protocol";
 
 /**
  * The whole room state. Plain JSON (no Maps, Sets or classes) so an adapter can persist it
@@ -65,8 +65,33 @@ export interface RoomState {
   dial?: DialState | null;
   /** Shade Hunt's state while a game of it is being played or its results are showing. */
   shade?: ShadeState | null;
+  /** Tile Towns' state while a game of it is being played or its results are showing. */
+  towns?: TownsState | null;
   /** Testing bots: what each bot will do next and when (absent in rooms saved before bots existed). */
   bots?: BotsState;
+}
+
+/** Tile Towns: the map, the pieces on it, the tiles still to draw, and whose turn it is. */
+export interface TownsState {
+  /** Who plays, in turn, and whose turn it is (an index into `order`). Turns taken so far. */
+  order: PlayerId[];
+  seat: number;
+  turn: number;
+  /** The tiles still to draw, the next first (the river's first while it lasts), and the one drawn. */
+  stack: TownsKind[];
+  tile: TownsKind | null;
+  tiles: TownsPlaced[];
+  pieces: TownsPiece[];
+  /** The river's last bend (1 right, 3 left), or null. */
+  bend: number | null;
+  scores: Record<PlayerId, number>;
+  /** Each player's points by where they came from. */
+  tally: Record<PlayerId, Record<TownsFeature, number>>;
+  /** The last turn's scoring and tiles put away, for the banners; numbered so each shows once. */
+  last: TownsEvent | null;
+  events: number;
+  /** Once the game is over: what scored at the end. */
+  end: TownsEvent["scores"] | null;
 }
 
 /** Shade Hunt: a square of the colour grid a round, a cue giver who knows which, and everyone else's picks. */

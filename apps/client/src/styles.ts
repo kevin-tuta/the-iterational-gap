@@ -1026,6 +1026,54 @@ button.cn-card.armed{box-shadow:0 0 0 3px var(--c-accent) inset}
 .pw-side-title{font-size:clamp(24px,2.6vw,56px);font-weight:800;margin:0}
 @media (max-aspect-ratio:1/1),(max-width:800px){.pw-big{grid-template-columns:1fr}}
 
+/* Tile Towns */
+.tt-page{gap:12px}
+.tt-map{position:relative;width:100%;border-radius:var(--r-lg);overflow:hidden;box-shadow:0 0 0 1px var(--c-line);touch-action:none;user-select:none;-webkit-user-select:none}
+.tt-map svg{display:block;width:100%;height:100%}
+.tt-map.pannable svg{cursor:grab}
+.tt-phone-map{height:clamp(240px,50dvh,520px);flex-shrink:0}
+.tt-phone-map.tt-mini{height:clamp(200px,38dvh,420px)}
+.tt-phone-map.tt-focus{height:clamp(200px,34dvh,380px)}
+.tt-spot{fill:rgba(255,255,255,.1);stroke-width:3;stroke-dasharray:7 6;cursor:pointer}
+.tt-spot.on{fill:rgba(255,244,184,.32);stroke-width:5;stroke-dasharray:none;animation:tt-glow 1.6s ease-in-out infinite}
+@keyframes tt-glow{50%{fill:rgba(255,244,184,.12)}}
+.tt-target{cursor:pointer}
+.tt-zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
+.tt-zoom .btn{width:40px;height:40px;min-height:0;padding:0;display:grid;place-items:center;border-radius:12px;background:rgba(20,21,24,.78);color:#fff;border:1px solid rgba(255,255,255,.25)}
+.tt-zoom .btn:disabled{opacity:.45}
+.tt-card{display:inline-block;flex:none;border-radius:6px;overflow:hidden;box-shadow:0 0 0 2px var(--c-line),0 6px 18px rgba(0,0,0,.35)}
+.tt-card img{display:block;transition:transform .2s ease}
+.tt-drawn{display:flex;align-items:center;gap:14px}
+.tt-drawn-text{display:flex;flex-direction:column;gap:6px;align-items:flex-start;min-width:0}
+.tt-drawn .waiting{margin:0;text-align:left}
+.tt-last-line{margin:0;padding:8px 12px;border-radius:var(--r-md);background:var(--c-panel);border:1px solid var(--c-line)}
+.tt-choices{display:flex;flex-wrap:wrap;gap:6px}
+.tt-choice{gap:6px;min-height:40px;padding:4px 12px 4px 8px;font-size:15px;font-weight:600}
+.tt-choice.on{background:var(--c-accent);border-color:var(--c-accent);color:var(--c-on-accent)}
+.tt-confirm{display:grid;grid-template-columns:auto 1fr;gap:10px}
+.tt-piece-icon{flex:none;display:block}
+.tt-seats{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.tt-seat{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:var(--r-md);background:var(--c-panel);border:1px solid var(--c-line)}
+.tt-seat .grow{display:flex;flex-direction:column;min-width:0}
+.tt-seat.now{border-color:var(--c-accent);background:var(--c-accent-soft)}
+.tt-seats.big .tt-seat{padding:clamp(8px,1vh,16px) clamp(12px,1vw,20px);font-size:clamp(16px,1.4vw,30px)}
+.tt-seats.big .small{font-size:clamp(12px,1vw,20px)}
+.tt-preview{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:4px 0 8px}
+.big-game.tt-big{height:100dvh}
+.tt-big .big-head{padding-right:clamp(330px,24vw,440px)}
+.tt-big-turn{display:flex;align-items:center;gap:clamp(12px,1.2vw,24px);padding:clamp(8px,1vh,16px);border-radius:var(--r-lg);background:var(--c-panel);border:1px solid var(--c-line)}
+.tt-big-turn-text{display:flex;align-items:center;gap:10px;min-width:0}
+.tt-big-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(260px,24vw,480px);gap:clamp(14px,1.6vw,32px)}
+.tt-big-map{height:100%;min-height:300px}
+.tt-big-side{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto}
+.tt-results{display:flex;flex-direction:column;gap:16px}
+.tt-results.big{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,28vw,560px);gap:clamp(14px,1.6vw,32px)}
+.tt-results .score-row .grow{display:flex;flex-direction:column;min-width:0}
+.tt-results.big .score-row{font-size:clamp(16px,1.5vw,30px)}
+.tt-end ul{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+.tt-end summary{cursor:pointer}
+@media (max-aspect-ratio:1/1),(max-width:800px){.tt-big-body,.tt-results.big{grid-template-columns:1fr}.tt-big-map{height:60dvh}}
+
 ${drawCss}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important}

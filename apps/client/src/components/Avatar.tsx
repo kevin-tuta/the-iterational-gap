@@ -1,7 +1,7 @@
 import type { PublicPlayer } from "@dtg/protocol";
 
 /** Colour-blind-safe palette (Okabe-Ito). Text colour is chosen per swatch for contrast; the initial, not the colour, identifies a player. */
-const PALETTE = [
+export const PALETTE = [
   { bg: "#E69F00", fg: "#111214" },
   { bg: "#56B4E9", fg: "#111214" },
   { bg: "#009E73", fg: "#111214" },

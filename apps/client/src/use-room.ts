@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
-import type { CodesTeam, ShadeSquare, Drawing, Emoji, GameId, ModeKey, ModeValue, PlayerId, Reaction, Settings, StepId, TileCell } from "@dtg/protocol";
+import type { CodesTeam, ShadeSquare, Drawing, Emoji, GameId, ModeKey, ModeValue, PlayerId, Reaction, Settings, StepId, TileCell, TownsMove } from "@dtg/protocol";
 import { lookupRoom, roomSocketUrl } from "./api.js";
 import { RoomConnection } from "./net/connection.js";
 import { initialView, roomReducer, type RoomView } from "./room-state.js";
@@ -52,6 +52,8 @@ export interface RoomActions {
   shadeClue(round: number, text: string): void;
   shadePick(round: number, stage: number, square: ShadeSquare): void;
   shadeNext(): void;
+  /** Tile Towns: lay the drawn tile, turned, with what to do with a piece. */
+  townsPlace(turn: number, x: number, y: number, rot: number, move: TownsMove): void;
   /** Who Wrote That?: send an answer, match an answer to a player, move on to the next prompt. */
   thingsAnswer(text: string): void;
   thingsGuess(answer: number, player: PlayerId): void;
@@ -237,6 +239,7 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
   const shadeClue = useCallback((round: number, text: string) => void send({ type: "shadeClue", round, text }), [send]);
   const shadePick = useCallback((round: number, stage: number, square: ShadeSquare) => void send({ type: "shadePick", round, stage, square }), [send]);
   const shadeNext = useCallback(() => void send({ type: "shadeNext" }), [send]);
+  const townsPlace = useCallback((turn: number, x: number, y: number, rot: number, move: TownsMove) => void send({ type: "townsPlace", turn, x, y, rot, move }), [send]);
   const thingsAnswer = useCallback((text: string) => void send({ type: "thingsAnswer", text }), [send]);
   const thingsGuess = useCallback((answer: number, player: PlayerId) => void send({ type: "thingsGuess", answer, player }), [send]);
   const thingsNext = useCallback(() => void send({ type: "thingsNext" }), [send]);
@@ -329,6 +332,7 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
     shadeClue,
     shadePick,
     shadeNext,
+    townsPlace,
     thingsAnswer,
     thingsGuess,
     thingsNext,

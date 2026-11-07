@@ -19,6 +19,7 @@ import { BigImposterResult, BigImposterResults, BigImposterRound, BigImposterWor
 import { BigMapBet, BigMapGuess, BigMapResults, BigMapReveal, BigMapTeamVote } from "./MapScreens.js";
 import { BigCodes, BigCodesTeams } from "./CodesScreens.js";
 import { BigShadeResults, BigShadeReveal, BigShadeRound } from "./ShadeScreens.js";
+import { BigTowns, BigTownsResults } from "./TownsScreens.js";
 import { BigDialResults, BigDialReveal, BigDialRound } from "./DialScreens.js";
 import { BigTimelineBet, BigTimelineGuess, BigTimelineResults, BigTimelineReveal } from "./TimelineScreens.js";
 import { BigMind, BigMindLevel, BigMindResults } from "./MindScreens.js";
@@ -248,6 +249,8 @@ function ScreenInGame({ room }: { room: UseRoom }) {
       return <BigShadeRound view={view} serverNow={serverNow} />;
     case "shadeReveal":
       return <BigShadeReveal view={view} onNext={isScreenHost(view) ? room.shadeNext : null} />;
+    case "townsTurn":
+      return <BigTowns view={view} />;
     case "dialClue":
     case "dialGuess":
       return <BigDialRound view={view} serverNow={serverNow} />;
@@ -277,6 +280,7 @@ function ScreenInGame({ room }: { room: UseRoom }) {
       return <BigProbe view={view} serverNow={serverNow} />;
     case "results":
       if (view.game === "shade") return <BigShadeResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;
+      if (view.game === "towns") return <BigTownsResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;
       if (view.game === "dial") return <BigDialResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;
       if (view.game === "timeline") return <BigTimelineResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;
       if (view.game === "bluff") return <BigBluffResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;

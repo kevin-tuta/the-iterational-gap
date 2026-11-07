@@ -12,6 +12,7 @@ export * from "./codes.js";
 export * from "./timeline.js";
 export * from "./dial.js";
 export * from "./shade.js";
+export * from "./towns.js";
 export * from "./games.js";
 export * from "./tiles.js";
 export * from "./imposter.js";

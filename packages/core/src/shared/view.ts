@@ -93,6 +93,7 @@ function roundOf(state: RoomState): { round: number; totalRounds: number } {
   if (state.map) return { round: state.map.round, totalRounds: state.map.deck.length };
   if (state.mind) return { round: state.mind.level - 1, totalRounds: state.mind.levels };
   if (state.shade) return { round: state.shade.round, totalRounds: state.shade.rounds };
+  if (state.towns) return { round: state.towns.turn, totalRounds: state.towns.turn + state.towns.stack.length + (state.towns.tile ? 1 : 0) };
   if (state.dial) return { round: state.dial.round, totalRounds: state.dial.scales.length };
   if (state.timeline) return { round: state.timeline.round, totalRounds: state.timeline.cards.length };
   return { round: 0, totalRounds: 0 };

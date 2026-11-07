@@ -1,4 +1,4 @@
-import { BLUFF, CODES, DEFAULT_SETTINGS, GAMES, GAME_MAX_PLAYERS, GAME_MIN_PLAYERS, IMPOSTER, MAP, mapPoints, MIND, mindLevels, mindLives, PATCH, PATCH_GRIDS, PROBE, THINGS, TILES, TIMELINE, DIAL, SHADE, TILE_VALUES, tilesHandSize, type GameId } from "@dtg/protocol";
+import { TOWNS, TOWNS_BASE, TOWNS_RIVER, TOWNS_TILES, townsCount, BLUFF, CODES, DEFAULT_SETTINGS, GAMES, GAME_MAX_PLAYERS, GAME_MIN_PLAYERS, IMPOSTER, MAP, mapPoints, MIND, mindLevels, mindLives, PATCH, PATCH_GRIDS, PROBE, THINGS, TILES, TIMELINE, DIAL, SHADE, TILE_VALUES, tilesHandSize, type GameId } from "@dtg/protocol";
 import { describe, expect, it } from "vitest";
 import { RULES, findRules, searchTerms } from "./rules.js";
 
@@ -176,6 +176,33 @@ describe("the rule book", () => {
     expect(text("shade-clues")).toContain(`${SHADE.banned.slice(0, -1).join(", ")} or ${SHADE.banned.at(-1)}`);
     expect(text("shade-scoring")).toContain(`on the colour scores ${SHADE.points[0]} points, a pick on one of the 8 squares around it scores ${SHADE.points[1]}, and a pick one square further out scores ${SHADE.points[2]}`);
     expect(text("shade-scoring")).toContain(`scores ${SHADE.cuePoint} point for each pick`);
+  });
+
+  it("states the numbers Tile Towns actually uses, and lists every tile with its count", () => {
+    const text = (id: string) => RULES.find((r) => r.id === id)!.text.join(" ");
+    expect(text("towns-players")).toContain(`${GAME_MIN_PLAYERS.towns} to ${GAME_MAX_PLAYERS.towns} players`);
+    expect(text("towns-players")).toContain(`${TOWNS.followers} followers and 1 abbot`);
+    expect(text("towns-players")).toContain(`All ${townsCount(TOWNS_BASE)} tiles`);
+    const P = TOWNS.points;
+    expect(text("towns-scoring")).toContain(`${P.road} point a tile`);
+    expect(text("towns-scoring")).toContain(`${P.city} points a tile and ${P.pennant} for each pennant`);
+    expect(text("towns-scoring")).toContain(`scores ${P.cloister} as soon as`);
+    expect(text("towns-end")).toContain(`1 a tile and ${P.pennantOpen} a pennant`);
+    expect(P.cityOpen).toBe(1);
+    expect(text("towns-end")).toContain(`scores ${P.farm} points for every finished city`);
+    expect(text("towns-river")).toContain(`the ${townsCount(TOWNS_RIVER)} river tiles`);
+    expect(DEFAULT_SETTINGS.townsRiver).toBe(true);
+    // Every base tile kind with its count (the ones with a garden counted in), and the gardens.
+    const list = text("towns-tiles");
+    const letters = [...new Set(TOWNS_BASE.map((k) => k[0]!))];
+    expect(letters).toHaveLength(24);
+    for (const l of letters) expect(list, l).toContain(`${l} (${townsCount(TOWNS_BASE.filter((k) => k[0] === l))}):`);
+    expect(list).toContain(`That is ${townsCount(TOWNS_BASE)} tiles, ${townsCount(TOWNS_BASE.filter((k) => k.endsWith("g")))} of them with a garden.`);
+    expect(list).toContain(`The river (${townsCount(TOWNS_RIVER)})`);
+    const riverCounts = [...list.matchAll(/\((\d+)\)/g)].map((m) => Number(m[1])).slice(-10);
+    expect(riverCounts).toEqual(TOWNS_RIVER.map((k) => TOWNS_TILES[k].count));
+    // Our own name: the game it is like is never named.
+    expect(RULES.filter((r) => r.game === "towns").some((r) => /carcassonne/i.test(JSON.stringify(r)))).toBe(false);
   });
 
   it("states the numbers On the Dial actually uses", () => {
