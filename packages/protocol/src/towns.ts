@@ -28,6 +28,9 @@ export const TOWNS = {
   scaleFollowers: { 1: 7, 2: 10, 3: 14, 5: 20, 10: 28 } as Record<number, number>,
   /** Tiles each player holds when playing with a hand. */
   handSize: 5,
+  /** Power pieces: each player starts with these, and finishing a city with a pennant earns one more at random. */
+  powers: ["mason", "bridge", "saboteur", "watchtower"],
+  startPowers: ["mason"],
   themes: ["painted", "aerial", "scribble"],
   /** The start tile with the river off (one of the four D tiles), and the river's first and last tiles. */
   start: "D",
@@ -199,6 +202,45 @@ export const TownsClaimSchema = z.object({ players: z.array(TownsPlayerSchema), 
 export type TownsClaim = z.infer<typeof TownsClaimSchema>;
 export const townsNode = (tile: number, seg: number): number => tile * 16 + seg;
 
+/* ------------------------------------------------------------------ power pieces */
+
+export const TownsPowerSchema = z.enum(TOWNS.powers);
+export type TownsPower = z.infer<typeof TownsPowerSchema>;
+/** Powers a player has, by kind. */
+export const TownsPowersSchema = z.object({ mason: z.number().int().min(0), bridge: z.number().int().min(0), saboteur: z.number().int().min(0), watchtower: z.number().int().min(0) });
+export type TownsPowers = z.infer<typeof TownsPowersSchema>;
+
+const TileIndexSchema = z.number().int().min(0);
+const SideSchema = z.number().int().min(0).max(3);
+
+/**
+ * What powers have left on the map. A breach is a city wall a saboteur broke: the city on `tile` can't be finished
+ * across its side `side` (0 north, 1 east...) until a mason repairs it. A bridge carries roads across a tile, north to
+ * south (axis 0) or east to west (axis 1). A watchtower guards a city against saboteurs.
+ */
+export const TownsEffectsSchema = z.object({
+  breaches: z.array(z.object({ tile: TileIndexSchema, side: SideSchema, player: TownsPlayerSchema })),
+  bridges: z.array(z.object({ tile: TileIndexSchema, axis: z.number().int().min(0).max(1), player: TownsPlayerSchema })),
+  towers: z.array(z.object({ tile: TileIndexSchema, seg: TownsSegSchema, player: TownsPlayerSchema })),
+});
+export type TownsEffects = z.infer<typeof TownsEffectsSchema>;
+export const emptyTownsEffects = (): TownsEffects => ({ breaches: [], bridges: [], towers: [] });
+
+/**
+ * A power used on a turn, with the tile laid. A mason lays the tile anywhere next to the map (sides that don't match
+ * close what runs into them), or instead repairs a breach. A saboteur lays it anywhere too, and breaks the wall of
+ * every city that meets it with a side that doesn't match. A bridge goes on a tile already laid; a watchtower on a
+ * city you hold.
+ */
+export const TownsPowerUseSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("mason") }),
+  z.object({ kind: z.literal("repair"), breach: z.number().int().min(0) }),
+  z.object({ kind: z.literal("saboteur") }),
+  z.object({ kind: z.literal("bridge"), tile: TileIndexSchema, axis: z.number().int().min(0).max(1) }),
+  z.object({ kind: z.literal("watchtower"), tile: TileIndexSchema, seg: TownsSegSchema }),
+]);
+export type TownsPowerUse = z.infer<typeof TownsPowerUseSchema>;
+
 /** A tile in your hand, and (on your turn) every place it fits. */
 export const TownsHeldSchema = z.object({ kind: TownsKindSchema, options: z.array(TownsOptionSchema) });
 export type TownsHeld = z.infer<typeof TownsHeldSchema>;
@@ -229,6 +271,10 @@ export const TownsEventSchema = z.object({
   player: TownsPlayerSchema,
   scores: z.array(TownsScoreSchema),
   discarded: z.array(TownsKindSchema),
+  /** A power piece used this turn (a mason repairing a breach is "repair"). */
+  used: z.enum(["mason", "repair", "saboteur", "bridge", "watchtower"]).optional(),
+  /** Power pieces earned by finishing a city with a pennant. */
+  earned: z.array(z.object({ player: TownsPlayerSchema, power: z.enum(["mason", "bridge", "saboteur", "watchtower"]) })).optional(),
 });
 export type TownsEvent = z.infer<typeof TownsEventSchema>;
 
@@ -240,6 +286,8 @@ export const TownsSeatSchema = z.object({
   abbot: z.boolean(),
   /** Tiles in their hand, when playing with hands (once they are dealt). */
   held: z.number().int().min(0).optional(),
+  /** Power pieces they have, when playing with them. */
+  powers: TownsPowersSchema.optional(),
 });
 export type TownsSeat = z.infer<typeof TownsSeatSchema>;
 

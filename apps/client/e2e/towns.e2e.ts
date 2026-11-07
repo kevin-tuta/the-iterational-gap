@@ -253,6 +253,33 @@ try {
   await playTurn();
   check(await eventually(async () => state().phase === "results"), "the hands played out, the game ends");
 
+  await screen.getByRole("button", { name: "Play again" }).click();
+  check(await eventually(async () => state().phase === "lobby"), "back to the lobby after the hands game");
+
+  /* ---------------------------------------------------------------- game 5: power pieces */
+  await startGame(async (s) => {
+    await s.getByRole("switch", { name: /A hand of tiles/ }).click();
+    await s.getByRole("switch", { name: /Power pieces/ }).click();
+    check(await eventually(async () => state().settings.townsPowers && !state().settings.townsHand), "the host turns power pieces on (and hands off)");
+  });
+  check(Object.values(g().powers ?? {}).every((p) => p.mason === 1), "everyone starts with a mason");
+  const builder = turnPhone();
+  check(await eventually(async () => (await builder.getByRole("button", { name: /Mason/ }).count()) === 1), "the phone shows its mason");
+  const fitting = await builder.locator(".tt-spot").count();
+  await builder.getByRole("button", { name: /Mason/ }).click();
+  check(await eventually(async () => (await builder.locator(".tt-spot").count()) > fitting), "a mason lights up more squares than fit");
+  await builder.locator('[aria-label^="Put the tile here"]').first().click();
+  await builder.getByRole("button", { name: "Lay it with no follower" }).click();
+  check(await eventually(async () => g().turn === 1), "the tile goes down with the mason");
+  check(g().last?.used === "mason" && Object.values(g().powers ?? {}).some((p) => p.mason === 0), "the mason is used up");
+  // Show what powers leave behind: a broken wall, a bridge-less watchtower, on the next state sent.
+  const holder5 = g().order[g().seat]!;
+  g().effects = { breaches: [{ tile: 0, side: 0, player: holder5 }], bridges: [], towers: [] };
+  g().powers![holder5]!.watchtower = 1;
+  await turnPhone().reload();
+  check(await eventually(async () => (await screen.locator(".tt-effects").count()) > 0 || (await turnPhone().locator(".tt-effects").count()) > 0), "the map shows the broken wall");
+  await turnPhone().screenshot({ path: join(shots, "104-towns-phone-powers.png") });
+
   check(errors.length === 0, `no page errors (${errors.join(" | ")})`);
 } finally {
   await browser.close();

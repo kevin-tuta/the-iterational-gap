@@ -1,5 +1,5 @@
-import { TOWNS, townsTile, type ClientMessageBody, type TownsKind, type TownsMove, type TownsPlaced } from "@dtg/protocol";
-import { MapIndex, featurePoints, handOf, layTile, townsOptions, type TownsMap } from "../lib/towns/rules.js";
+import { TOWNS, townsTile, type ClientMessageBody, type TownsKind, type TownsMove, type TownsOption, type TownsPlaced, type TownsPowerUse } from "@dtg/protocol";
+import { MapIndex, bridgeSpots, featurePoints, handOf, layTile, looseOptions, majority, sabotageSeams, towerSpots, townsOptions, type TownsMap } from "../lib/towns/rules.js";
 import type { Rng } from "../shared/rng.js";
 import type { PlayerState, RoomState } from "../shared/types.js";
 
@@ -8,6 +8,10 @@ import type { PlayerState, RoomState } from "../shared/types.js";
  * down, and takes what scores it the most right away (less what it hands anyone else). A follower on
  * something unfinished counts for part of what it could be worth, so a bot puts one down when it pays and
  * keeps a couple in hand. Playing with a hand of tiles, it weighs every tile in it the same way.
+ *
+ * With power pieces a bot repairs a breach in a city it holds, breaches a sizeable city someone else holds, uses a
+ * mason when laying the tile anywhere is clearly worth more, guards a city of three tiles or more with a watchtower,
+ * and bridges a road it holds.
  */
 export function townsBotTask(state: RoomState, bot: PlayerState): { key: string; min: number; max: number } | null {
   const g = state.towns;
@@ -21,25 +25,92 @@ export function townsBotMove(state: RoomState, bot: PlayerState, rng: Rng): Clie
   if (!g) return null;
   const held = g.hands ? (g.hands[bot.id] ?? []) : null;
   const kinds: TownsKind[] = held ? [...new Set(held)] : g.tile ? [g.tile] : [];
-  const map: TownsMap = { tiles: g.tiles, pieces: g.pieces, bend: g.bend };
+  const map: TownsMap = { tiles: g.tiles, pieces: g.pieces, bend: g.bend, ...(g.effects ? { effects: g.effects } : {}) };
   const hand = handOf(map, bot.id, g.followers ?? TOWNS.followers);
   const index = new MapIndex(map);
-  let best: { value: number; msg: ClientMessageBody } | null = null;
-  for (const kind of kinds)
-    for (const o of townsOptions(map, kind, hand, index)) {
+  type Choice = { value: number; msg: Extract<ClientMessageBody, { type: "townsPlace" }> };
+  /** The best way to lay a tile in one of these places, and what it is worth. */
+  const bestOf = (kind: TownsKind, options: readonly TownsOption[], power?: TownsPowerUse): Choice | null => {
+    let best: Choice | null = null;
+    for (const o of options) {
       const placed: TownsPlaced = { x: o.x, y: o.y, kind, rot: o.rot };
       const moves: TownsMove[] = [{ kind: "none" }, ...o.follower.map((seg) => ({ kind: "follower" as const, seg })), ...o.abbot.map((seg) => ({ kind: "abbot" as const, seg }))];
       if (!hand.abbot) moves.push({ kind: "recall" });
       for (const move of moves) {
-        const trial: TownsMap = { tiles: map.tiles, pieces: map.pieces, bend: map.bend };
+        const trial: TownsMap = { ...map };
         const scores = layTile(trial, bot.id, placed, move, index.grid);
         let value = 0;
         for (const sc of scores) for (const p of sc.players) value += p === bot.id ? sc.points : -sc.points / 2;
         value += hope(trial, index, placed, bot.id, move, hand.followers) + rng.next() * 0.5;
-        if (!best || value > best.value) best = { value, msg: { type: "townsPlace", turn: g.turn, x: o.x, y: o.y, rot: o.rot, move, ...(held ? { kind } : {}) } };
+        if (!best || value > best.value) best = { value, msg: { type: "townsPlace", turn: g.turn, x: o.x, y: o.y, rot: o.rot, move, ...(held ? { kind } : {}), ...(power ? { power } : {}) } };
       }
     }
-  return best?.msg ?? null;
+    return best;
+  };
+  let best: Choice | null = null;
+  for (const kind of kinds) {
+    const c = bestOf(kind, townsOptions(map, kind, hand, index));
+    if (c && (!best || c.value > best.value)) best = c;
+  }
+  const powers = g.powers?.[bot.id];
+  if (!powers || !best) return best?.msg ?? null;
+  const holds = (nodes: { tile: number; seg: number }[]): boolean => majority(map.pieces, nodes).includes(bot.id);
+  const cityAt = (tile: number, side: number) => index.grid.feature({ tile, seg: index.grid.owner(tile, side * 3 + 1) });
+
+  // Repair a breach in a city it holds.
+  if (powers.mason > 0) {
+    const breach = (map.effects?.breaches ?? []).findIndex((b) => holds(cityAt(b.tile, b.side).nodes));
+    if (breach >= 0) return { ...best.msg, power: { kind: "repair", breach } };
+  }
+  // Breach a city of three tiles or more that someone else holds.
+  if (powers.saboteur > 0 && kinds[0] && !townsTile(kinds[0]).river) {
+    const kind = kinds[0];
+    let top: { value: number; o: TownsOption } | null = null;
+    for (const o of capped(looseOptions(map, kind, hand, "saboteur", index), rng)) {
+      let value = 0;
+      for (const b of sabotageSeams(index.grid, map.effects, { x: o.x, y: o.y, kind, rot: o.rot })) {
+        const f = cityAt(b.tile, b.side);
+        const who = majority(map.pieces, f.nodes);
+        if (who.length > 0 && !who.includes(bot.id)) value += f.tiles * 2;
+      }
+      if (!top || value > top.value) top = { value, o };
+    }
+    if (top && top.value >= 6) return { type: "townsPlace", turn: g.turn, x: top.o.x, y: top.o.y, rot: top.o.rot, move: { kind: "none" }, ...(held ? { kind } : {}), power: { kind: "saboteur" } };
+  }
+  // Lay the tile anywhere, when that is clearly worth more.
+  if (powers.mason > 0) {
+    for (const kind of kinds) {
+      if (townsTile(kind).river) continue;
+      const c = bestOf(kind, capped(looseOptions(map, kind, hand, "mason", index), rng), { kind: "mason" });
+      if (c && c.value >= best.value + 5) return c.msg;
+    }
+  }
+  // Guard a city of three tiles or more.
+  if (powers.watchtower > 0) {
+    const spot = towerSpots(map, bot.id, index).find((n) => index.grid.feature(n).tiles >= 3);
+    if (spot) return { ...best.msg, power: { kind: "watchtower", tile: spot.tile, seg: spot.seg } };
+  }
+  // Bridge a road it holds.
+  if (powers.bridge > 0) {
+    const spot = bridgeSpots(map, index).find((b) => [b.axis, b.axis + 2].some((side) => {
+      const next = index.grid.beyond(b.tile, side);
+      if (next === undefined) return false;
+      return holds(index.grid.feature({ tile: next, seg: index.grid.owner(next, ((side + 2) % 4) * 3 + 1) }).nodes);
+    }));
+    if (spot) return { ...best.msg, power: { kind: "bridge", tile: spot.tile, axis: spot.axis } };
+  }
+  return best.msg;
+}
+
+/** At most a few hundred places, picked at random, so a bot thinks quickly on a big map. */
+function capped<T>(list: T[], rng: Rng, most = 300): T[] {
+  if (list.length <= most) return list;
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const k = Math.floor(rng.next() * (i + 1));
+    [out[i], out[k]] = [out[k]!, out[i]!];
+  }
+  return out.slice(0, most);
 }
 
 /**

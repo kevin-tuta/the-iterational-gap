@@ -146,3 +146,30 @@ Followers and the abbot change with the theme too; each player keeps their colou
   laid next to the map joins the features its edges touch, so where a follower may go comes from that without
   working each feature out again for every place the tile fits. Trying a tile shares the map's lookups
   (`Grid.with`). Timed: a 5-player 10x game with hands plays through at well under 50 ms a turn.
+
+## Power pieces
+
+A mode (off by default). Everyone starts with a mason; scoring a finished city with a pennant earns a random power
+(mason, bridge, saboteur, watchtower). One power goes with each tile laid, in the same `townsPlace` message.
+
+- **Mason:** the tile may go in any empty cell next to the map (not a river tile). A side that doesn't match closes
+  what runs into it: the rules already treat a road or city that meets something else as ended, so nothing new is
+  needed for that, but laying the tile also scores neighbouring roads and cities a mismatched side finished. Or the
+  mason repairs a breach instead (`repair`), and the city scores if that finished it.
+- **Saboteur:** placed like a mason, but only where at least one city side meets a side of the tile that isn't city
+  and that city has no watchtower. Those city sides are breached before the tile is laid: a breached side counts as
+  open, so the city can't be finished until it is repaired.
+- **Bridge:** on a tile already laid whose two opposite middle ports are field, with a road on each neighbour facing
+  them. A road reaching that tile along the bridge's axis carries on to the tile beyond.
+- **Watchtower:** on an unfinished city the player holds (most followers, ties included); saboteurs can't breach it.
+
+Breaches, bridges and towers are `effects`, sent with the state. The places a tile could go with a mason or
+saboteur can number in the thousands on a big map, so a phone asks for them (`townsPowerAsk`) only when the player
+readies the power. Bridge and watchtower places come with the state for the player whose turn it is, if they have
+one. The map draws new stonework at mismatched city sides, a stone at a road that ends at one, rubble and a red
+crack at a breach, a plank bridge with the builder's colour, and a tower flying the owner's flag.
+
+Bots repair a breach in a city they hold, breach a city of three tiles or more someone else holds, use a mason when
+laying anywhere is worth five points more than the best fitting place, guard a city of three tiles or more, and bridge
+a road they hold.
+

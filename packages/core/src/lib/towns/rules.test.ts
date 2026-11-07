@@ -1,6 +1,6 @@
 import { TOWNS, type TownsKind, type TownsMove, type TownsPiece, type TownsPlaced } from "@dtg/protocol";
 import { describe, expect, it } from "vitest";
-import { Grid, MapIndex, endScores, fits, handOf, holdings, layTile, riverTurn, townsOptions, type TownsMap } from "./rules.js";
+import { Grid, MapIndex, bridgeSpots, buildBridge, endScores, fits, fitsLoose, handOf, holdings, layTile, looseOptions, repairBreach, riverTurn, sabotageSeams, towerSpots, townsOptions, type TownsMap } from "./rules.js";
 
 const t = (kind: TownsKind, x: number, y: number, rot = 0): TownsPlaced => ({ x, y, kind, rot });
 const mapOf = (tiles: TownsPlaced[], pieces: TownsPiece[] = [], bend: number | null = null): TownsMap => ({ tiles, pieces, bend });
@@ -216,5 +216,59 @@ describe("who holds what", () => {
     // Closing the city on top: what scored says which segments it covered.
     const scored = layTile(map, "c", t("E", 0, -1, 2), follower(0));
     expect(scored[0]).toMatchObject({ feature: "city", players: ["c"], nodes: [{ tile: 1, seg: 0 }, { tile: 0, seg: 0 }] });
+  });
+});
+
+describe("power pieces", () => {
+  // The start tile: a city on top, a road across. A follower in its city.
+  const start = () => mapOf([t("D", 0, 0)], [{ player: "a", kind: "follower", tile: 0, seg: 0 }]);
+  const monastery = t("B", 0, -1);
+
+  it("lets a mason lay a tile where it doesn't fit, and a side that doesn't match closes the city", () => {
+    const map = start();
+    const grid = new Grid(map.tiles);
+    expect(fits(grid, "B", 0, -1, 0, null)).toBe(false);
+    expect(fitsLoose(grid, "B", 0, -1)).toBe(true);
+    expect(fitsLoose(grid, "r2", 0, -1)).toBe(false);
+    expect(looseOptions(map, "B", { followers: 7, abbot: true }, "mason").some((o) => o.x === 0 && o.y === -1)).toBe(true);
+    const scored = layTile(map, "b", monastery, none);
+    expect(scored).toMatchObject([{ feature: "city", players: ["a"], points: 2, tiles: 1, done: true }]);
+    expect(map.pieces).toEqual([]);
+  });
+
+  it("lets a saboteur breach the wall instead, so the city stays open until a mason repairs it", () => {
+    const map = start();
+    const seams = sabotageSeams(new Grid(map.tiles), map.effects, monastery);
+    expect(seams).toEqual([{ tile: 0, side: 0 }]);
+    map.effects = { breaches: seams.map((b) => ({ ...b, player: "b" })), bridges: [], towers: [] };
+    expect(layTile(map, "b", monastery, none)).toEqual([]);
+    expect(new Grid(map.tiles, undefined, map.effects).feature({ tile: 0, seg: 0 })).toMatchObject({ open: 3, done: false });
+    expect(looseOptions(map, "B", { followers: 7, abbot: true }, "saboteur")).toEqual([]);
+    expect(repairBreach(map, 0)).toMatchObject([{ feature: "city", players: ["a"], points: 2, done: true }]);
+    expect(map.effects.breaches).toEqual([]);
+  });
+
+  it("keeps a saboteur off a city with a watchtower on it", () => {
+    const map = start();
+    expect(towerSpots(map, "a")).toEqual([{ tile: 0, seg: 0 }]);
+    expect(towerSpots(map, "b")).toEqual([]);
+    map.effects = { breaches: [], bridges: [], towers: [{ tile: 0, seg: 0, player: "a" }] };
+    expect(towerSpots(map, "a")).toEqual([]);
+    expect(sabotageSeams(new Grid(map.tiles, undefined, map.effects), map.effects, monastery)).toEqual([]);
+  });
+
+  it("bridges a road across a tile whose sides are fields, joining the roads either side", () => {
+    // A road coming in from the west, a monastery in the middle, a road going on to the east.
+    const map = mapOf([t("U", -1, 0, 1), t("B", 0, 0), t("U", 1, 0, 1)], [{ player: "a", kind: "follower", tile: 0, seg: 0 }]);
+    expect(bridgeSpots(map)).toEqual([{ tile: 1, axis: 1 }]);
+    expect(new Grid(map.tiles).feature({ tile: 0, seg: 0 }).nodes).toHaveLength(1);
+    expect(buildBridge(map, "a", 1, 1)).toEqual([]);
+    const road = new Grid(map.tiles, undefined, map.effects).feature({ tile: 0, seg: 0 });
+    expect(road.nodes.map((n) => n.tile).sort()).toEqual([0, 2]);
+    expect(road.open).toBe(2);
+    expect(bridgeSpots(map)).toEqual([]);
+    // Another follower can't go on the road across the bridge.
+    const index = new MapIndex(map);
+    expect(index.occupied(t("U", 2, 0, 1), 0)).toBe(true);
   });
 });
