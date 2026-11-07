@@ -669,6 +669,37 @@ describe("changing a name", () => {
   });
 });
 
+describe("player colours", () => {
+  it("gives each player and bot a different colour, and lets them pick any colour nobody else has", () => {
+    const { h } = lobbyWith(3);
+    h.send("c0", { type: "addBot" });
+    expect(h.state.players.map((p) => p.colour)).toEqual([0, 1, 2, 3]);
+    expect(h.last("c0", "roomUpdate")!.players.map((p) => p.colour)).toEqual([0, 1, 2, 3]);
+    h.send("c1", { type: "setColour", colour: 12 });
+    expect(h.state.players[1]!.colour).toBe(12);
+    // Taken by someone else: refused.
+    h.send("c2", { type: "setColour", colour: 12 });
+    expect(h.last("c2", "error")).toMatchObject({ code: "notAllowed" });
+    expect(h.state.players[2]!.colour).toBe(2);
+    // Their old colour is free again, for the next to join.
+    h.join("late");
+    expect(h.state.players.at(-1)!.colour).toBe(1);
+  });
+
+  it("frees a colour when its player leaves, and keeps colours for every game in the room", () => {
+    const { h } = lobbyWith(4);
+    h.send("c2", { type: "setColour", colour: 20 });
+    h.send("c1", { type: "leave" });
+    const colourOf = (n: string) => h.state.players.find((p) => p.id === h.ids.get(n))!.colour;
+    h.send("c0", { type: "setColour", colour: 1 });
+    expect(colourOf("c0")).toBe(1);
+    h.start("c0");
+    h.send("c2", { type: "setColour", colour: 5 });
+    expect(h.last("c2", "error")).toMatchObject({ code: "wrongPhase" });
+    expect(colourOf("c2")).toBe(20);
+  });
+});
+
 describe("modes: the players vote, the host decides", () => {
   function setup(game: "map" | "imposter" | "telephone"): Harness {
     const { h } = lobbyWith(4);

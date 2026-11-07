@@ -18,6 +18,8 @@ export interface RoomActions {
   applyModeVotes(): void;
   /** Changes this player's name (before a game starts). */
   rename(name: string): void;
+  /** Pick your colour (an index into PLAYER_COLOURS). */
+  setColour(colour: number): void;
   /** This player's pick for the next game (null takes it back). */
   voteGame(game: GameId | null): void;
   /** Word tiles: save the layout, call "Peel!" with it, or dump a tile. */
@@ -218,6 +220,7 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
   const voteMode = useCallback((key: ModeKey, value: ModeValue | null) => void send({ type: "voteMode", key, value }), [send]);
   const applyModeVotes = useCallback(() => void send({ type: "applyModeVotes" }), [send]);
   const rename = useCallback((to: string) => void send({ type: "rename", name: to }), [send]);
+  const setColour = useCallback((colour: number) => void send({ type: "setColour", colour }), [send]);
   const voteGame = useCallback((game: GameId | null) => void send({ type: "voteGame", game }), [send]);
   const tilesGrid = useCallback((grid: TileCell[]) => void send({ type: "tilesGrid", grid }), [send]);
   const tilesPeel = useCallback((grid: TileCell[]) => void send({ type: "tilesPeel", grid }), [send]);
@@ -316,6 +319,7 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
     voteMode,
     applyModeVotes,
     rename,
+    setColour,
     voteGame,
     tilesGrid,
     tilesPeel,

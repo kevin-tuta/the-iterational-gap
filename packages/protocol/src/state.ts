@@ -50,6 +50,8 @@ export const PublicPlayerSchema = z.object({
   bot: z.boolean().optional(),
   /** The game this player voted for in the lobby, if any. */
   vote: GameIdSchema.optional(),
+  /** Their colour, in every game: an index into PLAYER_COLOURS, and nobody else in the room has it. */
+  colour: z.number().int().min(0).max(29).optional(),
 });
 export type PublicPlayer = z.infer<typeof PublicPlayerSchema>;
 

@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, GAME_MAX_PLAYERS, GAME_MIN_PLAYERS, GAME_MODES, LIMITS, SettingsSchema, gameFits, leadingGames, modeOf, modeWinner, resolveModes, type Settings } from "@dtg/protocol";
+import { DEFAULT_SETTINGS, GAME_MAX_PLAYERS, freeColour, type PlayerId, GAME_MIN_PLAYERS, GAME_MODES, LIMITS, SettingsSchema, gameFits, leadingGames, modeOf, modeWinner, resolveModes, type Settings } from "@dtg/protocol";
 import { prepareText, uniqueName } from "../../lib/text/sanitize.js";
 import type { Ctx, Feature } from "../../shared/context.js";
 import { token } from "../../shared/rng.js";
@@ -51,6 +51,7 @@ export const lobby: Feature = {
         missed: 0,
         lastCommentAt: 0,
         lastReactionAt: 0,
+        colour: freeColour(coloursTaken(s)),
       };
       s.players.push(player);
       s.conns[from.conn] = player.id;
@@ -171,6 +172,16 @@ export const lobby: Feature = {
       ctx.broadcast(roomUpdate(s));
     },
 
+    setColour(ctx, from, msg) {
+      const s = ctx.state;
+      const me = from.player;
+      if (!me) return ctx.error(from.conn, "notAllowed", "Only players have colours");
+      if (!beforeGame(s)) return ctx.error(from.conn, "wrongPhase", "Colours can only change before a game starts");
+      if (coloursTaken(s, me.id).includes(msg.colour)) return ctx.error(from.conn, "notAllowed", "Someone else has that colour");
+      me.colour = msg.colour;
+      ctx.broadcast(roomUpdate(s));
+    },
+
     kick(ctx, from, msg) {
       const s = ctx.state;
       if (!canHost(s, from)) return ctx.error(from.conn, "notHost", "Only the host can remove players");
@@ -212,6 +223,7 @@ export const lobby: Feature = {
         lastCommentAt: 0,
         lastReactionAt: 0,
         bot: true,
+        colour: freeColour(coloursTaken(s)),
       });
       ctx.broadcast(roomUpdate(s));
     },
@@ -382,6 +394,8 @@ function reattach(ctx: Ctx, conn: string, p: PlayerState): void {
   const returning = p.status === "left";
   p.connected = true;
   p.missed = 0;
+  // Back after leaving: if someone has their colour now, they get a free one.
+  if (returning && (p.colour === undefined || coloursTaken(s, p.id).includes(p.colour))) p.colour = freeColour(coloursTaken(s, p.id));
   if (returning) {
     const inRounds = s.phase === "prompts" || s.phase === "draw" || s.phase === "guess";
     p.status = inRounds ? "waiting" : "playing";
@@ -434,3 +448,9 @@ export function initialRoomState(seed: number, settings: Settings = DEFAULT_SETT
     banned: [],
   };
 }
+
+/** The colours players still in the room have (leaving one out), so no two share one. */
+export function coloursTaken(s: RoomState, except?: PlayerId): number[] {
+  return s.players.filter((p) => p.status !== "left" && p.id !== except && p.colour !== undefined).map((p) => p.colour!);
+}
+

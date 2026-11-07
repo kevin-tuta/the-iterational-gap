@@ -229,6 +229,7 @@ function PlayerSeat({ code, name }: { code: string; name: string }) {
           onKick={room.kick}
           onLeave={leave}
           onRename={rename}
+          onColour={room.setColour}
           onAddBot={room.addBot}
           onRemoveBots={room.removeBots}
         />

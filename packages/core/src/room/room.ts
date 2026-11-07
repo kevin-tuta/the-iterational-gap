@@ -7,6 +7,7 @@ import {
   type Settings,
   PROTOCOL_VERSION,
   TOWNS,
+  freeColour,
   parseClientMessage,
 } from "@dtg/protocol";
 import { bluff } from "../features/bluff/bluff.js";
@@ -70,6 +71,13 @@ export class Room {
     // Tile art that has been retired: rooms saved with it get the first theme.
     for (const st of [copy.settings, copy.hostSettings])
       if (st && !(TOWNS.themes as readonly string[]).includes(st.townsTheme)) st.townsTheme = TOWNS.themes[0];
+    // Rooms saved before players had colours: everyone still here gets one, in the order they joined.
+    const taken = new Set(copy.players.filter((p) => p.status !== "left" && p.colour !== undefined).map((p) => p.colour!));
+    for (const p of copy.players)
+      if (p.status !== "left" && p.colour === undefined) {
+        p.colour = freeColour(taken);
+        taken.add(p.colour);
+      }
     return new Room(copy);
   }
 

@@ -101,6 +101,8 @@ export interface TownsArt {
   garden(g: El, b: GardenBox, p: Pen): void;
   pen(g: El, x: number, y: number, p: Pen): void;
   end(g: El, p: Pen): void;
+  /** A city gate where a road ends at a wall, at (0, 0) facing south (out of the city). */
+  gate(g: El, p: Pen): void;
   /** A follower or the abbot in a player's colour, standing on (0, 0), about 30 across. */
   piece(g: El, kind: "follower" | "abbot", colour: string, p: Pen): void;
   /** How wide a road's surface is, which the map paints in the colour of whoever holds it. */
@@ -241,6 +243,11 @@ const painted: TownsArt = {
     ] as const)
       el("path", { d: box(VILLAGE.x + dx, VILLAGE.y + dy, 7, 5, a), fill: "#b9532f", stroke: "#5b2a17", "stroke-width": 0.6 }, g);
   },
+  gate: (g) => {
+    el("rect", { x: -11, y: -7, width: 22, height: 13, fill: "#b9b2a3", stroke: "#4f4a42", "stroke-width": 1.4 }, g);
+    el("path", { d: "M-11,-7 L-11,-10 L-7,-10 L-7,-7 M7,-7 L7,-10 L11,-10 L11,-7", fill: "#b9b2a3", stroke: "#4f4a42", "stroke-width": 1.2 }, g);
+    el("path", { d: "M-5,6 L-5,0 Q0,-6 5,0 L5,6 Z", fill: "#3b2a1c" }, g);
+  },
   piece: (g, kind, colour) => solidPiece(g, kind, colour),
   roadWidth: 9,
   table: "#33491f",
@@ -358,6 +365,10 @@ const aerial: TownsArt = {
     ] as const)
       el("path", { d: box(VILLAGE.x + dx, VILLAGE.y + dy, 5.5, 4.2, 0), fill: "#b85c3b", stroke: "#3b2418", "stroke-width": 0.5 }, g);
   },
+  gate: (g) => {
+    el("rect", { x: -9, y: -5, width: 18, height: 10, fill: "#77716a", stroke: "#36322c", "stroke-width": 1 }, g);
+    el("rect", { x: -3.5, y: -5, width: 7, height: 10, fill: "#dcd4c2" }, g);
+  },
   piece: (g, kind, colour) => solidPiece(g, kind, colour),
   roadWidth: 7.5,
   table: "#2f3d24",
@@ -431,6 +442,10 @@ const scribble: TownsArt = {
   end: (g, p) => {
     el("path", { d: p.wob("M50,40 A10,10 0 1 1 49.9,40", 2, 2), fill: "#ffe9a8", stroke: "#d2462f", "stroke-width": 2.6 }, g);
   },
+  gate: (g, p) => {
+    el("path", { d: p.wob("M-9,6 L-9,-6 L9,-6 L9,6", 1.4, 2), fill: "none", stroke: "#d2462f", "stroke-width": 2.6, "stroke-linejoin": "round" }, g);
+    el("path", { d: p.wob("M-4,6 L-4,0 Q0,-5 4,0 L4,6", 1.2, 2), fill: "#7b3fa0", stroke: "#7b3fa0", "stroke-width": 1.6 }, g);
+  },
   piece: (g, kind, colour, p) => {
     const d = kind === "abbot" ? ABBOT : MEEPLE;
     // Coloured in, over the lines, then outlined twice by hand.
@@ -484,6 +499,7 @@ export function tileSvg(theme: TownsTheme, kind: TownsKind, ground = true): stri
   if (t.mon2) T.mon(small(g, 50, 72, 0.55), p);
   if (t.garden) T.garden(g, t.garden, p);
   if (t.end) T.end(g, p);
+  if (t.gate) T.gate(el("g", { transform: `translate(${t.gate[0]} ${t.gate[1]}) rotate(${t.gate[2]})` }, g), p);
   if (t.pen) T.pen(g, t.pen[0], t.pen[1], p);
   return withRaw(svg);
 }

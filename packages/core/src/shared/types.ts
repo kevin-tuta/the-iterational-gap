@@ -645,6 +645,8 @@ export interface PlayerState {
   lastReactionAt: number;
   /** A computer player added for testing: never connected over a socket, never host. */
   bot?: boolean;
+  /** Their colour in every game (an index into PLAYER_COLOURS); nobody else still in the room has it. */
+  colour?: number;
 }
 
 export type StepKind = "prompt" | "drawing" | "guess";

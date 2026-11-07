@@ -66,6 +66,8 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   msg("applyModeVotes", {}),
   /** Before a game starts: this player changes their name. */
   msg("rename", { name: z.string().trim().min(1).max(LIMITS.nameMax) }),
+  /** Pick your colour (an index into PLAYER_COLOURS); one somebody else has is refused. */
+  msg("setColour", { colour: z.number().int().min(0).max(29) }),
   msg("submitPrompt", {
     round: z.number().int().min(0),
     text: z.string().max(LIMITS.promptMax),

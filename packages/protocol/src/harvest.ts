@@ -256,8 +256,8 @@ export type HarvestEvent = z.infer<typeof HarvestEventSchema>;
 /** One player as everyone sees them. */
 export const HarvestPlayerSchema = z.object({
   id: z.string(),
-  /** Their seat's colour (0 to 5). */
-  colour: z.number().int().min(0).max(5),
+  /** Their colour: an index into PLAYER_COLOURS. */
+  colour: z.number().int().min(0).max(29),
   /** Points everyone can see (victory point cards stay hidden until the end). */
   points: z.number().int().min(0),
   cards: z.number().int().min(0),

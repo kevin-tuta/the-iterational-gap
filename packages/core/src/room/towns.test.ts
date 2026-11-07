@@ -1,4 +1,4 @@
-import { TOWNS, townsCount, TOWNS_BASE, TOWNS_RIVER, type ClientMessageBody, type TownsMove } from "@dtg/protocol";
+import { TOWNS, townsCount, townsTile, TOWNS_BASE, TOWNS_GATES, TOWNS_RIVER, type ClientMessageBody, type TownsMove } from "@dtg/protocol";
 import { describe, expect, it } from "vitest";
 import { createRng } from "../shared/rng.js";
 import { Harness } from "../testing/harness.js";
@@ -10,7 +10,8 @@ const TWO = ["a", "b"];
 function game(settings: Record<string, unknown> = {}, names: string[] = TWO, seed = 7): Harness {
   const h = new Harness(seed);
   for (const n of names) h.join(n);
-  h.send(names[0]!, { type: "updateSettings", settings });
+  // The base tiles alone unless a test says otherwise (city gates are tested on their own).
+  h.send(names[0]!, { type: "updateSettings", settings: { townsGates: false, ...settings } });
   for (const n of names) h.send(n, { type: "voteGame", game: "towns" });
   h.start(names[0]!);
   return h;
@@ -170,7 +171,7 @@ describe("a whole game", () => {
     expect(res.tally.some((t) => t.city > 0) && res.tally.some((t) => t.road > 0)).toBe(true);
     const again = playOut(11, {});
     expect(again.last("a", "townsResults")!.scores).toEqual(res.scores);
-    expect(res.scores.map((s) => s.points)).toEqual([100, 93, 81]);
+    expect(res.scores.map((s) => s.points)).toEqual([94, 77, 56]);
   });
 
   it("plays through with the river off, and with bots on their own", () => {
@@ -401,6 +402,44 @@ describe("power pieces", () => {
       expect(h.state.phase).toBe("results");
       expect(used.size).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("city gates", () => {
+  it("shuffles in the seven gate tiles, a set for each set of base tiles, and plays a whole game with them", () => {
+    expect(TOWNS_GATES).toHaveLength(7);
+    // Each gate tile has a road and a city, and its road reaches just one side unless it runs between two towns.
+    for (const k of TOWNS_GATES) {
+      const segs = townsTile(k).segments;
+      expect(segs.some((x) => x.type === "city") && segs.some((x) => x.type === "road"), k).toBe(true);
+    }
+    const h = game({ townsRiver: false, townsGates: true, townsScale: 2 }, ["a", "b", "c"], 9);
+    expect(1 + g(h).stack.length).toBe(2 * (townsCount(TOWNS_BASE) + townsCount(TOWNS_GATES)) - 1);
+    expect([g(h).tile!, ...g(h).stack].filter((k) => TOWNS_GATES.includes(k))).toHaveLength(14);
+    const rng = createRng(9);
+    for (let i = 0; i < 400 && h.state.phase === "townsTurn"; i++) {
+      const n = turnName(h);
+      h.send(n, townsBotMove(h.state, h.state.players.find((p) => p.id === h.ids.get(n))!, rng) as ClientMessageBody);
+      expect(h.last(n, "error")?.message ?? "").toBe("");
+    }
+    expect(h.state.phase).toBe("results");
+  });
+
+  it("puts away fewer tiles that fit nowhere with gates than without", () => {
+    const discards = (gates: boolean): number => {
+      let total = 0;
+      for (const seed of [1, 2, 3, 4]) {
+        const h = game({ townsRiver: false, townsGates: gates, townsScale: 3 }, ["a", "b"], seed);
+        const rng = createRng(seed);
+        for (let i = 0; i < 700 && h.state.phase === "townsTurn"; i++) {
+          const n = turnName(h);
+          h.send(n, townsBotMove(h.state, h.state.players.find((p) => p.id === h.ids.get(n))!, rng) as ClientMessageBody);
+        }
+        total += h.messages("a", "townsState").flatMap((m) => m.last?.discarded ?? []).length;
+      }
+      return total;
+    };
+    expect(discards(true)).toBeLessThanOrEqual(discards(false));
   });
 });
 

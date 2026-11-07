@@ -241,6 +241,8 @@ export const harvest: Feature = {
       const st = { ...DEFAULT_SETTINGS, ...ctx.state.settings };
       const players = playingPlayers(ctx.state).map((p) => p.id);
       ctx.state.harvest = newHarvest(players, st.harvestLayout, harvestSizeFor(players.length), ctx.rng);
+      // Everyone plays in their own colour from the lobby.
+      for (const p of ctx.state.players) if (p.colour !== undefined && ctx.state.harvest.colours[p.id] !== undefined) ctx.state.harvest.colours[p.id] = p.colour;
       setPhase(ctx, "harvest", null);
       sendBoard(ctx, ctx.state.harvest);
     },
