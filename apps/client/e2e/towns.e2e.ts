@@ -88,7 +88,9 @@ try {
   const playTurn = async (opts: { follower?: boolean; shot?: string } = {}): Promise<void> => {
     const p = turnPhone();
     const turn = g().turn;
-    check(await eventually(async () => (await text(p, ".game-title")).includes("Your turn")), `turn ${turn}: the phone says it's your turn`);
+    check(await eventually(async () => (await text(p, ".tt-hud-turn")).includes("Your turn")), `turn ${turn}: the phone says it's your turn`);
+    // Playing with hands: pick the first tile.
+    if ((await p.locator("button.tt-held").count()) > 0 && (await p.locator('button.tt-held[aria-checked="true"]').count()) === 0) await p.locator("button.tt-held").first().click();
     if ((await p.locator(".tt-ghost").count()) === 0) await p.locator('[aria-label^="Put the tile here"]').first().click();
     check(await eventually(async () => (await p.locator(".tt-ghost").count()) === 1), `turn ${turn}: tapping a place shows the tile there`);
     if (opts.shot) await p.screenshot({ path: join(shots, `${opts.shot}-place.png`) });
@@ -109,12 +111,12 @@ try {
     await s.screenshot({ path: join(shots, "90-towns-screen-options.png") });
   });
   check(g().tiles[0]!.kind === "r1", "the river's spring starts the map");
-  check(await eventually(async () => (await screen.locator(".tt-big-map image").count()) >= 1), "the big screen shows the map");
+  check(await eventually(async () => (await screen.locator(".tt-full-map image").count()) >= 1), "the big screen shows the map");
   const first = turnPhone();
   check(await eventually(async () => (await first.locator(".tt-spot.on").count()) + (await first.locator(".tt-spot").count()) > 0), "the phone whose turn it is shows where the tile fits");
   // Laptop gestures: a two-finger slide (wheel) pans the map, a pinch (Ctrl + wheel) over the text zooms it, and the page never zooms.
-  const box = async (): Promise<string> => (await first.locator(".tt-phone-map > svg").getAttribute("viewBox")) ?? "";
-  const mapBox = (await first.locator(".tt-phone-map > svg").boundingBox())!;
+  const box = async (): Promise<string> => (await first.locator(".tt-full-map > svg").getAttribute("viewBox")) ?? "";
+  const mapBox = (await first.locator(".tt-full-map > svg").boundingBox())!;
   const at0 = await box();
   await first.mouse.move(mapBox.x + mapBox.width / 2, mapBox.y + mapBox.height / 2);
   await first.mouse.wheel(40, 60);
@@ -130,7 +132,7 @@ try {
   await first.getByRole("button", { name: "Show the whole map" }).click();
   // Put the tile down, turn it with the arrow and by double-tapping it.
   await first.locator('[aria-label^="Put the tile here"]').first().click();
-  const img = first.locator(".tt-drawn .tt-card img");
+  const img = first.locator(".tt-tray .tt-card img");
   const turnBtn = first.getByRole("button", { name: "Turn the tile" });
   if ((await turnBtn.getAttribute("aria-disabled")) !== "true") {
     const before = await img.getAttribute("style");
@@ -148,10 +150,10 @@ try {
   check(await eventually(async () => (await first.getByRole("button", { name: "No follower" }).count()) === 1), "ticking the tile lays it and offers the pieces");
   await first.getByRole("button", { name: "Pick the tile up again" }).click();
   check(await eventually(async () => (await first.getByRole("button", { name: "Lay it this way" }).count()) === 1), "undo picks the tile up again");
-  check(await eventually(async () => (await text(otherPhone(), ".game-title")).includes("'s turn")), "the other phone says whose turn it is");
+  check(await eventually(async () => (await text(otherPhone(), ".tt-hud-turn")).includes("'s turn")), "the other phone says whose turn it is");
   await playTurn({ follower: true, shot: "91-towns-phone-classic" });
   check(g().pieces.length === 1 || g().last !== null, "the follower went down (or scored at once)");
-  check(await eventually(async () => (await screen.locator(".tt-big-map image").count()) >= 3), "the big screen shows the new tile and the follower");
+  check(await eventually(async () => (await screen.locator(".tt-full-map image").count()) >= 3), "the big screen shows the new tile and the follower");
   await playTurn();
   await playTurn({ follower: true });
   await otherPhone().screenshot({ path: join(shots, "92-towns-phone-classic-watch.png"), fullPage: true });
@@ -206,6 +208,50 @@ try {
   await otherPhone().screenshot({ path: join(shots, "99-towns-phone-davinci-watch.png"), fullPage: true });
   check(await fitsWidth(phones.get("Ben")!), "the iPhone SE screen still fits its width");
   await screen.screenshot({ path: join(shots, "99-towns-screen-davinci.png") });
+
+  g().stack = [];
+  await playTurn();
+  check(await eventually(async () => state().phase === "results"), "the third game ends");
+  await screen.getByRole("button", { name: "Play again" }).click();
+  check(await eventually(async () => state().phase === "lobby"), "back to the lobby a third time");
+
+  /* ---------------------------------------------------------------- game 4: three times the tiles, with hands */
+  await startGame(async (s) => {
+    await s.getByRole("radio", { name: "Classic" }).click();
+    await s.getByRole("switch", { name: /A hand of tiles/ }).click();
+    await s.getByRole("button", { name: /^More how many tiles/i }).click();
+    await s.getByRole("button", { name: /^More how many tiles/i }).click();
+    check(await eventually(async () => state().settings.townsHand && state().settings.townsScale === 3), "the host turns hands on and picks three times the tiles");
+    await s.screenshot({ path: join(shots, "100-towns-screen-options-hand.png") });
+  });
+  check(g().followers === 14, `everyone has 14 followers (${g().followers})`);
+  check(g().tile === null && Object.values(g().hands ?? {}).every((h) => h.length === 5), "with the river off, everyone is dealt five tiles");
+  const holder = turnPhone();
+  check(await eventually(async () => (await holder.locator("button.tt-held").count()) === 5), "the phone whose turn it is shows its five tiles to pick from");
+  check(await eventually(async () => (await otherPhone().locator(".tt-hand-strip .tt-held").count()) === 5), "the other phone shows its own hand while it waits");
+  check(await eventually(async () => (await text(screen)).includes("is choosing a tile from their hand")), "the big screen shows whose turn it is, not their tiles");
+  await holder.locator("button.tt-held").nth(1).click();
+  check(await eventually(async () => (await holder.locator(".tt-spot.on").count()) > 0), "picking a tile shows where it fits");
+  await holder.screenshot({ path: join(shots, "101-towns-phone-hand.png") });
+  await screen.screenshot({ path: join(shots, "102-towns-screen-hand.png") });
+  await playTurn();
+  check(Object.values(g().hands ?? {}).every((h) => h.length === 5), "the player drew back up to five");
+  // The corner card opens the scores, the last turn and the menu.
+  const watcher = otherPhone();
+  await watcher.getByRole("button", { name: "Scores and menu" }).click();
+  check(await eventually(async () => (await watcher.locator(".tt-hud-panel .tt-seat").count()) === 2), "the corner card opens the scores");
+  await watcher.getByRole("tab", { name: "Menu" }).click();
+  check(await eventually(async () => (await watcher.getByRole("button", { name: /Leave/ }).count()) > 0), "...and a menu with the way out");
+  await watcher.screenshot({ path: join(shots, "103-towns-phone-hud.png") });
+  await watcher.getByRole("button", { name: "Close" }).click();
+  check(await fitsWidth(phones.get("Ben")!), "the iPhone SE screen fits its width with a hand");
+  // The pile runs out: everyone plays out what they hold.
+  g().stack = [];
+  for (const p of Object.keys(g().hands!)) g().hands![p] = g().hands![p]!.slice(0, 1);
+  await playTurn();
+  check(state().phase === "townsTurn", "with the pile empty, the hands are still played out");
+  await playTurn();
+  check(await eventually(async () => state().phase === "results"), "the hands played out, the game ends");
 
   check(errors.length === 0, `no page errors (${errors.join(" | ")})`);
 } finally {

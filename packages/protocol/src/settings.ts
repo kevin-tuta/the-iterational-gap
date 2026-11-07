@@ -9,7 +9,7 @@ import { TIMELINE, TimelineGuessSchema, TimelineLevelSchema } from "./timeline.j
 import { DIAL, DialDeckSchema } from "./dial.js";
 import { SHADE } from "./shade.js";
 import { HarvestLayoutSchema } from "./harvest.js";
-import { TownsThemeSchema } from "./towns.js";
+import { TOWNS, TownsThemeSchema } from "./towns.js";
 
 export const PROMPT_SOURCES = ["players", "packs", "mix"] as const;
 export const VOTING_MODES = ["reactions", "favourite", "both", "none"] as const;
@@ -110,6 +110,9 @@ export const SettingsSchema = z.object({
   /** Tile Towns: the river is laid first, and how the tiles are drawn. */
   townsRiver: z.boolean(),
   townsTheme: TownsThemeSchema,
+  /** Tile Towns: how many sets of the base tiles (followers grow with it, more slowly), and whether each player holds a hand of tiles to choose from. */
+  townsScale: z.number().int().refine((n) => (TOWNS.scales as readonly number[]).includes(n)),
+  townsHand: z.boolean(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export type PromptSource = Settings["promptSource"];
@@ -172,6 +175,8 @@ export const DEFAULT_SETTINGS: Settings = {
   harvestLayout: "random",
   townsRiver: true,
   townsTheme: "classic",
+  townsScale: 1,
+  townsHand: false,
 };
 
 /** Steps in each story (the opening prompt, then a drawing and a guess per generation). */

@@ -68,7 +68,7 @@ pnpm client:e2e   # Playwright: the lobby check, then a whole solo game against 
                   # On the Dial with three phones and a big screen (a clue, a dragged dial, the answer),
                   # Shade Hunt with three phones and a big screen (both clues, picks, the answer),
                   # Hex Harvest with three iPhone SE phones and a big screen (setup, a roll, an offer accepted, a road),
-                  # Tile Towns with two phones and a big screen (a game in each tile art, a city scored, the end),
+                  # Tile Towns with two phones and a big screen (a game in each tile art, a city scored, the end, then 3x tiles with hands),
                   # and Patchwork and Pinpoint on four phones: iPhones in WebKit (Safari's engine), an Android in Chromium.
                   # First time: pnpm --filter @dtg/client exec playwright install chromium webkit
 ```

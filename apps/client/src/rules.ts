@@ -964,6 +964,31 @@ export const RULES: readonly Rule[] = [
   },
   {
     game: "towns",
+    id: "towns-more",
+    title: "More tiles",
+    text: [
+      "The host can play with 2, 3, 5 or 10 sets of the base tiles instead of one. Each player gets more followers, but fewer than the tiles grow by, so running out still matters: 10 with twice the tiles, 14 with three times, 20 with five and 28 with ten. There is still one abbot each, and one river.",
+      "Every set adds a turn for each tile, so a game with ten sets is a very long one.",
+    ],
+    option: "How many tiles is the host's to set",
+    house: "More sets of tiles is our own variant.",
+    words: "big map more tiles sets multiplier long game followers meeples",
+  },
+  {
+    game: "towns",
+    id: "towns-hand",
+    title: "A hand of tiles",
+    text: [
+      "With hands on, the river is drawn one tile at a time as usual. Once the lake is laid, everyone is dealt 5 tiles from the pile, which only they can see on their phone.",
+      "On your turn, pick one of your tiles and lay it as usual, then draw one to fill your hand again. At the start of your turn, any tile in your hand that fits nowhere on the map is put away and swapped for one from the pile.",
+      "When the pile runs out, play goes on until everyone has laid every tile in their hand. Then the end of the game scores as usual.",
+    ],
+    option: "A hand of tiles is a mode",
+    house: "Hands of tiles are our own variant.",
+    words: "hand five tiles hold choose pick private swap play out",
+  },
+  {
+    game: "towns",
     id: "towns-tiles",
     title: "The tiles",
     text: [

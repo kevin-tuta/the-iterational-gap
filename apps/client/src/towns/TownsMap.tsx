@@ -53,6 +53,13 @@ export function pieceAt(tile: TownsPlaced, seg: number): [number, number] {
   return [tile.x * CELL + ax, tile.y * CELL + ay];
 }
 
+/** A box grown about its middle to at least `cells` tiles across and down. */
+function atLeast(box: Box, cells: number): Box {
+  const w = Math.max(box.w, cells * CELL);
+  const h = Math.max(box.h, cells * CELL);
+  return { x: box.x - (w - box.w) / 2, y: box.y - (h - box.h) / 2, w, h };
+}
+
 function bounds(cells: readonly { x: number; y: number }[], margin: number): Box {
   const xs = cells.map((c) => c.x);
   const ys = cells.map((c) => c.y);
@@ -84,6 +91,8 @@ export function TownsMap(props: {
   controls?: readonly MapControl[];
   /** Clicking the chosen target again calls this (it confirms the piece). */
   onConfirmTarget?: () => void;
+  /** On a map of more tiles than this, show only around the newest this many (the fit button still shows all of it). */
+  follow?: number;
   /** When this cell changes, zoom in on it if its tile looks too small to tap the piece spots. */
   closeUp?: { x: number; y: number } | null;
   className?: string;
@@ -91,11 +100,14 @@ export function TownsMap(props: {
   const { theme, board, pieces, colours } = props;
   const art = TOWNS_ART[theme];
   const svgRef = useRef<SVGSVGElement>(null);
+  const whole = useMemo(() => bounds([...board, ...(props.spots ?? [])], 0.5), [board, props.spots]);
+  const following = !props.focus && props.follow !== undefined && board.length > props.follow;
   const fit = useMemo(() => {
     if (props.focus) return bounds([props.focus], 0.7);
-    return bounds([...board, ...(props.spots ?? [])], 0.5);
-  }, [board, props.spots, props.focus]);
-  // The player's own view once they have dragged or zoomed; null follows the whole map.
+    if (following) return atLeast(bounds(board.slice(-props.follow!), 1.5), 8);
+    return whole;
+  }, [board, whole, props.focus, following, props.follow]);
+  // The player's own view once they have dragged or zoomed; null follows the map (all of it, or its newest tiles).
   const [own, setOwn] = useState<Box | null>(null);
   const focusKey = props.focus ? `${props.focus.x},${props.focus.y}` : "";
   useEffect(() => setOwn(null), [focusKey]);
@@ -363,7 +375,7 @@ export function TownsMap(props: {
           <button type="button" className="btn" aria-label={S.towns.zoomOut} onClick={() => zoom(1.4)}>
             <Icon name="minus" size={18} />
           </button>
-          <button type="button" className="btn" aria-label={S.towns.fit} disabled={own === null} onClick={() => setOwn(null)}>
+          <button type="button" className="btn" aria-label={S.towns.fit} disabled={own === null && !following} onClick={() => setOwn(own === null && following ? whole : null)}>
             <Icon name="fit" size={18} />
           </button>
         </div>

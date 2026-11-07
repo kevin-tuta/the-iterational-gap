@@ -2,7 +2,7 @@
  * Every piece of UI text lives here, so translation can be added later (English only for now).
  * Functions are used where a string has a number or a name in it.
  */
-import { CODES, type CodesTeam, TOWNS, type TownsFeature, type TownsTheme, type HarvestBuy, type HarvestDev, type HarvestResource, type HarvestTerrain, type HarvestLayout, SHADE, DIAL, type DialDeck, TIMELINE, type TimelineGuess, type TimelineLevel, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, ZOOM_CITIES, PATCH, PROBE, patchGridSize, type GameId, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type MapPickedKind, type MapScoring, type MapTeamMode, type MapZoom, type ModeKey, type ModeLock, type ModeValue, type PatchGrid, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
+import { CODES, type CodesTeam, TOWNS, TOWNS_BASE, townsCount, townsFollowers, type TownsFeature, type TownsTheme, type HarvestBuy, type HarvestDev, type HarvestResource, type HarvestTerrain, type HarvestLayout, SHADE, DIAL, type DialDeck, TIMELINE, type TimelineGuess, type TimelineLevel, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, ZOOM_CITIES, PATCH, PROBE, patchGridSize, type GameId, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type MapPickedKind, type MapScoring, type MapTeamMode, type MapZoom, type ModeKey, type ModeLock, type ModeValue, type PatchGrid, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
 import type { FatalCode } from "./room-state.js";
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
@@ -386,6 +386,19 @@ export const S = {
     townsRiverHint: (on: boolean) =>
       on ? "The game starts at the spring, and the twelve river tiles are laid first, out to the lake. Then the other tiles." : "No river: the game starts from a single tile with a city and a road.",
     townsNoRiver: "No river",
+    townsScaleLabel: "How many tiles",
+    townsScale: (n: number) => (n === 1 ? "72 tiles" : `${n}× the tiles`),
+    townsScaleHint: (n: number) =>
+      n === 1
+        ? `The base game: ${townsCount(TOWNS_BASE)} tiles and ${townsFollowers(1)} followers each.`
+        : `${n} sets of the base tiles (${n * townsCount(TOWNS_BASE)}) and ${townsFollowers(n)} followers each. About ${n} times as many turns, so a long game.`,
+    townsScaleChip: (n: number) => `${n}× tiles`,
+    townsHandLabel: "A hand of tiles",
+    townsHandHint: (on: boolean) =>
+      on
+        ? `Once the river is laid, everyone holds ${TOWNS.handSize} tiles only they can see, lays one a turn and draws back up. When the pile runs out, the hands are played out.`
+        : "Draw one tile each turn and lay it.",
+    townsHandChip: `Hand of ${TOWNS.handSize}`,
     townsThemeLabel: "Tile art",
     townsThemes: { classic: "Classic", scribble: "Children's scribbles", davinci: "Da Vinci sketchbook" } satisfies Record<TownsTheme, string>,
     townsThemeHint: {
@@ -1018,6 +1031,16 @@ export const S = {
     yourTurn: "Your turn",
     turnOf: (name: string) => `${name}'s turn`,
     yourTile: "The tile you drew",
+    yourHand: "Your hand",
+    pickTile: (i: number) => `Tile ${i + 1} of your hand`,
+    handHint: "Pick a tile from your hand, then tap a glowing square to put it there.",
+    choosing: (name: string) => `${name} is choosing a tile from their hand`,
+    heldTiles: (n: number) => `${plural(n, "tile", "tiles")} in hand`,
+    pile: (n: number) => `${plural(n, "tile", "tiles")} in the pile`,
+    hudOpen: "Scores and menu",
+    hudClose: "Close",
+    tabs: { scores: "Scores", last: "Last turn", menu: "Menu" },
+    nothingYet: "Nothing has scored yet.",
     theirTile: (name: string) => `The tile ${name} drew`,
     turn: "Turn the tile",
     placeHint: "Tap a glowing square to put your tile there. Slide two fingers or drag to look around, and pinch to zoom.",
@@ -1548,6 +1571,8 @@ export function settingsLabels(settings: Settings, game: GameId): string[] {
   } else if (game === "towns") {
     labels.push(S.settings.townsThemes[settings.townsTheme]);
     if (!settings.townsRiver) labels.push(S.settings.townsNoRiver);
+    if (settings.townsScale > 1) labels.push(S.settings.townsScaleChip(settings.townsScale));
+    if (settings.townsHand) labels.push(S.settings.townsHandChip);
   } else if (game === "harvest") {
     labels.push(S.settings.harvestLayouts[settings.harvestLayout]);
   } else if (game === "dial") {
@@ -1623,6 +1648,7 @@ export const MODE_TEXT: Record<ModeKey, { label: string; hint?: (value: ModeValu
   mapBets: { label: S.settings.mapBetsLabel, hint: () => S.settings.mapBetsHint },
   shadeSecond: { label: S.settings.shadeSecondLabel, hint: () => S.settings.shadeSecondHint },
   townsRiver: { label: S.settings.townsRiverLabel, hint: (v) => S.settings.townsRiverHint(v === true) },
+  townsHand: { label: S.settings.townsHandLabel, hint: (v) => S.settings.townsHandHint(v === true) },
   townsTheme: { label: S.settings.townsThemeLabel, names: S.settings.townsThemes, hint: (v) => S.settings.townsThemeHint[v as TownsTheme] ?? "" },
   harvestLayout: { label: S.settings.harvestLayoutLabel, names: S.settings.harvestLayouts, hint: (v) => S.settings.harvestLayoutHint[v as HarvestLayout] ?? "" },
   dialDeck: { label: S.settings.dialDeckLabel, names: S.settings.dialDecks, hint: (v) => S.settings.dialDeckHint[v as DialDeck] ?? "" },

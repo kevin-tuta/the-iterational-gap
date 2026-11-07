@@ -133,6 +133,11 @@ export interface TownsState {
   /** The tiles still to draw, the next first (the river's first while it lasts), and the one drawn. */
   stack: TownsKind[];
   tile: TownsKind | null;
+  /** Followers each player has (absent in rooms saved before there was a choice: the base game's). */
+  followers?: number;
+  /** Playing with hands: whether, and each player's tiles once they are dealt (after the river). */
+  handMode?: boolean;
+  hands?: Record<PlayerId, TownsKind[]> | null;
   tiles: TownsPlaced[];
   pieces: TownsPiece[];
   /** The river's last bend (1 right, 3 left), or null. */

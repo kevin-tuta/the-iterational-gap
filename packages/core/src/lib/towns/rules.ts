@@ -49,36 +49,57 @@ export interface Feature {
 const key = (x: number, y: number): string => `${x},${y}`;
 const nodeKey = (n: Node): string => `${n.tile}:${n.seg}`;
 
+/** Which segment of a tile, as it lies, owns each of its twelve ports (-1 for the river). */
+function portOwners(t: TownsPlaced): number[] {
+  const owners = new Array<number>(12).fill(-1);
+  townsTile(t.kind).segments.forEach((s, j) => {
+    for (const p of s.ports) owners[townsTurnPort(p, t.rot)] = j;
+  });
+  return owners;
+}
+
 /** The map with lookups: which tile is in a cell, and which segment of a tile owns each (turned) port. */
 export class Grid {
-  readonly cells = new Map<string, number>();
-  private readonly owners: number[][] = [];
+  private readonly cells: Map<string, number>;
+  private readonly owners: number[][];
+  /** A tile laid on top of another grid's lookups (see `with`), so trying a tile doesn't copy them. */
+  private readonly extra: { key: string; tile: number; owners: number[] } | null = null;
 
-  constructor(readonly tiles: readonly TownsPlaced[]) {
-    tiles.forEach((t, i) => this.index(t, i));
-  }
-
-  private index(t: TownsPlaced, i: number): void {
-    this.cells.set(key(t.x, t.y), i);
-    const owners = new Array<number>(12).fill(-1);
-    townsTile(t.kind).segments.forEach((s, j) => {
-      for (const p of s.ports) owners[townsTurnPort(p, t.rot)] = j;
+  constructor(
+    readonly tiles: readonly TownsPlaced[],
+    base?: Grid,
+  ) {
+    if (base && !base.extra && tiles.length === base.tiles.length + 1) {
+      const t = tiles[tiles.length - 1]!;
+      this.cells = base.cells;
+      this.owners = base.owners;
+      this.extra = { key: key(t.x, t.y), tile: tiles.length - 1, owners: portOwners(t) };
+      return;
+    }
+    this.cells = new Map();
+    this.owners = [];
+    tiles.forEach((t, i) => {
+      this.cells.set(key(t.x, t.y), i);
+      this.owners[i] = portOwners(t);
     });
-    this.owners[i] = owners;
   }
 
-  /** A grid with one more tile laid (the tile list is copied). */
+  /** A grid with one more tile laid (the tile list is copied; the lookups are shared). */
   with(t: TownsPlaced): Grid {
-    return new Grid([...this.tiles, t]);
+    return new Grid([...this.tiles, t], this);
   }
 
   at(x: number, y: number): number | undefined {
+    if (this.extra) {
+      const k = key(x, y);
+      return k === this.extra.key ? this.extra.tile : this.cells.get(k);
+    }
     return this.cells.get(key(x, y));
   }
 
   /** The segment of a tile that owns a turned port, or -1 for the river. */
   owner(tile: number, port: number): number {
-    return this.owners[tile]![port]!;
+    return (tile === this.extra?.tile ? this.extra.owners : this.owners[tile]!)[port]!;
   }
 
   /** A segment's ports, turned as its tile lies. */
@@ -202,35 +223,103 @@ export interface Hand {
   abbot: boolean;
 }
 
-export function handOf(map: TownsMap, player: PlayerId): Hand {
+/** Pieces a player has in hand, out of `followers` followers and the abbot. */
+export function handOf(map: TownsMap, player: PlayerId, followers: number = TOWNS.followers): Hand {
   const mine = map.pieces.filter((p) => p.player === player);
-  return { followers: TOWNS.followers - mine.filter((p) => p.kind === "follower").length, abbot: !mine.some((p) => p.kind === "abbot") };
+  return { followers: followers - mine.filter((p) => p.kind === "follower").length, abbot: !mine.some((p) => p.kind === "abbot") };
 }
 
 const pieceOn = (pieces: readonly TownsPiece[], n: Node): TownsPiece | undefined => pieces.find((p) => p.tile === n.tile && p.seg === n.seg);
 
-/** Whether anyone stands anywhere on a feature. */
-const occupied = (pieces: readonly TownsPiece[], f: Feature): boolean => f.nodes.some((n) => pieceOn(pieces, n));
+/**
+ * The map with every road, city and field on it worked out once: which one each segment is part of, and
+ * whether anyone stands on it. A tile laid next to the map joins the features its edges touch, so this
+ * answers questions about many places a tile could go without working the features out again for each.
+ */
+export class MapIndex {
+  readonly grid: Grid;
+  readonly features: Feature[] = [];
+  private readonly ids = new Map<string, number>();
+  private readonly taken: boolean[] = [];
+  private readonly cities = new Map<number, Set<number>>();
+
+  constructor(readonly map: TownsMap) {
+    this.grid = new Grid(map.tiles);
+    const on = new Set(map.pieces.map(nodeKey));
+    map.tiles.forEach((t, tile) =>
+      townsTile(t.kind).segments.forEach((s, seg) => {
+        if ((s.type !== "road" && s.type !== "city" && s.type !== "field") || this.ids.has(nodeKey({ tile, seg }))) return;
+        const f = this.grid.feature({ tile, seg });
+        const id = this.features.length;
+        this.features.push(f);
+        for (const n of f.nodes) this.ids.set(nodeKey(n), id);
+        this.taken.push(f.nodes.some((n) => on.has(nodeKey(n))));
+      }),
+    );
+  }
+
+  /** The features on the map that a segment of a tile laid so would join. */
+  joins(placed: TownsPlaced, seg: number): number[] {
+    const s = townsTile(placed.kind).segments[seg]!;
+    const out: number[] = [];
+    for (const port of s.ports) {
+      const p = townsTurnPort(port, placed.rot);
+      const [dx, dy] = TOWNS_STEP[Math.floor(p / 3)]!;
+      const next = this.grid.at(placed.x + dx, placed.y + dy);
+      if (next === undefined) continue;
+      const theirs = this.grid.owner(next, townsFacingPort(p));
+      if (theirs < 0 || this.grid.segment({ tile: next, seg: theirs }).type !== s.type) continue;
+      const id = this.ids.get(nodeKey({ tile: next, seg: theirs }));
+      if (id !== undefined && !out.includes(id)) out.push(id);
+    }
+    return out;
+  }
+
+  /** Whether anyone stands on what a segment of a tile laid so would join. */
+  occupied(placed: TownsPlaced, seg: number): boolean {
+    return this.joins(placed, seg).some((id) => this.taken[id]);
+  }
+
+  /** A field's finished cities on the map as it stands, as feature numbers. */
+  fieldCities(id: number): Set<number> {
+    let out = this.cities.get(id);
+    if (!out) {
+      out = new Set();
+      for (const c of this.grid.fieldCities(this.features[id]!)) {
+        const cid = this.ids.get(nodeKey(c.nodes[0]!));
+        if (cid !== undefined) out.add(cid);
+      }
+      this.cities.set(id, out);
+    }
+    return out;
+  }
+}
+
+/** Whether a tile fits anywhere on the map. */
+export function fitsAnywhere(map: TownsMap, kind: TownsKind, grid: Grid = new Grid(map.tiles)): boolean {
+  for (const [x, y] of frontier(grid)) for (let rot = 0; rot < 4; rot++) if (fits(grid, kind, x, y, rot, map.bend)) return true;
+  return false;
+}
 
 /**
  * Every place a tile fits, and on each the segments a follower could go (a road, city, monastery or field
  * nobody stands on anywhere along it) and the abbot could go (a monastery or garden), given the pieces in hand.
+ * Pass the map's index when asking about several tiles on the same map.
  */
-export function townsOptions(map: TownsMap, kind: TownsKind, hand: Hand = { followers: TOWNS.followers, abbot: true }): TownsOption[] {
-  const grid = new Grid(map.tiles);
+export function townsOptions(map: TownsMap, kind: TownsKind, hand: Hand = { followers: TOWNS.followers, abbot: true }, index?: MapIndex): TownsOption[] {
+  let ix = index;
+  const grid = ix?.grid ?? new Grid(map.tiles);
   const out: TownsOption[] = [];
   for (const [x, y] of frontier(grid))
     for (let rot = 0; rot < 4; rot++) {
       if (!fits(grid, kind, x, y, rot, map.bend)) continue;
-      const after = grid.with({ x, y, kind, rot });
-      const tile = after.tiles.length - 1;
       const follower: number[] = [];
       const abbot: number[] = [];
       townsTile(kind).segments.forEach((s, seg) => {
         if (s.type === "garden" || s.type === "monastery") {
           if (hand.abbot) abbot.push(seg);
           if (s.type === "monastery" && hand.followers > 0) follower.push(seg);
-        } else if (hand.followers > 0 && !occupied(map.pieces, after.feature({ tile, seg }))) follower.push(seg);
+        } else if (hand.followers > 0 && !(ix ??= new MapIndex(map)).occupied({ x, y, kind, rot }, seg)) follower.push(seg);
       });
       out.push({ x, y, rot, follower, abbot });
     }
@@ -274,8 +363,8 @@ const lift = (map: TownsMap, nodes: readonly Node[]): void => {
  * what that finished: roads and cities the tile is part of, and monasteries and gardens it surrounded. Their
  * pieces go home. Returns what scored, in order.
  */
-export function layTile(map: TownsMap, player: PlayerId, placed: TownsPlaced, move: TownsMove): TownsScore[] {
-  let grid = new Grid(map.tiles);
+export function layTile(map: TownsMap, player: PlayerId, placed: TownsPlaced, move: TownsMove, before?: Grid): TownsScore[] {
+  let grid = before && before.tiles === map.tiles ? before : new Grid(map.tiles);
   if (townsTile(placed.kind).river) {
     const inSide = [0, 1, 2, 3].find((side) => {
       const [dx, dy] = TOWNS_STEP[side]!;
@@ -284,8 +373,8 @@ export function layTile(map: TownsMap, player: PlayerId, placed: TownsPlaced, mo
     const turn = inSide === undefined ? 0 : riverTurn(placed.kind, placed.rot, inSide);
     if (turn !== 0) map.bend = turn;
   }
-  map.tiles = [...map.tiles, placed];
-  grid = new Grid(map.tiles);
+  grid = grid.with(placed);
+  map.tiles = grid.tiles as TownsPlaced[];
   const tile = map.tiles.length - 1;
   const scores: TownsScore[] = [];
   if (move.kind === "follower" || move.kind === "abbot") map.pieces = [...map.pieces, { player, kind: move.kind, tile, seg: move.seg }];

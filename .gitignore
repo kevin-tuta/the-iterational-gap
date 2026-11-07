@@ -10,3 +10,4 @@ coverage/
 music/**
 !music/**/
 !music/README.md
+!music/rebuild.command

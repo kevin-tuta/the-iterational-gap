@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { BLUFF, CODES, DIAL, SHADE, TIMELINE, GAME_MODES, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, ZOOM_COUNTRIES, dealTeams, isSwitch, teamCount, mindLevels, mindLives, PATCH, PATCH_GRIDS, THINGS, IMPOSTER, IMPOSTER_CATEGORIES, LIMITS, PROMPT_PACKS, imposterWordsEach, resolveModes, type GameId, type Mode, type ModeKey, type ModeLock, type ModeValue, type Settings } from "@dtg/protocol";
+import { BLUFF, CODES, DIAL, TOWNS, SHADE, TIMELINE, GAME_MODES, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, ZOOM_COUNTRIES, dealTeams, isSwitch, teamCount, mindLevels, mindLives, PATCH, PATCH_GRIDS, THINGS, IMPOSTER, IMPOSTER_CATEGORIES, LIMITS, PROMPT_PACKS, imposterWordsEach, resolveModes, type GameId, type Mode, type ModeKey, type ModeLock, type ModeValue, type Settings } from "@dtg/protocol";
 import { botCount, playingPlayers, presentPlayers, type RoomView } from "../room-state.js";
 import { MODE_TEXT, S, modeValueName } from "../strings.js";
 import { Icon } from "./Icon.js";
@@ -469,7 +469,19 @@ export function GameOptions(props: { view: RoomView; game: GameId; onChange: ((s
             <Segmented label={S.settings.packLabel} options={PROMPT_PACKS} names={S.settings.packs} value={s.pack} onPick={(pack) => onChange({ pack })} />
           </>
         ) : game === "towns" ? (
-          <TownsArtPreview theme={s.townsTheme} river={s.townsRiver} />
+          <>
+            <TownsArtPreview theme={s.townsTheme} river={s.townsRiver} />
+            <Section title={S.settings.townsScaleLabel}>
+              <Stepper
+                label={S.settings.townsScale(s.townsScale)}
+                what={S.settings.townsScaleLabel.toLowerCase()}
+                value={`${s.townsScale}×`}
+                onLess={s.townsScale > TOWNS.scales[0] ? () => onChange({ townsScale: stepIn(TOWNS.scales, s.townsScale, -1) }) : null}
+                onMore={s.townsScale < TOWNS.scales[TOWNS.scales.length - 1]! ? () => onChange({ townsScale: stepIn(TOWNS.scales, s.townsScale, 1) }) : null}
+              />
+              <p className="muted small">{S.settings.townsScaleHint(s.townsScale)}</p>
+            </Section>
+          </>
         ) : null}
 
         <h3 className="lbl settings-room">{S.settings.roomLabel}</h3>
