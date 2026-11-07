@@ -4,14 +4,23 @@
 // The Worker in apps/server serves dist/ as static assets (see its wrangler.jsonc), so the page and the
 // room WebSocket share one origin, which the server's origin check requires.
 import { build, context } from "esbuild";
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, watch as watchFiles, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { syncLibrary } from "./music-library.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, "dist");
 const assets = join(out, "assets");
 const watch = process.argv.includes("--watch");
+// Songs for the big screen, sorted into genre and playlist folders (see music-library.mjs and music/README.md).
+const musicRoot = join(here, "../../music");
+
+function music() {
+  const m = syncLibrary(musicRoot, out);
+  console.log(`music: ${m.tracks} songs in ${m.playlists} playlists, ${m.genres} genres`);
+  for (const f of m.tooBig) console.warn(`music: ${f} is over 25 MB, which Cloudflare won't serve: make it smaller`);
+}
 
 const favicon =
   "data:image/svg+xml," +
@@ -23,7 +32,7 @@ const page = (script) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#111214">
 <meta name="color-scheme" content="dark">
 <title>Game Room</title>
@@ -86,6 +95,7 @@ function emit(result) {
   const file = Object.keys(result.metafile.outputs).map((f) => basename(f)).find((f) => f.endsWith(".js"));
   if (!file) throw new Error("esbuild produced no script");
   writeFileSync(join(out, "index.html"), page(file));
+  music();
   // Drop scripts from earlier rebuilds.
   for (const f of readdirSync(assets)) if (f !== file) rmSync(join(assets, f), { force: true });
   console.log(`dist/index.html -> assets/${file}`);
@@ -98,6 +108,14 @@ mkdirSync(assets, { recursive: true });
 if (watch) {
   const ctx = await context({ ...options, plugins: [{ name: "emit", setup: (b) => b.onEnd((r) => r.errors.length || emit(r)) }] });
   await ctx.watch();
+  // New or removed songs show up on the next page refresh.
+  if (existsSync(musicRoot)) {
+    let soon = null;
+    watchFiles(musicRoot, { recursive: true }, () => {
+      clearTimeout(soon);
+      soon = setTimeout(music, 400);
+    });
+  }
   console.log("Watching apps/client/src. Serve it with `pnpm server:dev` and refresh the page after each rebuild.");
 } else {
   emit(await build(options));

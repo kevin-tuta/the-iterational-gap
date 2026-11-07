@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { DEFAULT_SETTINGS, TOWNS, townsTile, townsTurnPoint, type PlayerId, type ScoreLine, type TownsEvent, type TownsKind, type TownsMove, type TownsPlaced, type TownsScore, type TownsSeat, type TownsTheme } from "@dtg/protocol";
 import { hostOf, isHost, playerName, screenHosts, type RoomView, type TownsView } from "../room-state.js";
 import { S } from "../strings.js";
-import { TileCard, TownsMap, type Spot, type Target } from "../towns/TownsMap.js";
+import { TileCard, TownsMap, type MapControl, type Spot, type Target } from "../towns/TownsMap.js";
 import { pieceUrl } from "../towns/art.js";
 import type { UseRoom } from "../use-room.js";
 import { PALETTE, swatchFor } from "./Avatar.js";
@@ -142,95 +142,102 @@ function MyTurn({ room, st, onLeave }: { room: UseRoom; st: State; onLeave: () =
   const seat = st.seats.find((s) => s.player === view.you);
 
   const rotsAt = (x: number, y: number): number[] => st.options.filter((o) => o.x === x && o.y === y).map((o) => o.rot);
+  // Every place the tile fits glows; tapping one puts the tile there, turned a way that fits.
   const spots: Spot[] = useMemo(() => {
     const out = new Map<string, Spot>();
-    for (const o of st.options) {
-      const k = `${o.x},${o.y}`;
-      out.set(k, { x: o.x, y: o.y, on: (out.get(k)?.on ?? false) || o.rot === rot });
-    }
+    for (const o of st.options) out.set(`${o.x},${o.y}`, { x: o.x, y: o.y, on: true });
     return [...out.values()];
-  }, [st.options, rot]);
+  }, [st.options]);
   /** The next way round (from `from`, clockwise) the tile fits at a cell. */
   const nextRot = (x: number, y: number, from: number): number => {
     const ok = rotsAt(x, y);
     for (let i = 0; i < 4; i++) if (ok.includes((from + i) % 4)) return (from + i) % 4;
     return from;
   };
+  // When the tile went down, so the second tap of a double tap that put it there doesn't also turn it.
+  const placedAt = useRef(0);
   const tap = (x: number, y: number): void => {
-    if (rotsAt(x, y).length === 0) return;
+    if (step !== "place" || rotsAt(x, y).length === 0 || (spot && spot.x === x && spot.y === y)) return;
     setSpot({ x, y });
     setRot(nextRot(x, y, rot));
+    placedAt.current = performance.now();
   };
-  const turn = (): void => setRot(spot ? nextRot(spot.x, spot.y, (rot + 1) % 4) : (rot + 1) % 4);
+  const canTurn = spot !== null && rotsAt(spot.x, spot.y).length > 1;
+  const turn = (): void => {
+    if (spot && canTurn) setRot(nextRot(spot.x, spot.y, (rot + 1) % 4));
+  };
+  const doubleTap = (x: number, y: number): void => {
+    if (step === "place" && spot && spot.x === x && spot.y === y && performance.now() - placedAt.current > 450) turn();
+    else tap(x, y);
+  };
   const option = spot ? st.options.find((o) => o.x === spot.x && o.y === spot.y && o.rot === rot) : undefined;
   const ghost: TownsPlaced | null = spot && option ? { x: spot.x, y: spot.y, kind: st.tile, rot } : null;
 
-  const targets: Target[] = option
-    ? [
-        ...option.follower.map((seg): Target => ({ seg, kind: "follower", label: S.towns.followerOn(segLabel(st.tile, rot, seg)), chosen: move.kind === "follower" && move.seg === seg })),
-        ...option.abbot.map((seg): Target => ({ seg, kind: "abbot", label: S.towns.abbotOn(segLabel(st.tile, rot, seg)), chosen: move.kind === "abbot" && move.seg === seg })),
-      ]
-    : [];
+  const piece = step === "piece";
+  const targets: Target[] =
+    option && piece
+      ? [
+          ...option.follower.map((seg): Target => ({ seg, kind: "follower", label: S.towns.followerOn(segLabel(st.tile, rot, seg)), chosen: move.kind === "follower" && move.seg === seg })),
+          ...option.abbot.map((seg): Target => ({ seg, kind: "abbot", label: S.towns.abbotOn(segLabel(st.tile, rot, seg)), chosen: move.kind === "abbot" && move.seg === seg })),
+        ]
+      : [];
   const abbot = st.pieces.find((p) => p.player === view.you && p.kind === "abbot");
   const abbotTile = abbot ? st.board[abbot.tile] : undefined;
   const recallPoints = abbotTile && spot ? Math.min(TOWNS.points.cloister, 1 + neighbours([...st.board, spot], abbotTile.x, abbotTile.y)) : 0;
-  const send = (): void => {
-    if (!spot || !option) return;
+  const send = (m: TownsMove): void => {
+    if (!spot || !option || sent) return;
+    setMove(m);
     setSent(true);
-    room.townsPlace(st.turn, spot.x, spot.y, rot, move);
+    room.townsPlace(st.turn, spot.x, spot.y, rot, m);
   };
+  const chosen = move.kind === "follower" || move.kind === "abbot";
+  const controls: MapControl[] = piece
+    ? [
+        { icon: "undo", label: S.towns.undo, disabled: sent, onClick: () => { setMove({ kind: "none" }); setStep("place"); } },
+        { icon: "check", label: S.towns.confirmPiece, primary: true, disabled: sent || !chosen, onClick: () => send(move) },
+      ]
+    : [
+        { icon: "redo", label: S.towns.turn, disabled: !canTurn, onClick: turn },
+        { icon: "check", label: S.towns.layIt, primary: true, onClick: () => { setMove({ kind: "none" }); setStep("piece"); } },
+      ];
 
   return (
     <main className="page game tt-page">
       <GameHeader label={S.towns.label(st.left)} title={S.towns.yourTurn} serverNow={room.serverNow} />
-      {step === "place" ? (
-        <>
-          <div className="tt-drawn">
-            <TileCard theme={theme} kind={st.tile} rot={rot} size={76} label={S.towns.yourTile} />
-            <div className="tt-drawn-text">
-              <button type="button" className="btn" onClick={turn}>
-                <Icon name="redo" size={18} /> {S.towns.turn}
-              </button>
-              <p className="muted small">{spots.some((s) => s.on) ? S.towns.placeHint : S.towns.noFitTurned}</p>
-            </div>
-          </div>
-          <TownsMap theme={theme} board={st.board} pieces={st.pieces} colours={colours} spots={spots} ghost={ghost} pannable onTap={tap} className="tt-phone-map" />
-          <div className="tl-place-bar">
-            <button type="button" className="btn primary big" disabled={!option} onClick={() => setStep("piece")}>
-              {S.towns.toPiece}
+      <div className="tt-drawn">
+        <TileCard theme={theme} kind={st.tile} rot={rot} size={piece ? 56 : 76} label={S.towns.yourTile} />
+        <p className="muted small tt-hint">{piece ? (targets.length > 0 ? S.towns.pieceHint : S.towns.noPieceHere) : spot ? S.towns.turnHint : S.towns.placeHint}</p>
+      </div>
+      <TownsMap
+        theme={theme}
+        board={st.board}
+        pieces={st.pieces}
+        colours={colours}
+        spots={piece ? undefined : spots}
+        ghost={ghost}
+        targets={piece ? targets : undefined}
+        mine={mine}
+        onTarget={(t) => setMove({ kind: t.kind, seg: t.seg })}
+        onConfirmTarget={() => send(move)}
+        controls={sent ? undefined : controls}
+        closeUp={piece ? spot : null}
+        pannable
+        onTap={tap}
+        onDoubleTap={doubleTap}
+        className="tt-phone-map"
+      />
+      {piece ? (
+        <div className="tt-choices">
+          <button type="button" className="btn tt-choice" disabled={sent} onClick={() => send({ kind: "none" })}>
+            {S.towns.none}
+          </button>
+          {st.recall ? (
+            <button type="button" className="btn tt-choice" disabled={sent} onClick={() => send({ kind: "recall" })}>
+              <PieceIcon theme={theme} kind="abbot" colour={mine} size={24} /> {S.towns.recallFor(recallPoints)}
             </button>
-          </div>
-        </>
-      ) : (
-        <>
-          <p className="muted small">{S.towns.pieceHint}</p>
-          <TownsMap theme={theme} board={st.board} pieces={st.pieces} colours={colours} ghost={ghost} focus={spot} targets={targets} mine={mine} onTarget={(t) => setMove({ kind: t.kind, seg: t.seg })} className="tt-phone-map tt-focus" />
-          <div className="tt-choices" role="radiogroup" aria-label={S.towns.pieceTitle}>
-            {targets.map((t) => (
-              <button key={`${t.kind}${t.seg}`} type="button" role="radio" aria-checked={t.chosen} className={`btn tt-choice${t.chosen ? " on" : ""}`} onClick={() => setMove({ kind: t.kind, seg: t.seg })}>
-                <PieceIcon theme={theme} kind={t.kind} colour={mine} size={24} /> {t.label}
-              </button>
-            ))}
-            <button type="button" role="radio" aria-checked={move.kind === "none"} className={`btn tt-choice${move.kind === "none" ? " on" : ""}`} onClick={() => setMove({ kind: "none" })}>
-              {S.towns.none}
-            </button>
-            {st.recall ? (
-              <button type="button" role="radio" aria-checked={move.kind === "recall"} className={`btn tt-choice${move.kind === "recall" ? " on" : ""}`} onClick={() => setMove({ kind: "recall" })}>
-                <PieceIcon theme={theme} kind="abbot" colour={mine} size={24} /> {S.towns.recall}
-              </button>
-            ) : null}
-          </div>
-          {move.kind === "recall" ? <p className="muted small">{S.towns.recallHint(recallPoints)}</p> : null}
-          <div className="tt-confirm tl-place-bar">
-            <button type="button" className="btn" disabled={sent} onClick={() => setStep("place")}>
-              {S.towns.back}
-            </button>
-            <button type="button" className="btn primary big" disabled={sent || !option} onClick={send}>
-              {S.towns.confirm}
-            </button>
-          </div>
-        </>
-      )}
+          ) : null}
+        </div>
+      ) : null}
       {seat ? <p className="muted small center-text">{`${S.game.pts(seat.points)} · ${S.towns.followersLeft(seat.followers)} · ${seat.abbot ? S.towns.abbotIn : S.towns.abbotOut}`}</p> : null}
       <PageFoot onLeave={onLeave} />
     </main>

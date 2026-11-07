@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { townsTile, townsTurnPoint, type PlayerId, type TownsPiece, type TownsPlaced, type TownsTheme } from "@dtg/protocol";
+import { ICONS, type IconName } from "@dtg/ui";
 import { Icon } from "../components/Icon.js";
 import { S } from "../strings.js";
 import { TOWNS_ART, pieceUrl, tileUrl } from "./art.js";
@@ -8,6 +9,9 @@ import { TOWNS_ART, pieceUrl, tileUrl } from "./art.js";
  * The Tile Towns map as SVG: one image per tile (turned as it lies), the pieces on them, and on a turn the
  * places the drawn tile fits. It zooms to fit the whole map; with `pannable` it can be dragged and pinched
  * (or zoomed with the buttons and the mouse wheel), and a tap on a cell calls `onTap`.
+ *
+ * On a turn, `controls` puts round buttons just above the new tile (turn it, lay it, undo...). They keep the same
+ * size on screen however far the map is zoomed.
  */
 
 const CELL = 100;
@@ -25,6 +29,15 @@ export interface Target {
   kind: "follower" | "abbot";
   label: string;
   chosen: boolean;
+}
+
+/** A round button over the new tile. */
+export interface MapControl {
+  icon: IconName;
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  primary?: boolean;
 }
 
 interface Box {
@@ -65,6 +78,14 @@ export function TownsMap(props: {
   focus?: { x: number; y: number } | null;
   pannable?: boolean;
   onTap?: (x: number, y: number) => void;
+  /** A second tap on the same cell soon after the first (instead of a second `onTap`). */
+  onDoubleTap?: (x: number, y: number) => void;
+  /** Buttons above the new tile (`ghost`). */
+  controls?: readonly MapControl[];
+  /** Clicking the chosen target again calls this (it confirms the piece). */
+  onConfirmTarget?: () => void;
+  /** When this cell changes, zoom in on it if its tile looks too small to tap the piece spots. */
+  closeUp?: { x: number; y: number } | null;
   className?: string;
 }) {
   const { theme, board, pieces, colours } = props;
@@ -80,8 +101,46 @@ export function TownsMap(props: {
   useEffect(() => setOwn(null), [focusKey]);
   const view = own ?? fit;
 
+  // The map's size on screen, for the buttons that keep their size however far it's zoomed.
+  const [px, setPx] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const read = (): void => {
+      const r = svg.getBoundingClientRect();
+      setPx((p) => (p.w === r.width && p.h === r.height ? p : { w: r.width, h: r.height }));
+    };
+    read();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(read);
+    ro.observe(svg);
+    return () => ro.disconnect();
+  }, []);
+  const upp = px.w > 0 && px.h > 0 ? Math.max(view.w / px.w, view.h / px.h) : view.w / 320;
+
+  const closeKey = props.closeUp ? `${props.closeUp.x},${props.closeUp.y}` : "";
+  useEffect(() => {
+    const c = props.closeUp;
+    const r = svgRef.current?.getBoundingClientRect();
+    if (!c || !r || r.width === 0) return;
+    setOwn((prev) => {
+      const box = prev ?? fit;
+      const now = Math.max(box.w / r.width, box.h / r.height);
+      // Big enough to tap a piece spot: about 170 pixels a tile, or as much as the map allows.
+      const want = Math.min(now, CELL / Math.min(170, Math.min(r.width, r.height) * 0.6));
+      const cx = c.x * CELL + CELL / 2;
+      const cy = c.y * CELL + CELL / 2;
+      const inside = cx > box.x + CELL / 2 && cx < box.x + box.w - CELL / 2 && cy > box.y + CELL / 2 && cy < box.y + box.h - CELL / 2;
+      if (want >= now && inside) return prev;
+      const w = box.w * (want / now);
+      const h = box.h * (want / now);
+      return { x: cx - w / 2, y: cy - h / 2, w, h };
+    });
+  }, [closeKey]);
+
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<{ moved: number; box: Box; startX: number; startY: number; dist: number } | null>(null);
+  const lastTap = useRef<{ x: number; y: number; at: number } | null>(null);
 
   const unitsPerPx = (box: Box): number => {
     const r = svgRef.current?.getBoundingClientRect();
@@ -95,14 +154,16 @@ export function TownsMap(props: {
     const p = new DOMPoint(clientX, clientY).matrixTransform(m.inverse());
     return [p.x, p.y];
   };
-  const zoom = (factor: number, about?: [number, number]): void => {
-    const box = own ?? fit;
-    const [cx, cy] = about ?? [box.x + box.w / 2, box.y + box.h / 2];
-    const most = Math.max(fit.w, fit.h, 6 * CELL) * 1.5;
-    const w = Math.min(most, Math.max(1.5 * CELL, box.w * factor));
-    const k = w / box.w;
-    setOwn({ x: cx - (cx - box.x) * k, y: cy - (cy - box.y) * k, w, h: box.h * k });
-  };
+  // Updates go through the previous view, so a burst of wheel events between renders all count.
+  const zoom = (factor: number, about?: [number, number]): void =>
+    setOwn((prev) => {
+      const box = prev ?? fit;
+      const [cx, cy] = about ?? [box.x + box.w / 2, box.y + box.h / 2];
+      const most = Math.max(fit.w, fit.h, 6 * CELL) * 1.5;
+      const w = Math.min(most, Math.max(1.5 * CELL, box.w * factor));
+      const k = w / box.w;
+      return { x: cx - (cx - box.x) * k, y: cy - (cy - box.y) * k, w, h: box.h * k };
+    });
 
   const down = (e: ReactPointerEvent<SVGSVGElement>): void => {
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -146,14 +207,72 @@ export function TownsMap(props: {
       return;
     }
     gesture.current = null;
-    if (!g || was !== 1 || g.moved >= 8 || !props.onTap) return;
+    if (!g || was !== 1 || g.moved >= 8) return;
     const p = toMap(e.clientX, e.clientY);
-    if (p) props.onTap(Math.floor(p[0] / CELL), Math.floor(p[1] / CELL));
+    if (!p) return;
+    const x = Math.floor(p[0] / CELL);
+    const y = Math.floor(p[1] / CELL);
+    const prev = lastTap.current;
+    const now = performance.now();
+    if (props.onDoubleTap && prev && prev.x === x && prev.y === y && now - prev.at < 400) {
+      lastTap.current = null;
+      props.onDoubleTap(x, y);
+      return;
+    }
+    lastTap.current = { x, y, at: now };
+    props.onTap?.(x, y);
   };
-  const wheel = (e: ReactWheelEvent<SVGSVGElement>): void => {
+  // Laptops: a two-finger slide (or the mouse wheel) pans, a pinch zooms. Browsers report a trackpad pinch as a
+  // wheel event with Ctrl held (Safari as gesture events). The page itself never zooms: a pinch anywhere on it
+  // zooms the map, about the pointer when it's over the map. The listeners live on the window and read the newest
+  // view through a ref.
+  const live = useRef({ zoom, fit });
+  live.current = { zoom, fit };
+  useEffect(() => {
     if (!props.pannable) return;
-    zoom(e.deltaY > 0 ? 1.15 : 1 / 1.15, toMap(e.clientX, e.clientY) ?? undefined);
-  };
+    const over = (x: number, y: number): boolean => {
+      const r = svgRef.current?.getBoundingClientRect();
+      return !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    };
+    const about = (x: number, y: number): [number, number] | undefined => (over(x, y) ? (toMap(x, y) ?? undefined) : undefined);
+    const onWheel = (e: WheelEvent): void => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        live.current.zoom(Math.exp(Math.max(-30, Math.min(30, e.deltaY)) * 0.01), about(e.clientX, e.clientY));
+        return;
+      }
+      if (!over(e.clientX, e.clientY)) return;
+      e.preventDefault();
+      const px = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+      setOwn((prev) => {
+        const box = prev ?? live.current.fit;
+        const k = unitsPerPx(box) * px;
+        return { ...box, x: box.x + e.deltaX * k, y: box.y + e.deltaY * k };
+      });
+    };
+    let start = 1;
+    let last = { x: 0, y: 0 };
+    const onGesture = (e: Event): void => {
+      const g = e as Event & { scale: number; clientX: number; clientY: number };
+      e.preventDefault();
+      if (e.type === "gesturestart") {
+        start = 1;
+        last = { x: g.clientX, y: g.clientY };
+        return;
+      }
+      const step = start / g.scale;
+      start = g.scale;
+      live.current.zoom(step, about(last.x, last.y));
+    };
+    window.addEventListener("wheel", onWheel, { passive: false });
+    window.addEventListener("gesturestart", onGesture, { passive: false });
+    window.addEventListener("gesturechange", onGesture, { passive: false });
+    return () => {
+      window.removeEventListener("wheel", onWheel);
+      window.removeEventListener("gesturestart", onGesture);
+      window.removeEventListener("gesturechange", onGesture);
+    };
+  }, [props.pannable]);
 
   const last = board.length - 1;
   const tileImage = (t: TownsPlaced, key: string, extra?: Record<string, unknown>) => (
@@ -173,7 +292,6 @@ export function TownsMap(props: {
         onPointerMove={move}
         onPointerUp={up}
         onPointerCancel={up}
-        onWheel={wheel}
       >
         {board.map((t, i) => tileImage(t, `t${i}`))}
         {(props.spots ?? []).map((s) => (
@@ -187,7 +305,7 @@ export function TownsMap(props: {
             rx={8}
             style={{ stroke: art.spot }}
             role="button"
-            aria-label={S.towns.spot(s.x, s.y, s.on)}
+            aria-label={S.towns.spot(s.x, s.y)}
           />
         ))}
         {ghostAt ? (
@@ -212,13 +330,30 @@ export function TownsMap(props: {
               const [x, y] = pieceAt(ghostAt, t.seg);
               const colour = props.mine ?? "#fff";
               return (
-                <g key={`${t.kind}${t.seg}`} className={`tt-target${t.chosen ? " chosen" : ""}`} role="button" aria-label={t.label} aria-pressed={t.chosen} onClick={() => props.onTarget?.(t)}>
+                <g
+                  key={`${t.kind}${t.seg}`}
+                  className={`tt-target${t.chosen ? " chosen" : ""}`}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={t.label}
+                  aria-pressed={t.chosen}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={() => (t.chosen && props.onConfirmTarget ? props.onConfirmTarget() : props.onTarget?.(t))}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter" && e.key !== " ") return;
+                    e.preventDefault();
+                    if (t.chosen && props.onConfirmTarget) props.onConfirmTarget();
+                    else props.onTarget?.(t);
+                  }}
+                >
+                  <circle cx={x} cy={y} r={(t.kind === "abbot" ? 12 : 10) + 4} fill="transparent" stroke="none" />
                   <circle cx={x} cy={y} r={t.kind === "abbot" ? 12 : 10} fill={t.chosen ? "transparent" : "rgba(255,255,255,.55)"} stroke={t.kind === "abbot" ? "#1d1a14" : colour} strokeWidth={3} strokeDasharray={t.kind === "abbot" ? "4 3" : undefined} />
                   {t.chosen ? <image href={pieceUrl(theme, t.kind, colour)} x={x - 17} y={y - 17} width={34} height={34} /> : null}
                 </g>
               );
             })
           : null}
+        {ghostAt && props.controls?.length ? <Controls cell={ghostAt} view={view} upp={upp} controls={props.controls} /> : null}
       </svg>
       {props.pannable ? (
         <div className="tt-zoom">
@@ -243,5 +378,46 @@ export function TileCard({ theme, kind, rot, size, label }: { theme: TownsTheme;
     <span className="tt-card" style={{ width: size, height: size }} role={label ? "img" : undefined} aria-label={label || undefined} aria-hidden={label ? undefined : true}>
       <img src={tileUrl(theme, kind)} alt="" width={size} height={size} style={{ transform: `rotate(${rot * 90}deg)` }} />
     </span>
+  );
+}
+
+/** The round buttons above the new tile (below it when the tile is at the top of the view), a fixed size on screen. */
+function Controls({ cell, view, upp, controls }: { cell: { x: number; y: number }; view: Box; upp: number; controls: readonly MapControl[] }) {
+  const r = 22 * upp;
+  const gap = 12 * upp;
+  const cx = cell.x * CELL + CELL / 2;
+  const above = cell.y * CELL - r - 8 * upp;
+  const cy = above - r < view.y ? (cell.y + 1) * CELL + r + 8 * upp : above;
+  const span = controls.length * 2 * r + (controls.length - 1) * gap;
+  return (
+    <g className="tt-controls">
+      {controls.map((c, i) => {
+        const x = cx - span / 2 + r + i * (2 * r + gap);
+        const act = (): void => {
+          if (!c.disabled) c.onClick();
+        };
+        return (
+          <g
+            key={c.label}
+            className={`tt-control${c.primary ? " primary" : ""}`}
+            role="button"
+            tabIndex={c.disabled ? -1 : 0}
+            aria-label={c.label}
+            aria-disabled={c.disabled || undefined}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={act}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" && e.key !== " ") return;
+              e.preventDefault();
+              act();
+            }}
+          >
+            <title>{c.label}</title>
+            <circle cx={x} cy={cy} r={r} strokeWidth={2 * upp} />
+            <svg className="icon" x={x - r * 0.55} y={cy - r * 0.55} width={r * 1.1} height={r * 1.1} viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICONS[c.icon] }} />
+          </g>
+        );
+      })}
+    </g>
   );
 }

@@ -107,6 +107,13 @@ In the lobby, under the game vote, players can send a game idea, a feature reque
 rooms, in their own Durable Object (`apps/server/src/suggestions-do.ts`). The owner reads and deletes them at `/suggestions`
 (host only, like `/host`).
 
+### Music folder
+
+Songs dropped into `music/<Genre>/<Playlist>/` show up in the big screen's music menu next to the built-in tunes, in
+file-name order or shuffled, with a "Next song" button. The build copies them into the app (`pnpm client:build`; with
+`pnpm client:dev` new songs appear on the next refresh). They are not stored in git; `pnpm deploy` from the machine that
+has them uploads them. See `music/README.md`.
+
 Note: this snapshot was built and verified in an environment without npm registry access, so
 there is no `pnpm-lock.yaml` yet; `pnpm install` creates it. Tests were run with Bun's
 Vitest-compatible runner and type-checked with TypeScript 6; ESLint itself was not run (the

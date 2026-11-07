@@ -3,7 +3,11 @@
  * nothing copyrighted. Four looping themes (lofi, classical, jazz, party) and a handful of effects for the
  * reveal. Browsers only allow sound after a click or key press on the page, so the first one unlocks it.
  * The choice of theme and the mute switch are remembered on the device.
+ *
+ * It also plays songs from the repo's music/ folder (see library.ts): pick a playlist instead of a theme, in
+ * order or shuffled. They go through the same music volume, so muting and quieting for the reveal still work.
  */
+import { playOrder, tracksOf, type Genre, type ListChoice, type Track } from "./library.js";
 
 export const THEMES = ["lofi", "classical", "jazz", "party"] as const;
 export type Theme = (typeof THEMES)[number];
@@ -12,6 +16,9 @@ export type Sfx = "roundStart" | "tick" | "tock" | "tickUrgent" | "pop" | "buzz"
 interface Prefs {
   on: boolean;
   theme: Theme;
+  /** A playlist from the music folder, played instead of the theme when it's there. */
+  list: ListChoice | null;
+  shuffle: boolean;
 }
 
 const KEY = "dtg:sound";
@@ -20,11 +27,15 @@ const midi = (n: number): number => 440 * 2 ** ((n - 69) / 12);
 function loadPrefs(): Prefs {
   try {
     const raw = JSON.parse(window.localStorage.getItem(KEY) ?? "null") as Partial<Prefs> | null;
-    if (raw && typeof raw.on === "boolean" && THEMES.includes(raw.theme as Theme)) return { on: raw.on, theme: raw.theme as Theme };
+    if (raw && typeof raw.on === "boolean" && THEMES.includes(raw.theme as Theme)) {
+      const l = raw.list;
+      const list = l && typeof l.genre === "string" && (l.playlist === null || typeof l.playlist === "string") ? { genre: l.genre, playlist: l.playlist } : null;
+      return { on: raw.on, theme: raw.theme as Theme, list, shuffle: raw.shuffle === true };
+    }
   } catch {
     // Storage blocked or garbled: defaults.
   }
-  return { on: true, theme: "lofi" };
+  return { on: true, theme: "lofi", list: null, shuffle: false };
 }
 
 type Listener = () => void;
@@ -288,12 +299,35 @@ export class SoundSystem {
   private ducked = false;
   private prefs: Prefs = loadPrefs();
   private listeners = new Set<Listener>();
+  private library: readonly Genre[] = [];
+  // The playlist player: one audio element fed into the music volume.
+  private audio: HTMLAudioElement | null = null;
+  private tracks: readonly Track[] = [];
+  private order: number[] = [];
+  private pos = 0;
+  private failures = 0;
+  private playing = false;
 
   get on(): boolean {
     return this.prefs.on;
   }
   get theme(): Theme {
     return this.prefs.theme;
+  }
+  get songs(): readonly Genre[] {
+    return this.library;
+  }
+  /** The playlist chosen, when it's in the music folder (otherwise the theme plays). */
+  get list(): ListChoice | null {
+    const l = this.prefs.list;
+    return l && tracksOf(this.library, l) ? l : null;
+  }
+  get shuffle(): boolean {
+    return this.prefs.shuffle;
+  }
+  /** The song playing (or paused) from a playlist. */
+  get nowPlaying(): string | null {
+    return this.list && this.tracks.length ? (this.tracks[this.order[this.pos] ?? 0]?.title ?? null) : null;
   }
   /** Sound is wanted but the browser hasn't allowed it yet (no click on the page so far). */
   get waitingForClick(): boolean {
@@ -354,12 +388,49 @@ export class SoundSystem {
   }
 
   setTheme(theme: Theme): void {
-    this.prefs = { ...this.prefs, theme };
+    this.prefs = { ...this.prefs, theme, list: null };
     this.save();
-    if (this.timer) {
-      this.stopMusic();
-      this.startMusic();
+    this.restart();
+  }
+
+  /** The songs the build found in the music folder. A playlist chosen earlier starts once it's known. */
+  setLibrary(library: readonly Genre[]): void {
+    const was = this.list;
+    this.library = library;
+    const now = this.list;
+    if (JSON.stringify(was) !== JSON.stringify(now)) this.restart();
+    else this.emit();
+  }
+
+  /** Play a playlist (or, with `playlist` null, every song in the genre). */
+  setList(list: ListChoice): void {
+    this.prefs = { ...this.prefs, list };
+    this.save();
+    this.restart();
+  }
+
+  setShuffle(shuffle: boolean): void {
+    this.prefs = { ...this.prefs, shuffle };
+    this.save();
+    // Keep the song that's playing; reorder the rest.
+    if (this.tracks.length) {
+      this.order = playOrder(this.tracks.length, shuffle, this.order[this.pos] ?? 0);
+      this.pos = 0;
     }
+    this.emit();
+  }
+
+  /** Skip to the next song of the playlist. */
+  next(): void {
+    if (!this.list || !this.tracks.length) return;
+    this.advance();
+  }
+
+  private restart(): void {
+    const was = this.playing || this.timer !== null;
+    this.stopMusic();
+    this.tracks = [];
+    if (was) this.startMusic();
     this.emit();
   }
 
@@ -444,20 +515,88 @@ export class SoundSystem {
     }
   }
 
+  private fadeIn(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.musicBus) return;
+    this.musicBus.gain.cancelScheduledValues(ctx.currentTime);
+    this.musicBus.gain.setValueAtTime(0.0001, ctx.currentTime);
+    this.musicBus.gain.linearRampToValueAtTime(this.ducked ? 0.28 : 0.55, ctx.currentTime + 1.2);
+  }
+
+  /** The playlist's audio element, made once and fed into the music volume. */
+  private player(): HTMLAudioElement | null {
+    if (this.audio) return this.audio;
+    if (!this.ctx || !this.musicBus || typeof Audio === "undefined") return null;
+    const a = new Audio();
+    a.preload = "auto";
+    a.addEventListener("ended", () => this.advance());
+    a.addEventListener("playing", () => {
+      this.failures = 0;
+    });
+    // A song that won't load or play is skipped; a playlist where none will stops trying.
+    a.addEventListener("error", () => {
+      this.failures++;
+      if (this.failures < this.tracks.length) this.advance();
+      else this.playing = false;
+      this.emit();
+    });
+    this.ctx.createMediaElementSource(a).connect(this.musicBus);
+    this.audio = a;
+    return a;
+  }
+
+  private load(): void {
+    const a = this.audio;
+    const track = this.tracks[this.order[this.pos] ?? 0];
+    if (!a || !track) return;
+    a.src = track.url;
+    if (this.playing) void a.play().catch(() => undefined);
+    this.emit();
+  }
+
+  private advance(): void {
+    this.pos++;
+    if (this.pos >= this.order.length) {
+      // Round again; a shuffle deals a new order (not starting on the song that just ended).
+      const last = this.order[this.order.length - 1] ?? 0;
+      this.order = playOrder(this.tracks.length, this.prefs.shuffle);
+      if (this.prefs.shuffle && this.order.length > 1 && this.order[0] === last) this.order.push(this.order.shift()!);
+      this.pos = 0;
+    }
+    this.load();
+  }
+
+  private startList(choice: ListChoice): void {
+    const a = this.player();
+    const tracks = tracksOf(this.library, choice);
+    if (!a || !tracks) return;
+    this.tone?.frequency.setValueAtTime(20000, this.ctx!.currentTime);
+    this.playing = true;
+    this.fadeIn();
+    if (this.tracks !== tracks) {
+      this.tracks = tracks;
+      this.order = playOrder(tracks.length, this.prefs.shuffle);
+      this.pos = 0;
+      this.failures = 0;
+      this.load();
+    } else void a.play().catch(() => undefined);
+  }
+
   private startMusic(): void {
     const ctx = this.ctx;
     const synth = this.music;
+    const list = this.list;
+    if (list) {
+      if (!this.playing) this.startList(list);
+      return;
+    }
     if (!ctx || !synth || this.timer) return;
     const def = THEME_DEFS[this.prefs.theme];
     const spb = 60 / def.bpm;
     this.beat = 0;
     this.nextBeatAt = ctx.currentTime + 0.1;
     this.tone?.frequency.setValueAtTime(def.tone ?? 20000, ctx.currentTime);
-    if (this.musicBus) {
-      this.musicBus.gain.cancelScheduledValues(ctx.currentTime);
-      this.musicBus.gain.setValueAtTime(0.0001, ctx.currentTime);
-      this.musicBus.gain.linearRampToValueAtTime(this.ducked ? 0.28 : 0.55, ctx.currentTime + 1.2);
-    }
+    this.fadeIn();
     // Look-ahead scheduling: every 25 ms, queue the beats that start in the next 150 ms.
     this.timer = setInterval(() => {
       while (this.nextBeatAt < ctx.currentTime + 0.15) {
@@ -473,6 +612,8 @@ export class SoundSystem {
   private stopMusic(): void {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    this.playing = false;
+    this.audio?.pause();
     if (this.ctx && this.musicBus) {
       this.musicBus.gain.cancelScheduledValues(this.ctx.currentTime);
       this.musicBus.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.05);

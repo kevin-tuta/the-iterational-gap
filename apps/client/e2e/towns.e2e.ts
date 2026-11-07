@@ -1,7 +1,7 @@
 /**
  * Browser check for Tile Towns: two phones (one an iPhone SE, 375 wide) and a big screen play three short games, one in
- * each art theme. The phone whose turn it is turns its tile, taps a place it fits on the map, picks a follower
- * or none and lays it; the other phone and the big screen follow the map. A finished city scores with a
+ * each art theme. The phone whose turn it is taps a place its tile fits, turns it with the arrow or a double-tap,
+ * ticks to lay it, then taps a follower's circle and confirms (or picks none); the other phone and the big screen follow the map. A finished city scores with a
  * banner on the big screen, and running the tiles out shows the final scores.
  *
  *   pnpm client:build && pnpm --filter @dtg/client e2e:towns
@@ -89,17 +89,16 @@ try {
     const p = turnPhone();
     const turn = g().turn;
     check(await eventually(async () => (await text(p, ".game-title")).includes("Your turn")), `turn ${turn}: the phone says it's your turn`);
-    const on = p.locator('[aria-label^="Lay the tile here"]');
-    if ((await on.count()) > 0) await on.first().click();
-    else await p.locator('[aria-label^="Fits here turned another way"]').first().click();
+    if ((await p.locator(".tt-ghost").count()) === 0) await p.locator('[aria-label^="Put the tile here"]').first().click();
     check(await eventually(async () => (await p.locator(".tt-ghost").count()) === 1), `turn ${turn}: tapping a place shows the tile there`);
     if (opts.shot) await p.screenshot({ path: join(shots, `${opts.shot}-place.png`) });
-    await p.getByRole("button", { name: "Next: a follower" }).click();
-    const follower = p.getByRole("radio", { name: /^Follower on/ });
-    if (opts.follower && (await follower.count()) > 0) await follower.first().click();
-    else await p.getByRole("radio", { name: "No follower" }).click();
-    if (opts.shot) await p.screenshot({ path: join(shots, `${opts.shot}-piece.png`) });
-    await p.getByRole("button", { name: "Lay the tile" }).click();
+    await p.getByRole("button", { name: "Lay it this way" }).click();
+    const follower = p.getByRole("button", { name: /^Follower on/ });
+    if (opts.follower && (await follower.count()) > 0) {
+      await follower.first().click();
+      if (opts.shot) await p.screenshot({ path: join(shots, `${opts.shot}-piece.png`) });
+      await p.getByRole("button", { name: "Put the piece here" }).click();
+    } else await p.getByRole("button", { name: "No follower" }).click();
     check(await eventually(async () => g().turn === turn + 1 || state().phase === "results"), `turn ${turn}: the tile is laid`);
   };
 
@@ -113,10 +112,42 @@ try {
   check(await eventually(async () => (await screen.locator(".tt-big-map image").count()) >= 1), "the big screen shows the map");
   const first = turnPhone();
   check(await eventually(async () => (await first.locator(".tt-spot.on").count()) + (await first.locator(".tt-spot").count()) > 0), "the phone whose turn it is shows where the tile fits");
+  // Laptop gestures: a two-finger slide (wheel) pans the map, a pinch (Ctrl + wheel) over the text zooms it, and the page never zooms.
+  const box = async (): Promise<string> => (await first.locator(".tt-phone-map > svg").getAttribute("viewBox")) ?? "";
+  const mapBox = (await first.locator(".tt-phone-map > svg").boundingBox())!;
+  const at0 = await box();
+  await first.mouse.move(mapBox.x + mapBox.width / 2, mapBox.y + mapBox.height / 2);
+  await first.mouse.wheel(40, 60);
+  check(await eventually(async () => (await box()) !== at0 && (await box()).split(" ")[2] === at0.split(" ")[2]), "a two-finger slide pans the map without zooming");
+  const panned = await box();
+  const hint = (await first.locator(".tt-hint").boundingBox())!;
+  await first.mouse.move(hint.x + 10, hint.y + 5);
+  await first.keyboard.down("Control");
+  await first.mouse.wheel(0, -20);
+  await first.keyboard.up("Control");
+  check(await eventually(async () => Number((await box()).split(" ")[2]) < Number(panned.split(" ")[2])), "a pinch over the text zooms the map");
+  check((await first.evaluate(() => window.visualViewport?.scale ?? 1)) === 1, "...and not the page");
+  await first.getByRole("button", { name: "Show the whole map" }).click();
+  // Put the tile down, turn it with the arrow and by double-tapping it.
+  await first.locator('[aria-label^="Put the tile here"]').first().click();
   const img = first.locator(".tt-drawn .tt-card img");
-  const before = await img.getAttribute("style");
-  await first.getByRole("button", { name: "Turn the tile" }).click();
-  check(await eventually(async () => (await img.getAttribute("style")) !== before), "the tile turns");
+  const turnBtn = first.getByRole("button", { name: "Turn the tile" });
+  if ((await turnBtn.getAttribute("aria-disabled")) !== "true") {
+    const before = await img.getAttribute("style");
+    await turnBtn.click();
+    check(await eventually(async () => (await img.getAttribute("style")) !== before), "the arrow turns the tile");
+    const ghost = (await first.locator(".tt-ghost image").boundingBox())!;
+    const mid = await img.getAttribute("style");
+    await sleep(500);
+    await first.mouse.click(ghost.x + ghost.width / 2, ghost.y + ghost.height * 0.75, { clickCount: 1 });
+    await first.mouse.click(ghost.x + ghost.width / 2, ghost.y + ghost.height * 0.75, { clickCount: 2 });
+    check(await eventually(async () => (await img.getAttribute("style")) !== mid), "a double-tap on the tile turns it too");
+  }
+  // Lay it, then undo back to placing.
+  await first.getByRole("button", { name: "Lay it this way" }).click();
+  check(await eventually(async () => (await first.getByRole("button", { name: "No follower" }).count()) === 1), "ticking the tile lays it and offers the pieces");
+  await first.getByRole("button", { name: "Pick the tile up again" }).click();
+  check(await eventually(async () => (await first.getByRole("button", { name: "Lay it this way" }).count()) === 1), "undo picks the tile up again");
   check(await eventually(async () => (await text(otherPhone(), ".game-title")).includes("'s turn")), "the other phone says whose turn it is");
   await playTurn({ follower: true, shot: "91-towns-phone-classic" });
   check(g().pieces.length === 1 || g().last !== null, "the follower went down (or scored at once)");
@@ -148,12 +179,12 @@ try {
   g().tile = "E";
   const scorer = turnPhone();
   await scorer.reload();
-  check(await eventually(async () => (await scorer.locator('[aria-label="Lay the tile here (0, -1)"], [aria-label="Fits here turned another way (0, -1)"]').count()) === 1), "the city edge fits above the start tile");
-  await scorer.locator('[aria-label="Lay the tile here (0, -1)"], [aria-label="Fits here turned another way (0, -1)"]').click();
-  await scorer.getByRole("button", { name: "Next: a follower" }).click();
-  await scorer.getByRole("radio", { name: "Follower on the city" }).click();
+  check(await eventually(async () => (await scorer.locator('[aria-label="Put the tile here (0, -1)"]').count()) === 1), "the city edge fits above the start tile");
+  await scorer.locator('[aria-label="Put the tile here (0, -1)"]').click();
+  await scorer.getByRole("button", { name: "Lay it this way" }).click();
+  await scorer.getByRole("button", { name: "Follower on the city" }).click();
   await scorer.screenshot({ path: join(shots, "96-towns-phone-scribble-piece.png") });
-  await scorer.getByRole("button", { name: "Lay the tile" }).click();
+  await scorer.getByRole("button", { name: "Follower on the city" }).click();
   check(await eventually(async () => (await screen.locator(".event-flash").count()) > 0 && (await text(screen, ".event-flash")).includes("4 for a finished city")), "the big screen calls out the finished city");
   const scorerName = state().players.find((p) => p.id === g().order[(g().seat + 1) % 2])!.name;
   check(g().scores[idOf(scorerName)] === 4, `the city scores 4 (${g().scores[idOf(scorerName)]})`);

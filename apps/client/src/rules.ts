@@ -922,8 +922,8 @@ export const RULES: readonly Rule[] = [
     id: "towns-turn",
     title: "A turn",
     text: [
-      "Your phone shows the tile you drew. Turn it, and tap one of the glowing squares on the map: every place it fits is marked. A tile fits when every side matches the tile next to it: road to road, city to city, field to field.",
-      "Then you may put one follower on a road, city, monastery or field of that tile, or your abbot on its monastery or garden, or nothing. You can only use a road, city or field nobody already stands on anywhere along it. Instead of putting a piece down you may take your abbot back from the map; it scores where it stood.",
+      "Your phone shows the tile you drew, and every place on the map it fits glows. Tap one and the tile goes there. Turn it with the arrow above it (or double-tap it), then tick to lay it. A tile fits when every side matches the tile next to it: road to road, city to city, field to field.",
+      "Then circles show on the tile where a piece can go. Tap one for a follower on that road, city, monastery or field, or your abbot on its monastery or garden, and tick to confirm. Or lay it with no follower. You can only use a road, city or field nobody already stands on anywhere along it. Instead of putting a piece down you may take your abbot back from the map; it scores where it stood.",
       "A tile that fits nowhere is shown to everyone, put away, and you draw another.",
     ],
     words: "rotate turn place lay tile match edge follower discard no place skip",
