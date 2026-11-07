@@ -10,7 +10,7 @@ const SOLO_BOTS: Record<GameId, number> = { telephone: 3, tiles: 2, imposter: 3,
 
 /**
  * /host: start a room, as its host on this device, as its big screen, or with bots to try a game alone.
- * Host only (behind Cloudflare Access), so whoever sees this page is already signed in, and moving on to the
+ * Host only (behind the host passcode or Cloudflare Access), so whoever sees this page is already signed in, and moving on to the
  * big screen from here needs no new sign-in.
  */
 export function HostPage() {

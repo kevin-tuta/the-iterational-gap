@@ -49,6 +49,23 @@ export const S = {
     test: (name: string) => `Try ${name} with bots`,
   },
 
+  hostGate: {
+    title: "Host passcode",
+    body: "Starting a room and running the big screen need the host passcode. You only enter it once on this device. Players don't need it.",
+    label: "Passcode",
+    submit: "Continue",
+    checking: "Checking…",
+    wrong: "That passcode isn't right.",
+    rateLimited: "Too many tries. Wait half a minute and try again.",
+    failed: "Couldn't check the passcode. Try again.",
+    back: "Back to the start",
+    forbiddenTitle: "You can't host here",
+    forbiddenBody: "This device isn't allowed to start rooms or run the big screen.",
+    unreachableTitle: "Can't reach the game",
+    unreachableBody: "The server didn't answer. Check the connection and try again.",
+    retry: "Try again",
+  },
+
   notFound: {
     title: "Page not found",
     body: "That link doesn't go anywhere. Start from the home page.",

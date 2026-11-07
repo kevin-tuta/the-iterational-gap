@@ -1,7 +1,35 @@
 /**
  * The plain HTTP calls the Worker offers, and the WebSocket address of a room. Paths under /api/host are host
- * only (behind Cloudflare Access): creating a room, and a big screen's socket.
+ * only (behind Cloudflare Access and/or the host passcode): creating a room, and a big screen's socket.
  */
+
+/** Whether this device may host: yes, it needs the passcode, it is turned away (Access), or the server can't be reached. */
+export type HostSession = "ok" | "passcode" | "forbidden" | "unreachable";
+
+export async function hostSession(fetchFn: typeof fetch = fetch): Promise<HostSession> {
+  try {
+    const res = await fetchFn("/api/host/session");
+    if (res.status === 403) return "forbidden";
+    if (!res.ok) return "unreachable";
+    const body = (await res.json()) as { ok?: unknown };
+    return body.ok === true ? "ok" : "passcode";
+  } catch {
+    return "unreachable";
+  }
+}
+
+/** Signs this device in to host with the passcode. */
+export async function hostLogin(passcode: string, fetchFn: typeof fetch = fetch): Promise<"ok" | "wrong" | "rateLimited" | "failed"> {
+  try {
+    const res = await fetchFn("/api/host/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passcode }) });
+    if (res.ok) return "ok";
+    if (res.status === 401) return "wrong";
+    if (res.status === 429) return "rateLimited";
+    return "failed";
+  } catch {
+    return "failed";
+  }
+}
 
 export type CreateResult = { ok: true; code: string } | { ok: false; reason: "rateLimited" | "failed" };
 export type LookupResult = "exists" | "missing" | "unreachable";

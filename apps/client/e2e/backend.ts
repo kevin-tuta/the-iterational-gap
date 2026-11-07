@@ -20,7 +20,8 @@ export interface RoomEntry {
   sockets: Map<string, WebSocketRoute>;
 }
 
-export async function startBackend(opts: { codes: string[]; seed?: number }) {
+/** `passcode`: stand in for the Worker's host passcode (HOST_PASSCODE): host-only calls then need the cookie that signing in sets. */
+export async function startBackend(opts: { codes: string[]; seed?: number; passcode?: string }) {
   const rooms = new Map<string, RoomEntry>();
   let nextCode = 0;
   let connSeq = 0;
@@ -60,6 +61,20 @@ export async function startBackend(opts: { codes: string[]; seed?: number }) {
       res.writeHead(status, { "content-type": "application/json" });
       res.end(JSON.stringify(body));
     };
+    const signedIn = opts.passcode === undefined || /(?:^|;\s*)dtg_host=ok(?:;|$)/.test(req.headers.cookie ?? "");
+    if (url.pathname === "/api/host/session") return json(200, { ok: signedIn, passcode: opts.passcode !== undefined });
+    if (url.pathname === "/api/host/login" && req.method === "POST") {
+      let body = "";
+      req.on("data", (chunk: Buffer) => (body += chunk.toString()));
+      req.on("end", () => {
+        const typed = (JSON.parse(body || "{}") as { passcode?: string }).passcode?.trim();
+        if (opts.passcode === undefined || typed !== opts.passcode) return json(401, { error: "wrongPasscode" });
+        res.writeHead(200, { "content-type": "application/json", "set-cookie": "dtg_host=ok; Path=/api/host; HttpOnly; SameSite=Strict" });
+        res.end(JSON.stringify({ ok: true }));
+      });
+      return;
+    }
+    if (url.pathname.startsWith("/api/host/") && !signedIn) return json(401, { error: "passcode" });
     if (url.pathname === "/api/host/rooms" && req.method === "POST") {
       const code = opts.codes[nextCode++]!;
       rooms.set(code, { room: Room.create({ seed: (opts.seed ?? 7) + nextCode }), sockets: new Map() });

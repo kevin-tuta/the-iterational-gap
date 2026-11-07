@@ -3,6 +3,7 @@ import { goToHostOnly, useRoute } from "./route.js";
 import { S } from "./strings.js";
 import { BigScreen } from "./components/BigScreen.js";
 import { Home } from "./components/Home.js";
+import { HostGate } from "./components/HostGate.js";
 import { HostPage } from "./components/HostPage.js";
 import { PlayerPage } from "./components/PlayerPage.js";
 import { Message, goHome } from "./components/Screens.js";
@@ -22,11 +23,19 @@ export function App() {
     case "home":
       return <Home />;
     case "host":
-      return <HostPage />;
+      return (
+        <HostGate>
+          <HostPage />
+        </HostGate>
+      );
     case "player":
       return <PlayerPage key={route.code} code={route.code} />;
     case "screen":
-      return <BigScreen key={route.code} code={route.code} />;
+      return (
+        <HostGate key={route.code}>
+          <BigScreen code={route.code} />
+        </HostGate>
+      );
     case "moved":
       return null;
     case "unknown":
