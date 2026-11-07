@@ -220,6 +220,12 @@ export interface HarvestView {
   board: Body<"harvestBoard"> | null;
 }
 
+/** Tile Towns as this device sees it: the map and the turn, then the results. */
+export interface TownsView {
+  state: Body<"townsState"> | null;
+  results: Body<"townsResults"> | null;
+}
+
 const emptyPatch = (): PatchView => ({ prompts: null, turn: null, edges: {}, sheet: null, squares: {}, voting: null, score: null, results: null });
 
 const emptyImposter = (): ImposterView => ({ writing: null, card: null, round: null, result: null, results: null });
@@ -287,6 +293,8 @@ export interface RoomView {
   shade: ShadeView | null;
   /** Hex Harvest, while one is being played or its results are showing. */
   harvest: HarvestView | null;
+  /** Tile Towns, while one is being played or its results are showing. */
+  towns: TownsView | null;
   /** Every story step seen this game (for the favourite vote and results) and every author unmasked. */
   seenSteps: Record<StepId, StoryStep>;
   authors: Record<StepId, PlayerId | null>;
@@ -331,6 +339,7 @@ export function initialView(): RoomView {
     dial: null,
     shade: null,
     harvest: null,
+    towns: null,
     seenSteps: {},
     authors: {},
     emoji: null,
@@ -409,6 +418,7 @@ function applyMessage(state: RoomView, m: ServerMessage): RoomView {
       if (m.phase === "lobby" || m.game !== "dial") next.dial = null;
       if (m.phase === "lobby" || m.game !== "shade") next.shade = null;
       if (m.phase === "lobby" || m.game !== "harvest") next.harvest = null;
+      if (m.phase === "lobby" || m.game !== "towns") next.towns = null;
       return next;
     }
     case "imposterWriting": {
@@ -447,6 +457,10 @@ function applyMessage(state: RoomView, m: ServerMessage): RoomView {
       return { ...state, shade: { ...(state.shade ?? emptyShade()), results: m } };
     case "harvestBoard":
       return { ...state, harvest: { board: m } };
+    case "townsState":
+      return { ...state, towns: { state: m, results: null } };
+    case "townsResults":
+      return { ...state, towns: { state: state.towns?.state ?? null, results: m } };
     case "dialRound":
       return { ...state, dial: { ...emptyDial(), round: m } };
     case "dialReveal":

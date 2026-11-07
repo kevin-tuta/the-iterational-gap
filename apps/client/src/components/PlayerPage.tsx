@@ -22,6 +22,7 @@ import { MapBetScreen, MapGuessScreen, MapResultsScreen, MapRevealScreen, MapTea
 import { CodesScreen, CodesTeamsScreen } from "./CodesScreens.js";
 import { ShadeClueScreen, ShadePickScreen, ShadeResultsScreen, ShadeRevealScreen } from "./ShadeScreens.js";
 import { HarvestScreen } from "./HarvestScreens.js";
+import { TownsResultsScreen, TownsTurnScreen } from "./TownsScreens.js";
 import { DialClueScreen, DialGuessScreen, DialResultsScreen, DialRevealScreen } from "./DialScreens.js";
 import { TimelineBetScreen, TimelineGuessScreen, TimelineResultsScreen, TimelineRevealScreen } from "./TimelineScreens.js";
 import { MindLevelScreen, MindResultsScreen, MindScreen } from "./MindScreens.js";
@@ -255,7 +256,7 @@ function PlayerSeat({ code, name }: { code: string; name: string }) {
 const PHONE_TICKS = { on: true, always: true };
 const NO_TICKS = { on: false, always: false };
 /** Screens that fill the phone with a canvas, a board or a map: the host's "end game" button stays off them (the big screen has one too). */
-const BUSY_PHASES = new Set<string>(["draw", "patchDraw", "tiles", "mapGuess", "mapTeamVote", "shadePick", "dialGuess", "codes", "harvest"]);
+const BUSY_PHASES = new Set<string>(["draw", "patchDraw", "tiles", "mapGuess", "mapTeamVote", "shadePick", "dialGuess", "codes", "harvest", "townsTurn"]);
 
 /** The screen for whatever the room is doing now. Task screens are keyed by round so each round starts fresh. */
 function GameScreen({ room, onLeave }: { room: UseRoom; onLeave: () => void }) {
@@ -315,6 +316,8 @@ function GameScreen({ room, onLeave }: { room: UseRoom; onLeave: () => void }) {
       return <ShadeRevealScreen room={room} onLeave={onLeave} />;
     case "harvest":
       return <HarvestScreen room={room} onLeave={onLeave} />;
+    case "townsTurn":
+      return <TownsTurnScreen room={room} onLeave={onLeave} />;
     case "dialClue":
       return <DialClueScreen key={`dc-${view.dial?.round?.round ?? 0}`} room={room} onLeave={onLeave} />;
     case "dialGuess":
@@ -362,6 +365,7 @@ function GameScreen({ room, onLeave }: { room: UseRoom; onLeave: () => void }) {
       if (view.game === "dial") return <DialResultsScreen room={room} onLeave={onLeave} />;
       if (view.game === "shade") return <ShadeResultsScreen room={room} onLeave={onLeave} />;
       if (view.game === "harvest") return <HarvestScreen room={room} onLeave={onLeave} />;
+      if (view.game === "towns") return <TownsResultsScreen room={room} onLeave={onLeave} />;
       return <ResultsScreen room={room} onLeave={onLeave} />;
   }
 }

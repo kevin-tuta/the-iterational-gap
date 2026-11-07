@@ -1,6 +1,6 @@
 # Tile Towns — agreed design
 
-A tile-laying game in the style of Carcassonne, with its own name and art. Agreed on 2026-11-07, not built yet.
+A tile-laying game in the style of Carcassonne, with its own name and art. Agreed on 2026-11-07; built (game id `towns`).
 
 ## Players and pieces
 
@@ -89,3 +89,18 @@ never along a tile edge where the city carries on. The host picks the theme in t
 - Da Vinci sketchbook: brown ink on parchment, cross-hatched cities, ink-stroke grass.
 
 Followers and the abbot change with the theme too; each player keeps their colour.
+
+## As built
+
+- Tile data (each kind's segments, the edge ports they own, where a piece stands, pennants, which cities a field
+  touches) lives in `packages/protocol/src/towns.ts`, because both the rules (`packages/core/src/lib/towns/rules.ts`)
+  and the client's art (`apps/client/src/towns/art.ts`) read it and the client may not import core.
+- Each edge has three ports (the middle carries the road, city or river; the outer two are fields), so fields and
+  farmers follow the board game. A port no segment owns is the river: nobody stands on it, and it splits fields.
+- The river's 10 middle tiles are shuffled and drawn after the spring, then the lake. A river tile must continue the
+  open end, and a bend may not turn the same way as the river's previous bend.
+- River tile 9's road runs along the river to its side edges, where the next river tile has a field: the road simply
+  ends there (it counts as closed once both neighbours are laid).
+- A turn is one message: where the tile goes, turned how, and the piece move (none, a follower, the abbot, or taking
+  the abbot back). The server sends every legal place with the segments a follower or the abbot could take there.
+- A player who leaves takes their pieces off the map; with fewer than 2 players the game ends and scores as it stands.

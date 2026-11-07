@@ -1,7 +1,7 @@
 # Game Room
 
 A room of browser party games. Players join a room and vote for a game in the lobby; the host closes the vote,
-sets the chosen game's options, and starts it. Fourteen games so far: **Drawing Telephone**, **Word Tiles** (Bananagrams rules), **Imposter** (a bluffing game
+sets the chosen game's options, and starts it. Fifteen games so far: **Drawing Telephone**, **Word Tiles** (Bananagrams rules), **Imposter** (a bluffing game
 played out loud; the app deals the cards, takes the vote and keeps score), **Letter Probe** (hide a word,
 take turns asking each other for letters) **Fake Definitions** (make up a meaning for an obscure word, then
 spot the real one), **Who Wrote That?** (answer a prompt unsigned, then work out who wrote what), **Patchwork**
@@ -11,8 +11,9 @@ play numbered cards in rising order together, without a word), **Cover Names** (
 clues from each spymaster, and an assassin to avoid), **Then & Now** (Timeline: put moments in history in
 order on a growing timeline, or guess their years and bet on whose guess is closest), **On the Dial**
 (Wavelength: one player clues where a hidden target sits between two opposites, everyone else turns a dial),
-**Shade Hunt** (Hues and Cues: clue one colour of hundreds in a word or two, and everyone tries to pick it out) and
-**Hex Harvest** (a trading and building game on a board of hexes: collect resources, trade, build roads, settlements and cities; see `docs/HEX-HARVEST.md`). See `docs/DECISIONS.md`.
+**Shade Hunt** (Hues and Cues: clue one colour of hundreds in a word or two, and everyone tries to pick it out),
+**Hex Harvest** (a trading and building game on a board of hexes: collect resources, trade, build roads, settlements and cities; see `docs/HEX-HARVEST.md`) and
+**Tile Towns** (lay square tiles to build roads, cities, monasteries and fields, and score with your followers; see `docs/TILE-TOWNS.md`). See `docs/DECISIONS.md`.
 
 Drawing Telephone is a party game where prompts mutate as they pass between players as drawings and guesses,
 then every chain is replayed as a time-lapse story. See `docs/` for the Design Plan, Coding Plan
@@ -67,6 +68,7 @@ pnpm client:e2e   # Playwright: the lobby check, then a whole solo game against 
                   # On the Dial with three phones and a big screen (a clue, a dragged dial, the answer),
                   # Shade Hunt with three phones and a big screen (both clues, picks, the answer),
                   # Hex Harvest with three iPhone SE phones and a big screen (setup, a roll, an offer accepted, a road),
+                  # Tile Towns with two phones and a big screen (a game in each tile art, a city scored, the end),
                   # and Patchwork and Pinpoint on four phones: iPhones in WebKit (Safari's engine), an Android in Chromium.
                   # First time: pnpm --filter @dtg/client exec playwright install chromium webkit
 ```

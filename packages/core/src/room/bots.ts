@@ -17,6 +17,7 @@ import { timelineBotMove, timelineBotTask } from "./timeline-bot.js";
 import { dialBotMove, dialBotTask } from "./dial-bot.js";
 import { shadeBotMove, shadeBotTask } from "./shade-bot.js";
 import { harvestBotMove, harvestBotTask } from "./harvest-bot.js";
+import { townsBotMove, townsBotTask } from "./towns-bot.js";
 
 /**
  * Testing bots: computer players the host can add in the lobby so one person can play a whole game.
@@ -58,6 +59,7 @@ function pendingTask(state: RoomState, bot: PlayerState): { key: string; min: nu
   if (state.dial) return dialBotTask(state, bot);
   if (state.shade) return shadeBotTask(state, bot);
   if (state.harvest) return harvestBotTask(state, bot);
+  if (state.towns) return townsBotTask(state, bot);
   const game = state.game;
   if (!game) return null;
   if ((state.phase === "prompts" || state.phase === "draw" || state.phase === "guess") && game.roundOpen) {
@@ -142,6 +144,7 @@ export function botMessage(state: RoomState, bot: PlayerState, rng: Rng): Client
   if (state.dial) return dialBotMove(state, bot, rng);
   if (state.shade) return shadeBotMove(state, bot, rng);
   if (state.harvest) return harvestBotMove(state, bot, rng);
+  if (state.towns) return townsBotMove(state, bot, rng);
   const game = state.game;
   if (!game) return null;
   const task = taskFor(state, bot.id);
