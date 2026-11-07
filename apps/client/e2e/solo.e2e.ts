@@ -152,7 +152,7 @@ try {
   check(running, "Web Audio runs on the big screen");
   await screen.getByRole("button", { name: "Mute music and sound" }).click();
   check(await screen.getByRole("button", { name: "Turn on music and sound" }).isVisible(), "the music button mutes");
-  check((await screen.evaluate(() => localStorage.getItem("dtg:sound"))) === JSON.stringify({ on: false, theme: "jazz" }), "...and the choice is remembered");
+  check((await screen.evaluate(() => localStorage.getItem("dtg:sound"))) === JSON.stringify({ on: false, theme: "jazz", list: null, shuffle: false }), "...and the choice is remembered");
   await screen.getByRole("button", { name: "Turn on music and sound" }).click();
   await shot(screen, "19-screen-lobby-music.png");
 

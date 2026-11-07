@@ -50,10 +50,16 @@ which tiles).
 
 ## A turn
 
-1. The player's phone shows the drawn tile. They rotate it; every spot where it fits is outlined.
-2. They tap a spot, then may place one follower on a road, city, monastery or field on that tile, or the abbot
-   on a monastery or garden, or skip.
-3. Finished features score at once (with an event banner) and their followers go home.
+1. The player's phone shows the drawn tile; every spot where it fits glows on the map.
+2. They tap a spot and the tile goes there, turned a way that fits. Round buttons above it turn it (to the next
+   way that fits; a double-tap on the tile does the same) or lay it (a tick). Tapping another spot moves it.
+3. Once laid, circles show on the tile where a follower (or the abbot, on a monastery or garden) can go. Tapping one
+   shows the piece there; a tick (or tapping the circle again) confirms it. A bar below offers "No follower" and,
+   when the abbot is out, taking it back. An undo button picks the tile up again. Nothing is sent until then.
+4. Finished features score at once (with an event banner) and their followers go home.
+
+Moving the map: drag with one finger or the mouse, pinch with two fingers. On a laptop a two-finger slide on the
+trackpad pans, and a pinch zooms the map wherever the pointer is (the page itself never zooms).
 
 No turn timer.
 

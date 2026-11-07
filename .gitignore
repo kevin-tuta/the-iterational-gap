@@ -5,3 +5,8 @@ coverage/
 *.log
 .DS_Store
 .dev.vars
+
+# Songs for the big screen stay on this machine (see music/README.md).
+music/**
+!music/**/
+!music/README.md

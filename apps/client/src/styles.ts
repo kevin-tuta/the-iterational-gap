@@ -9,6 +9,7 @@ export const css = `${tokensCss()}
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%;background:var(--c-bg);color:var(--c-text);font-family:var(--font);-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
 body{overscroll-behavior-y:none}
+html{touch-action:manipulation}
 h1,h2,p{margin:0}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -347,9 +348,21 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .sound-btn .icon{width:55%;height:55%}
 .sound-theme{height:clamp(36px,2.6vw,48px);padding:0 14px;border-radius:999px;border:1px solid var(--c-control);background:rgba(28,29,33,.85);font-size:clamp(13px,1vw,18px);font-weight:600;color:var(--c-text-muted)}
 .sound-hint{font-size:clamp(12px,.9vw,16px);color:var(--c-text-muted);background:rgba(28,29,33,.85);padding:6px 12px;border-radius:999px;animation:pulse 2s ease-in-out infinite}
-.sound-menu{position:absolute;top:calc(100% + 8px);right:0;display:flex;flex-direction:column;min-width:180px;padding:6px;border-radius:var(--r-md);background:var(--c-raised);border:1px solid var(--c-control);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.sound-menu{position:absolute;top:calc(100% + 8px);right:0;display:flex;flex-direction:column;min-width:240px;max-width:min(360px,90vw);max-height:min(70vh,640px);overflow-y:auto;padding:6px;border-radius:var(--r-md);background:var(--c-raised);border:1px solid var(--c-control);box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .sound-menu button{height:44px;padding:0 14px;border:0;border-radius:9px;background:transparent;text-align:left;font-size:16px;font-weight:600;color:var(--c-text-muted)}
 .sound-menu button[aria-checked=true]{background:var(--c-accent-soft);color:var(--c-accent)}
+.sound-menu [role=radiogroup]{display:flex;flex-direction:column}
+.sound-menu-genre{display:flex;flex-direction:column}
+.sound-menu-head{margin:10px 14px 4px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--c-text-muted);opacity:.75}
+.sound-menu [role=radio]{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%}
+.sound-menu-count{font-size:13px;font-weight:600;opacity:.6}
+.sound-menu-player{margin-top:6px;padding:8px 6px 4px;border-top:1px solid var(--c-control);display:flex;flex-direction:column;gap:6px}
+.sound-now{margin:0 8px;font-size:14px;color:var(--c-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sound-menu-row{display:flex;gap:6px}
+.sound-menu-row button{flex:1;text-align:center;justify-content:center;white-space:nowrap;padding:0 10px;font-size:14px;border:1px solid var(--c-control)}
+.sound-shuffle[aria-checked=true]{background:var(--c-accent-soft);color:var(--c-accent)}
+.sound-menu-tip{margin:8px 10px 4px;font-size:13px;line-height:1.4;color:var(--c-text-muted);max-width:260px}
+.sound-theme-name{display:inline-block;max-width:16ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
 @keyframes pulse{50%{opacity:.55}}
 /* Keep clear of the corner controls: music and full screen (top right), the join QR (bottom left, in game). */
 .big-head{padding-right:clamp(150px,13vw,260px)}
@@ -1132,7 +1145,14 @@ button.cn-card.armed{box-shadow:0 0 0 3px var(--c-accent) inset}
 .tt-spot{fill:rgba(255,255,255,.1);stroke-width:3;stroke-dasharray:7 6;cursor:pointer}
 .tt-spot.on{fill:rgba(255,244,184,.32);stroke-width:5;stroke-dasharray:none;animation:tt-glow 1.6s ease-in-out infinite}
 @keyframes tt-glow{50%{fill:rgba(255,244,184,.12)}}
-.tt-target{cursor:pointer}
+.tt-target{cursor:pointer;outline:none}
+.tt-control{cursor:pointer;outline:none}
+.tt-control circle{fill:rgba(20,21,24,.86);stroke:rgba(255,255,255,.7)}
+.tt-control .icon{color:#fff;stroke-width:2.4}
+.tt-control.primary circle{fill:var(--c-accent);stroke:#fff}
+.tt-control.primary .icon{color:var(--c-on-accent)}
+.tt-control[aria-disabled]{cursor:default;opacity:.4}
+.tt-control:focus-visible circle,.tt-target:focus-visible circle{stroke:#fff;stroke-width:4}
 .tt-zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
 .tt-zoom .btn{width:40px;height:40px;min-height:0;padding:0;display:grid;place-items:center;border-radius:12px;background:rgba(20,21,24,.78);color:#fff;border:1px solid rgba(255,255,255,.25)}
 .tt-zoom .btn:disabled{opacity:.45}

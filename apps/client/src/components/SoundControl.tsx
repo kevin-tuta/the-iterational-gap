@@ -1,4 +1,5 @@
 import { createContext, useEffect, useRef, useState } from "react";
+import { parseLibrary, type ListChoice } from "../audio/library.js";
 import { sound, THEMES } from "../audio/sound.js";
 import type { RoomView } from "../room-state.js";
 import { S } from "../strings.js";
@@ -13,8 +14,9 @@ function useSoundState(): void {
 }
 
 /**
- * The big screen's music control, top right: the note mutes and unmutes everything; the theme button
- * picks lofi, classical, jazz or party. Browsers only allow sound after a click, so the first click or key
+ * The big screen's music control, top right: the note mutes and unmutes everything; the music button
+ * picks a built-in theme (lofi, classical, jazz or party) or a playlist from the music folder, with shuffle
+ * and next song. Browsers only allow sound after a click, so the first click or key
  * press anywhere on the page turns it on.
  */
 export function SoundControl({ onEndGame }: { onEndGame?: (() => void) | null }) {
@@ -29,6 +31,20 @@ export function SoundControl({ onEndGame }: { onEndGame?: (() => void) | null })
     return () => {
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("keydown", unlock);
+    };
+  }, []);
+
+  // The songs in the music folder, as the build listed them (none when the list is missing).
+  useEffect(() => {
+    let live = true;
+    fetch("/music/index.json", { cache: "no-cache" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: unknown) => {
+        if (live) sound.setLibrary(parseLibrary(j));
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
     };
   }, []);
 
@@ -48,6 +64,12 @@ export function SoundControl({ onEndGame }: { onEndGame?: (() => void) | null })
     };
   }, [open]);
 
+  const pick = (choose: () => void): void => {
+    choose();
+    if (!sound.on) sound.setOn(true);
+    setOpen(false);
+  };
+
   return (
     <div className="sound-ctl" ref={menuRef}>
       {sound.waitingForClick ? <span className="sound-hint">{S.sound.clickForSound}</span> : null}
@@ -61,8 +83,8 @@ export function SoundControl({ onEndGame }: { onEndGame?: (() => void) | null })
           onConfirm={onEndGame}
         />
       ) : null}
-      <button type="button" className="sound-theme" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {S.sound.themes[sound.theme]} <span aria-hidden="true">▾</span>
+      <button type="button" className="sound-theme" aria-haspopup="true" aria-expanded={open} title={sound.nowPlaying ?? undefined} onClick={() => setOpen(!open)}>
+        <span className="sound-theme-name">{listName(sound.list) ?? S.sound.themes[sound.theme]}</span> <span aria-hidden="true">▾</span>
       </button>
       <FullscreenButton className="sound-btn fs" />
       <button
@@ -76,27 +98,57 @@ export function SoundControl({ onEndGame }: { onEndGame?: (() => void) | null })
         <Icon name={sound.on ? "music" : "musicOff"} size={26} />
       </button>
       {open ? (
-        <div className="sound-menu" role="radiogroup" aria-label={S.sound.themeLabel}>
-          {THEMES.map((t) => (
-            <button
-              key={t}
-              type="button"
-              role="radio"
-              aria-checked={t === sound.theme}
-              onClick={() => {
-                sound.setTheme(t);
-                if (!sound.on) sound.setOn(true);
-                setOpen(false);
-              }}
-            >
-              {S.sound.themes[t]}
-            </button>
-          ))}
+        <div className="sound-menu">
+          <div role="radiogroup" aria-label={S.sound.themeLabel}>
+            {sound.songs.length ? <p className="sound-menu-head">{S.sound.builtIn}</p> : null}
+            {THEMES.map((t) => (
+              <button key={t} type="button" role="radio" aria-checked={sound.list === null && t === sound.theme} onClick={() => pick(() => sound.setTheme(t))}>
+                {S.sound.themes[t]}
+              </button>
+            ))}
+            {sound.songs.map((g) => (
+              <div key={g.name} className="sound-menu-genre">
+                <p className="sound-menu-head">{g.name}</p>
+                {g.playlists.length > 1 ? (
+                  <button type="button" role="radio" aria-checked={same(sound.list, { genre: g.name, playlist: null })} onClick={() => pick(() => sound.setList({ genre: g.name, playlist: null }))}>
+                    {S.sound.allOf(g.name)}
+                  </button>
+                ) : null}
+                {g.playlists.map((p) => (
+                  <button key={p.name} type="button" role="radio" aria-checked={same(sound.list, { genre: g.name, playlist: p.name })} onClick={() => pick(() => sound.setList({ genre: g.name, playlist: p.name }))}>
+                    {p.name} <span className="sound-menu-count">{p.tracks.length}</span>
+                  </button>
+                ))}
+              </div>
+            ))}
+          </div>
+          {sound.list ? (
+            <div className="sound-menu-player">
+              {sound.nowPlaying ? (
+                <p className="sound-now" aria-live="polite">
+                  {S.sound.nowPlaying(sound.nowPlaying)}
+                </p>
+              ) : null}
+              <div className="sound-menu-row">
+                <button type="button" role="switch" aria-checked={sound.shuffle} className="sound-shuffle" onClick={() => sound.setShuffle(!sound.shuffle)}>
+                  {sound.shuffle ? S.sound.shuffled : S.sound.inOrder}
+                </button>
+                <button type="button" className="sound-next" onClick={() => sound.next()}>
+                  {S.sound.next}
+                </button>
+              </div>
+            </div>
+          ) : sound.songs.length === 0 ? (
+            <p className="sound-menu-tip">{S.sound.addYourOwn}</p>
+          ) : null}
         </div>
       ) : null}
     </div>
   );
 }
+
+const same = (a: ListChoice | null, b: ListChoice): boolean => a !== null && a.genre === b.genre && a.playlist === b.playlist;
+const listName = (l: ListChoice | null): string | null => (l ? (l.playlist ?? S.sound.allOf(l.genre)) : null);
 
 /** Sound effects that follow the room: round starts, the last seconds, each reveal step, unmasks, results. */
 export function useRoomSounds(view: RoomView, serverNow: () => number): void {
