@@ -32,7 +32,7 @@ import { DIAL, DialValueSchema } from "./dial.js";
 import { SHADE, ShadeSquareSchema } from "./shade.js";
 
 /** Bump on any incompatible change. A client on an older version is asked to refresh. */
-export const PROTOCOL_VERSION = 24;
+export const PROTOCOL_VERSION = 25;
 
 const v = z.literal(PROTOCOL_VERSION);
 const msg = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
@@ -83,6 +83,10 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   msg("kick", { player: PlayerIdSchema }),
   msg("leave", {}),
   msg("playAgain", {}),
+  /** The host hands the host crown to another player (the big screen, if one hosts, keeps hosting too). */
+  msg("makeHost", { player: PlayerIdSchema }),
+  /** Mid-game: the host stops the game and takes everyone back to the lobby. */
+  msg("endGame", {}),
   /** Word tiles: saves where this player's tiles sit (sent as they move them, so a refresh or the results show it). */
   msg("tilesGrid", { grid: TilesGridSchema }),
   /** Word tiles: "Peel!" — every tile is in one grid of real words, so everyone draws a tile. With the bunch run out, it wins. */
@@ -773,6 +777,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     players: z.array(PlayerIdSchema),
     done: z.array(PlayerIdSchema),
     mine: z.array(ShadeSquareSchema),
+    /** On the second clue: everyone's picks for the first, out in the open (as the board game leaves its markers), so the cue giver can steer them. */
+    earlier: z.array(z.object({ player: PlayerIdSchema, square: ShadeSquareSchema })),
   }),
   /** Shade Hunt: the target, every pick with what it scored, and what the cue giver scored. */
   msg("shadeReveal", {

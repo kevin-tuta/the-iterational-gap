@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
  *   /ABCD         a player's page for room ABCD (name form, then the lobby and game)
  *   /host         start a room: host on this device, be the big screen, or try a game with bots   (host only)
  *   /screen/ABCD  the big-screen view of room ABCD                                                 (host only)
+ *   /suggestions  the suggestion box: every game idea, feature and bug sent from lobbies           (host only)
  *
  * "Host only" pages sit behind Cloudflare Access (docs/ACCESS.md), which signs people in on a full page load.
  * So reach them with `goToHostOnly`, never `navigate`, from a page that is open to everyone.
@@ -14,6 +15,7 @@ import { useEffect, useState } from "react";
 export type Route =
   | { kind: "home" }
   | { kind: "host" }
+  | { kind: "suggestions" }
   | { kind: "player"; code: string }
   | { kind: "screen"; code: string }
   | { kind: "moved"; to: string }
@@ -27,6 +29,7 @@ export function parseRoute(pathname: string): Route {
   const first = parts[0] ?? "";
   // "HOST" can't be a room code: codes have no vowels.
   if (parts.length === 1 && first === "host") return { kind: "host" };
+  if (parts.length === 1 && first === "suggestions") return { kind: "suggestions" };
   if (parts.length === 2 && first === "screen" && CODE.test(parts[1]!)) return { kind: "screen", code: parts[1]!.toUpperCase() };
   if (!CODE.test(first)) return { kind: "unknown" };
   if (parts.length === 1) return { kind: "player", code: first.toUpperCase() };

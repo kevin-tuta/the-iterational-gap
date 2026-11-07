@@ -92,8 +92,16 @@ pnpm server:dev:lan        # wrangler on http://0.0.0.0:8787 so phones on your W
 Open `http://localhost:8787` on the computer and choose **Use this screen as the big screen**. A page open at
 `localhost` can't give phones a usable QR code, so the big screen asks for the computer's network address (for
 example `192.168.1.20:8787`); type it once and it is remembered. Phones scan the QR code, type a name, and
-appear on the big screen. The big screen is the host: it closes the vote, sets the game's options, starts the game, and paces the
-reveal (Next, or Space / → on its keyboard). Without a big screen, the first player to join hosts.
+appear on the big screen. The big screen hosts: it closes the vote, sets the game's options, starts the game, and paces the
+reveal (Next, or Space / → on its keyboard). The first player to join holds the host crown too, so their phone has the same
+buttons (Next, Start, "Lobby" to end a game early) and nobody has to walk over to the big screen; the big screen can hand the
+crown to another player (the crown button on their tile). Without a big screen, the crown holder hosts alone.
+
+### Suggestion box
+
+In the lobby, under the game vote, players can send a game idea, a feature request or a bug. They are kept for good, across
+rooms, in their own Durable Object (`apps/server/src/suggestions-do.ts`). The owner reads and deletes them at `/suggestions`
+(host only, like `/host`).
 
 Note: this snapshot was built and verified in an environment without npm registry access, so
 there is no `pnpm-lock.yaml` yet; `pnpm install` creates it. Tests were run with Bun's

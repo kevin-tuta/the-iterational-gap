@@ -140,6 +140,10 @@ export const S = {
     leaveConfirm: "Tap again to leave",
     remove: "Remove",
     removeConfirm: "Remove?",
+    makeHost: "Make host",
+    makeHostConfirm: "Make host?",
+    makeHostLabel: (name: string) => `Make ${name} the host: their phone gets the host's buttons`,
+    makeHostConfirmLabel: (name: string) => `Tap again to make ${name} the host`,
     removeLabel: (name: string) => `Remove ${name} from the room`,
     removeConfirmLabel: (name: string) => `Tap again to remove ${name}`,
     emptyRoster: "Nobody here yet",
@@ -440,9 +444,13 @@ export const S = {
     fixAddressReset: "Use the current address",
     connecting: "Connecting to the room…",
     rejoin: "Join or rejoin",
-    youHost: "This screen is the host. Close the vote when everyone's in.",
-    youHostNeedMore: (n: number) => `This screen is the host. ${plural(n, "more player", "more players")} needed (or add a bot).`,
+    youHost: (phone: string | null) => `This screen hosts${phone ? `, and so does ${phone}'s phone` : ""}. Close the vote when everyone's in.`,
+    youHostNeedMore: (phone: string | null, n: number) => `This screen hosts${phone ? `, and so does ${phone}'s phone` : ""}. ${plural(n, "more player", "more players")} needed (or add a bot).`,
     start: "Next: game options",
+    endGame: "Lobby",
+    endGameConfirm: "End game?",
+    endGameLabel: "End this game and go back to the lobby",
+    endGameConfirmLabel: "Tap again to end the game for everyone",
   },
 
   inGame: {
@@ -842,6 +850,7 @@ export const S = {
     pickThis: (name: string) => `Pick ${name}`,
     pickNone: "Tap a colour",
     picked: "Your pick is in",
+    earlierPicks: "The dots are everyone's picks for the first clue",
     bigClue: (name: string, stage: number) => (stage === 1 ? `${name} is thinking of a clue` : `${name} is thinking of a second clue`),
     revealTitle: (name: string) => `It was ${name}`,
     noClue: "No clue was given",
@@ -1244,6 +1253,38 @@ export const S = {
   fullscreen: {
     enter: "Full screen",
     exit: "Leave full screen",
+  },
+
+  suggest: {
+    open: "💡 Suggest a game, feature or fix",
+    title: "Suggestion box",
+    body: "Got an idea for a game, a feature you'd like, or spotted a bug? It goes straight to whoever runs this game.",
+    kindLabel: "What kind of suggestion",
+    kinds: { game: "Game idea", feature: "Feature", bug: "Bug" } as const,
+    placeholder: {
+      game: "A game you'd like to play here, and how it goes…",
+      feature: "Something that would make the games better…",
+      bug: "What went wrong, and in which game…",
+    } as const,
+    send: "Send",
+    sending: "Sending…",
+    thanks: "Thanks! It's in the box. Send another if you like.",
+    rateLimited: "That's a lot of suggestions: try again in a minute.",
+    failed: "Couldn't send that. Check your connection and try again.",
+    pageTitle: "Suggestions",
+    refresh: "Refresh",
+    all: "All",
+    loading: "Loading…",
+    loadFailed: "Couldn't load the suggestions.",
+    empty: "Nothing here yet.",
+    remove: "Delete",
+    removeConfirm: "Delete?",
+    seeAll: "Read suggestions",
+  },
+
+  flash: {
+    wrote: "handed in",
+    voted: "voted",
   },
 
   sound: {

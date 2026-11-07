@@ -1,0 +1,91 @@
+# Tile Towns — agreed design
+
+A tile-laying game in the style of Carcassonne, with its own name and art. Agreed on 2026-11-07, not built yet.
+
+## Players and pieces
+
+- 2–5 players, each with 7 followers and 1 abbot in their own colour.
+- Testing bots: they take the placement that scores the most right away and put a follower down when it pays.
+
+## Tiles
+
+- The standard 72 base tiles (24 kinds; see the counts below). Always all 72, no short game.
+- The river, on by default (the host can turn it off): 12 tiles. The spring starts the game in place of the
+  start tile, the river tiles are drawn first in order of play, and the lake ends it. Then the 72 are shuffled in.
+- With the river off, the game starts from the start tile (one of the 4 "city edge, straight road" tiles).
+- A tile that fits nowhere is shown to everyone, put away, and the player draws again.
+
+| Kind | Count | Tile |
+| --- | --- | --- |
+| A | 2 | Monastery with a road |
+| B | 4 | Monastery |
+| C | 1 | City on all four sides, pennant |
+| D | 4 | City edge, straight road (one is the start tile) |
+| E | 5 | City edge (1 with a garden) |
+| F | 2 | City across the tile, pennant |
+| G | 1 | City across the tile |
+| H | 3 | Two city edges, opposite (1 with a garden) |
+| I | 2 | Two city edges, adjacent |
+| J | 3 | City edge, road bending right |
+| K | 3 | City edge, road bending left |
+| L | 3 | City edge, three roads |
+| M | 2 | City corner, pennant |
+| N | 3 | City corner (1 with a garden) |
+| O | 2 | City corner, pennant, road bend |
+| P | 3 | City corner, road bend |
+| Q | 1 | Three-sided city, pennant |
+| R | 3 | Three-sided city |
+| S | 2 | Three-sided city, pennant, road |
+| T | 1 | Three-sided city, road |
+| U | 8 | Straight road (2 with a garden) |
+| V | 9 | Road bend (2 with a garden) |
+| W | 4 | Three roads |
+| X | 1 | Crossroads |
+
+River (our own mix, close to the official one): spring, 2 straight, 2 bends, a bridge, a bend with a road, a city
+on both banks, a bend with a city corner, a monastery with a road, a city with a road, and the lake.
+
+Gardens: placed on 7 field tiles as above (our proposal; the newer edition has gardens, but we couldn't confirm
+which tiles).
+
+## A turn
+
+1. The player's phone shows the drawn tile. They rotate it; every spot where it fits is outlined.
+2. They tap a spot, then may place one follower on a road, city, monastery or field on that tile, or the abbot
+   on a monastery or garden, or skip.
+3. Finished features score at once (with an event banner) and their followers go home.
+
+No turn timer.
+
+## Scoring
+
+- Road, finished: 1 point a tile. City, finished: 2 a tile and 2 a pennant. Monastery or garden, finished:
+  9 (its own tile and the 8 around it).
+- Shared features score for whoever has the most followers there; a tie scores for everyone tied.
+- The abbot can't go on roads, cities or fields. Instead of placing a tile's follower, a player may take their
+  abbot back and score its monastery or garden as it stands (1 point for its tile plus 1 for each tile around it).
+- End of game: unfinished roads 1 a tile, cities 1 a tile and 1 a pennant, monasteries and gardens 1 for
+  themselves and 1 for each tile around them.
+- Farmers (always on): each field scores 3 points for every finished city it touches, for whoever has the most
+  farmers in it.
+
+## Screens
+
+- Big screen: the whole map, zoomed to fit as it grows, the last tile highlighted, scores, followers left and the
+  total tiles left (no breakdown by kind, as in the board game).
+- Phones: on your turn your tile, rotation and the map around the legal spots; otherwise whose turn it is and a mini
+  map.
+- Rule book: the full tile list with counts, like the other games' rule books.
+
+## Art themes
+
+Tiles are data (what's on each edge, pennants, monastery, garden, river, which parts connect); the rules only read
+that data. A theme is a separate drawing module with one function per feature: field, city (fill and walls), road,
+river, spring, lake, monastery, garden, pennant and crossroads. Walls are drawn only where a city meets a field,
+never along a tile edge where the city carries on. The host picks the theme in the game options.
+
+- Classic (the default): flat, bold shapes; easiest to read across a room.
+- Children's scribbles: crayon on cream paper, wobbly outlines, colouring over the lines.
+- Da Vinci sketchbook: brown ink on parchment, cross-hatched cities, ink-stroke grass.
+
+Followers and the abbot change with the theme too; each player keeps their colour.

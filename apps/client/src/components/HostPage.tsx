@@ -76,6 +76,10 @@ export function HostPage() {
           </div>
         </section>
 
+        <button type="button" className="btn ghost" onClick={() => navigate("/suggestions")}>
+          💡 {S.suggest.seeAll}
+        </button>
+
         <button type="button" className="btn ghost" onClick={() => navigate("/")}>
           {S.home.hostBack}
         </button>

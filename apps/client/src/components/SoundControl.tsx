@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { createContext, useEffect, useRef, useState } from "react";
 import { sound, THEMES } from "../audio/sound.js";
 import type { RoomView } from "../room-state.js";
 import { S } from "../strings.js";
+import { ConfirmButton } from "./ConfirmButton.js";
 import { FullscreenButton } from "./FullscreenButton.js";
 import { Icon } from "./Icon.js";
 
@@ -16,7 +17,7 @@ function useSoundState(): void {
  * picks lofi, classical, jazz or party. Browsers only allow sound after a click, so the first click or key
  * press anywhere on the page turns it on.
  */
-export function SoundControl() {
+export function SoundControl({ onEndGame }: { onEndGame?: (() => void) | null }) {
   useSoundState();
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -50,6 +51,16 @@ export function SoundControl() {
   return (
     <div className="sound-ctl" ref={menuRef}>
       {sound.waitingForClick ? <span className="sound-hint">{S.sound.clickForSound}</span> : null}
+      {onEndGame ? (
+        <ConfirmButton
+          className="sound-theme end-game"
+          label={<><Icon name="leave" size={18} /> {S.screen.endGame}</>}
+          armedLabel={S.screen.endGameConfirm}
+          ariaLabel={S.screen.endGameLabel}
+          armedAriaLabel={S.screen.endGameConfirmLabel}
+          onConfirm={onEndGame}
+        />
+      ) : null}
       <button type="button" className="sound-theme" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(!open)}>
         {S.sound.themes[sound.theme]} <span aria-hidden="true">▾</span>
       </button>
@@ -124,21 +135,21 @@ export function useRoomSounds(view: RoomView, serverNow: () => number): void {
     sound.duck(view.phase === "reveal" || view.phase === "unmask");
   }, [view]);
   useImposterSounds(view, serverNow, true, false);
+  // The room's own timer ticks even while no countdown is on screen; every on-screen countdown ticks too (see Countdown).
+  useCountdownTicks(view.deadline, serverNow, { on: true, always: false });
+}
 
-  // Ticks for the last five seconds of a round.
+/** Whether countdowns on this page tick: the big screen's do (with its mute switch); a phone's only when there is no big screen. */
+export const TimerSounds = createContext<{ on: boolean; always: boolean }>({ on: false, always: false });
+
+/** Ticks for the last ten seconds before a server-time deadline. */
+export function useCountdownTicks(deadline: number | null, serverNow: () => number, mode: { on: boolean; always: boolean }): void {
+  const { on, always } = mode;
   useEffect(() => {
-    if (view.deadline === null || !["prompts", "draw", "guess", "favourite"].includes(view.phase)) return;
-    const deadline = view.deadline;
-    let last = -1;
-    const t = setInterval(() => {
-      const sec = Math.ceil((deadline - serverNow()) / 1000);
-      if (sec >= 1 && sec <= 5 && sec !== last) {
-        last = sec;
-        sound.play("tick");
-      }
-    }, 100);
+    if (!on || deadline === null) return;
+    const t = setInterval(() => sound.countdown(deadline, deadline - serverNow(), always), 50);
     return () => clearInterval(t);
-  }, [view.deadline, view.phase, serverNow]);
+  }, [on, always, deadline, serverNow]);
 }
 
 /**
@@ -147,25 +158,11 @@ export function useRoomSounds(view: RoomView, serverNow: () => number): void {
  */
 function useImposterSounds(view: RoomView, serverNow: () => number, enabled: boolean, always: boolean): void {
   const deadline = view.phase === "imposterRound" ? (view.imposter?.round?.deadline ?? null) : null;
-  // The last tick played, kept across a countdown that is shortened so the same moment never ticks twice.
-  const last = useRef("");
-  useEffect(() => {
-    if (!enabled || deadline === null) return;
-    const t = setInterval(() => {
-      const left = deadline - serverNow();
-      if (left <= 0 || left > 10_000) return;
-      const slot = left <= 3000 ? `h${Math.ceil(left / 500)}` : `s${Math.ceil(left / 1000)}`;
-      if (slot === last.current) return;
-      last.current = slot;
-      sound.play("tick", always);
-    }, 50);
-    return () => clearInterval(t);
-  }, [enabled, always, deadline, serverNow]);
+  useCountdownTicks(deadline, serverNow, { on: enabled, always });
 
   const phase = useRef(view.phase);
   useEffect(() => {
     if (enabled && phase.current === "imposterRound" && view.phase === "imposterResult") sound.play("bell", always);
-    if (view.phase !== "imposterRound") last.current = "";
     phase.current = view.phase;
   }, [enabled, always, view.phase]);
 }

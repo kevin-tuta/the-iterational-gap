@@ -6,6 +6,7 @@ import { Home } from "./components/Home.js";
 import { HostGate } from "./components/HostGate.js";
 import { HostPage } from "./components/HostPage.js";
 import { PlayerPage } from "./components/PlayerPage.js";
+import { SuggestionsPage } from "./components/Suggestions.js";
 import { Message, goHome } from "./components/Screens.js";
 
 export function App() {
@@ -26,6 +27,12 @@ export function App() {
       return (
         <HostGate>
           <HostPage />
+        </HostGate>
+      );
+    case "suggestions":
+      return (
+        <HostGate>
+          <SuggestionsPage />
         </HostGate>
       );
     case "player":

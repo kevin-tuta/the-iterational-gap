@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type CSSProperties, type FormEvent } from "react";
 import { THINGS, type PlayerId, type ScoreLine, type ThingsEvent } from "@dtg/protocol";
 import { hostOf, isHost, playerName, screenHosts, type RoomView } from "../room-state.js";
 import { S } from "../strings.js";
@@ -6,6 +6,7 @@ import type { UseRoom } from "../use-room.js";
 import { Avatar } from "./Avatar.js";
 import { ConfirmButton } from "./ConfirmButton.js";
 import { Countdown, GameHeader, Progress } from "./GameBits.js";
+import { ArrivalPops, EventFlash, type FlashTone } from "./BigFlash.js";
 import { Icon } from "./Icon.js";
 import { RuleBookButton } from "./RuleBook.js";
 
@@ -46,6 +47,8 @@ function eventLine(view: RoomView, b: Board): string | null {
   if (e.kind === "wrong") return S.things.events.wrong(by, playerName(view, e.player), text);
   return e.kind === "timeout" ? S.things.events.timeout(by) : S.things.events.left(by);
 }
+
+const thingsTone = (e: ThingsEvent | null): FlashTone => (e?.kind === "right" ? "good" : e?.kind === "wrong" ? "bad" : "info");
 
 const headline = (view: RoomView, b: Board): string => (b.turn === null ? S.games.names.things : b.turn === view.you ? S.things.yourTurn : S.things.turnOf(playerName(view, b.turn)));
 
@@ -202,8 +205,8 @@ function RevealBody({ view, res, big }: { view: RoomView; res: Reveal; big?: boo
     <div className={`results imp-results${big ? " big" : ""}`}>
       <section>
         <ul className={`bl-reveal${big ? " big" : ""}`}>
-          {res.answers.map((a) => (
-            <li key={a.id} className={`bl-revealed${a.author === res.survivor ? " real" : ""}`}>
+          {res.answers.map((a, i) => (
+            <li key={a.id} className={`bl-revealed${a.author === res.survivor ? " real" : ""}`} style={{ "--i": i } as CSSProperties}>
               <span className="lbl">{S.things.wroteBy(playerName(view, a.author))}</span>
               <span className="bl-text">{a.text}</span>
               <span className="muted small">{a.by !== null ? S.things.matchedBy(playerName(view, a.by)) : S.things.neverMatched}</span>
@@ -303,6 +306,7 @@ export function BigThingsWrite({ view, serverNow }: { view: RoomView; serverNow:
       <h1 className="big-title th-big-prompt">{r.prompt}…</h1>
       <p className="big-status muted">{S.things.bigWriteHint}</p>
       <Progress done={r.done.length} total={r.players.length} big />
+      <ArrivalPops view={view} ids={r.done} verb={S.flash.wrote} />
     </main>
   );
 }
@@ -322,9 +326,10 @@ export function BigThingsGuess({ view, serverNow }: { view: RoomView; serverNow:
         {headline(view, b)}
         {eventLine(view, b) ? ` · ${eventLine(view, b)}` : ""}
       </p>
+      <EventFlash id={b.last?.id ?? null} text={eventLine(view, b)} tone={thingsTone(b.last)} />
       <ul className="bl-options big">
         {b.answers.map((a) => (
-          <li key={a.id} className={`bl-option${a.author !== null ? " mine" : ""}`}>
+          <li key={a.id} className={`bl-option${a.author !== null ? " mine" : ""}${a.author !== null && b.last?.kind === "right" && b.last.answer === a.id ? " just-matched" : ""}`}>
             <span className="grow bl-text">{a.text}</span>
             {a.author !== null ? (
               <span className="tag">

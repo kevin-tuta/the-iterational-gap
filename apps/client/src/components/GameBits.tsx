@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { EMOJI, EMOJI_GLYPHS, isAnimated, LIMITS, type Emoji, type PlayerId, type StoryStep } from "@dtg/protocol";
 import { timerRingSvg } from "@dtg/ui";
 import { clock, useTimeLeft } from "../game-hooks.js";
@@ -6,10 +6,12 @@ import type { EmojiBurst } from "../room-state.js";
 import { S } from "../strings.js";
 import { DrawingCanvas } from "./DrawingCanvas.js";
 import { FullscreenButton } from "./FullscreenButton.js";
+import { TimerSounds, useCountdownTicks } from "./SoundControl.js";
 
 /** The countdown ring from the mockups, with the time in the middle. Turns red for the last ten seconds. */
 export function Countdown({ deadline, totalMs, serverNow, size = 52 }: { deadline: number | null; totalMs: number; serverNow: () => number; size?: number }) {
   const left = useTimeLeft(deadline, serverNow);
+  useCountdownTicks(deadline, serverNow, useContext(TimerSounds));
   if (left === null) return null;
   const sec = Math.ceil(left / 1000);
   return (

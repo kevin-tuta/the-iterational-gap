@@ -6,6 +6,7 @@ import type { UseRoom } from "../use-room.js";
 import { Avatar } from "./Avatar.js";
 import { ConfirmButton } from "./ConfirmButton.js";
 import { Countdown, GameHeader } from "./GameBits.js";
+import { EventFlash, type FlashTone } from "./BigFlash.js";
 import { Icon } from "./Icon.js";
 import { RuleBookButton } from "./RuleBook.js";
 
@@ -154,6 +155,12 @@ function eventLine(view: RoomView, b: Board): string | null {
   if (e.kind === "guess") return S.codes.events.guess(playerName(view, e.by), wordAt(b, e.card), e.result ? S.codes.kinds[e.result] : "");
   return e.kind === "pass" ? S.codes.events.pass(team) : S.codes.events.timeout(team);
 }
+
+const codesTone = (b: Board): FlashTone => {
+  const e = b.last;
+  if (e?.kind !== "guess") return "info";
+  return e.result === e.team ? "good" : "bad";
+};
 
 /** Whose turn it is and what they are doing, as the headline. */
 function statusLine(view: RoomView, b: Board): string {
@@ -361,6 +368,7 @@ export function BigCodes({ view, serverNow, onPlayAgain }: { view: RoomView; ser
           </p>
         ) : null}
       </div>
+      <EventFlash id={b.last && b.last.kind !== "clue" ? b.last.id : null} text={eventLine(view, b)} tone={codesTone(b)} />
       <Grid b={b} withKey={false} onPick={null} big />
       <p className="big-status muted cn-big-event" role="status">
         {b.last?.kind === "clue" ? "" : (eventLine(view, b) ?? "")}

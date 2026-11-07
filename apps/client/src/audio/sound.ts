@@ -7,7 +7,7 @@
 
 export const THEMES = ["lofi", "classical", "jazz", "party"] as const;
 export type Theme = (typeof THEMES)[number];
-export type Sfx = "roundStart" | "tick" | "step" | "drawing" | "unmask" | "match" | "results" | "bell";
+export type Sfx = "roundStart" | "tick" | "tock" | "tickUrgent" | "pop" | "buzz" | "step" | "drawing" | "unmask" | "match" | "results" | "bell";
 
 interface Prefs {
   on: boolean;
@@ -369,6 +369,22 @@ export class SoundSystem {
     if (this.ctx && this.musicBus) this.musicBus.gain.setTargetAtTime(on ? 0.28 : 0.55, this.ctx.currentTime, 0.4);
   }
 
+  /**
+   * A countdown's ticks: once a second for the last ten seconds, twice a second for the last three. Every
+   * timer on the page may call this as often as it likes; each moment of each deadline ticks once.
+   */
+  countdown(deadline: number, left: number, always = false): void {
+    if (left <= 0 || left > 10_000) return;
+    const urgent = left <= 3000;
+    const n = urgent ? Math.ceil(left / 500) : Math.ceil(left / 1000);
+    const slot = `${deadline}:${urgent ? "h" : "s"}${n}`;
+    if (this.ticked.has(slot)) return;
+    if (this.ticked.size > 200) this.ticked.clear();
+    this.ticked.add(slot);
+    this.play(urgent ? "tickUrgent" : n % 2 === 0 ? "tick" : "tock", always);
+  }
+  private ticked = new Set<string>();
+
   /** `always` plays whatever the mute switch says: for phones, which have no sound control of their own. */
   play(sfx: Sfx, always = false): void {
     const s = this.sfxSynth;
@@ -380,8 +396,26 @@ export class SoundSystem {
         bell(72, t);
         bell(79, t + 0.12);
         break;
+      // A clock: "tick" and "tock" take turns over the last ten seconds, then a sharper, louder tick for the last three.
       case "tick":
-        s.note(midi(96), t, 0.03, { type: "square", gain: 0.05, attack: 0.001, decay: 0.05, filter: 4000 });
+        s.noise(t, 0.03, 0.22, 3800);
+        s.note(midi(88), t, 0.04, { type: "triangle", gain: 0.2, attack: 0.001, decay: 0.06 });
+        break;
+      case "tock":
+        s.noise(t, 0.03, 0.2, 2200);
+        s.note(midi(81), t, 0.05, { type: "triangle", gain: 0.2, attack: 0.001, decay: 0.07 });
+        break;
+      case "tickUrgent":
+        s.noise(t, 0.035, 0.3, 4200);
+        s.note(midi(93), t, 0.06, { type: "square", gain: 0.12, attack: 0.001, decay: 0.08, filter: 5000 });
+        break;
+      case "pop":
+        s.note(midi(79), t, 0.06, { type: "sine", gain: 0.16, attack: 0.002, decay: 0.12 });
+        s.note(midi(86), t + 0.05, 0.08, { type: "sine", gain: 0.14, attack: 0.002, decay: 0.15 });
+        break;
+      case "buzz":
+        s.note(midi(43), t, 0.32, { type: "sawtooth", gain: 0.1, attack: 0.005, decay: 0.35, filter: 900 });
+        s.note(midi(42), t, 0.32, { type: "square", gain: 0.06, attack: 0.005, decay: 0.35, filter: 700 });
         break;
       case "step":
         s.noise(t, 0.25, 0.08, 1200);

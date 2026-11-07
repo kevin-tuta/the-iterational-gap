@@ -462,15 +462,39 @@ describe("the big screen hosts", () => {
     return { h, conns };
   }
 
-  it("a screen that joins first hosts; phones don't", () => {
+  it("a screen that joins first hosts, beside the first phone, which holds the crown; other phones don't host", () => {
     const { h } = withScreen();
     const welcome = h.last("tv", "welcome")!;
     expect(welcome.screen).toBeTruthy();
     expect(h.state.hostScreen).toBe(welcome.screen);
-    expect(h.state.hostId).toBeNull();
+    expect(h.state.hostId).toBe(h.ids.get("c0"));
     expect(h.last("c0", "roomUpdate")!.hostScreen).toBe(welcome.screen);
-    h.start("c0");
+    h.send("c1", { type: "startGame" });
+    expect(h.last("c1", "error")!.code).toBe("notHost");
+  });
+
+  it("the host's phone moves things on too, and the crown can be handed on", () => {
+    const { h } = withScreen();
+    h.send("tv", { type: "makeHost", player: h.ids.get("c1")! });
+    expect(h.state.hostId).toBe(h.ids.get("c1"));
+    h.send("c1", { type: "updateSettings", settings: { generations: 1 } });
+    expect(h.state.settings.generations).toBe(1);
+    h.send("c0", { type: "makeHost", player: h.ids.get("c0")! });
     expect(h.last("c0", "error")!.code).toBe("notHost");
+  });
+
+  it("the host ends a game mid-way and everyone is back in the lobby", () => {
+    const { h } = withScreen();
+    h.send("tv", { type: "endGame" });
+    expect(h.last("tv", "error")!.code).toBe("wrongPhase");
+    h.start("tv");
+    expect(h.state.phase).toBe("prompts");
+    h.send("c2", { type: "endGame" });
+    expect(h.last("c2", "error")!.code).toBe("notHost");
+    h.send("c0", { type: "endGame" });
+    expect(h.state.phase).toBe("lobby");
+    expect(h.state.game).toBeNull();
+    expect(h.state.gameId).toBeNull();
   });
 
   it("the screen changes settings, adds bots, removes players and starts", () => {
@@ -485,12 +509,12 @@ describe("the big screen hosts", () => {
     expect(h.state.phase).toBe("prompts");
   });
 
-  it("a screen that joins later takes the host role from a phone", () => {
+  it("a screen that joins later hosts beside the phone that hosted", () => {
     const { h } = lobbyWith(3, 32);
     expect(h.state.hostId).toBe(h.ids.get("c0"));
     h.send("tv", { type: "join", role: "display" });
     expect(h.state.hostScreen).toBe(h.last("tv", "welcome")!.screen);
-    expect(h.state.hostId).toBeNull();
+    expect(h.state.hostId).toBe(h.ids.get("c0"));
   });
 
   it("paces the reveal: its story messages say it may advance", () => {

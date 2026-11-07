@@ -96,6 +96,10 @@ export interface RoomActions {
   serverNow(): number;
   kick(player: PlayerId): void;
   playAgain(): void;
+  /** The host hands the host crown to another player. */
+  makeHost(player: PlayerId): void;
+  /** Mid-game: the host stops the game and takes everyone back to the lobby. */
+  endGame(): void;
   /** Tells the room this player is leaving for good and forgets the seat. */
   leave(): void;
   dismissNotice(): void;
@@ -278,6 +282,8 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
   const serverNow = useCallback(() => connRef.current?.clock.serverNow() ?? Date.now(), []);
   const kick = useCallback((player: PlayerId) => void send({ type: "kick", player }), [send]);
   const playAgain = useCallback(() => void send({ type: "playAgain" }), [send]);
+  const makeHost = useCallback((player: PlayerId) => void send({ type: "makeHost", player }), [send]);
+  const endGame = useCallback(() => void send({ type: "endGame" }), [send]);
   const dismissNotice = useCallback(() => dispatch({ type: "dismissNotice" }), []);
   const leave = useCallback(() => {
     const conn = connRef.current;
@@ -358,6 +364,8 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
     serverNow,
     kick,
     playAgain,
+    makeHost,
+    endGame,
     leave,
     dismissNotice,
   };
