@@ -22,7 +22,8 @@ music/
 - Files: mp3, m4a, aac, ogg, opus, wav, flac or webm, under 25 MB each (mp3 or m4a works in every browser).
 - Names starting with "." or "_" are skipped.
 
-The build copies them into the app: run `pnpm client:build`, then refresh the big screen. With `pnpm client:dev`
+The build copies them into the app: double-click `rebuild.command` in this folder (or run `pnpm client:build`),
+then refresh the big screen. `./music/rebuild.command --deploy` also uploads them to the server. With `pnpm client:dev`
 running, new songs appear on the next refresh.
 
 The songs themselves are not stored in git (see .gitignore): they are big, and their licences are yours to check.

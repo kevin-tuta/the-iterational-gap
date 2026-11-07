@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
-import type { ClientMessageBody, CodesTeam, ShadeSquare, Drawing, Emoji, GameId, ModeKey, ModeValue, PlayerId, Reaction, Settings, StepId, TileCell, TownsMove } from "@dtg/protocol";
+import type { ClientMessageBody, CodesTeam, ShadeSquare, Drawing, Emoji, GameId, ModeKey, ModeValue, PlayerId, Reaction, Settings, StepId, TileCell, TownsKind, TownsMove } from "@dtg/protocol";
 import { lookupRoom, roomSocketUrl } from "./api.js";
 import { RoomConnection } from "./net/connection.js";
 import { initialView, roomReducer, type RoomView } from "./room-state.js";
@@ -58,7 +58,7 @@ export interface RoomActions {
   /** Hex Harvest: every move, sent as is (the server checks it). */
   harvest(m: HarvestMessage): void;
   /** Tile Towns: lay the drawn tile, turned, with what to do with a piece. */
-  townsPlace(turn: number, x: number, y: number, rot: number, move: TownsMove): void;
+  townsPlace(turn: number, x: number, y: number, rot: number, move: TownsMove, kind?: TownsKind): void;
   /** Who Wrote That?: send an answer, match an answer to a player, move on to the next prompt. */
   thingsAnswer(text: string): void;
   thingsGuess(answer: number, player: PlayerId): void;
@@ -245,7 +245,7 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
   const shadePick = useCallback((round: number, stage: number, square: ShadeSquare) => void send({ type: "shadePick", round, stage, square }), [send]);
   const shadeNext = useCallback(() => void send({ type: "shadeNext" }), [send]);
   const harvest = useCallback((m: HarvestMessage) => void send(m), [send]);
-  const townsPlace = useCallback((turn: number, x: number, y: number, rot: number, move: TownsMove) => void send({ type: "townsPlace", turn, x, y, rot, move }), [send]);
+  const townsPlace = useCallback((turn: number, x: number, y: number, rot: number, move: TownsMove, kind?: TownsKind) => void send({ type: "townsPlace", turn, x, y, rot, move, ...(kind ? { kind } : {}) }), [send]);
   const thingsAnswer = useCallback((text: string) => void send({ type: "thingsAnswer", text }), [send]);
   const thingsGuess = useCallback((answer: number, player: PlayerId) => void send({ type: "thingsGuess", answer, player }), [send]);
   const thingsNext = useCallback(() => void send({ type: "thingsNext" }), [send]);

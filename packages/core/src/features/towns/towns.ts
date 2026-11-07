@@ -1,5 +1,5 @@
-import { DEFAULT_SETTINGS, TOWNS, TOWNS_BASE, TOWNS_RIVER, townsTile, type PlayerId, type ScoreLine, type ServerMessageBody, type TownsFeature, type TownsKind, type TownsScore } from "@dtg/protocol";
-import { endScores, handOf, layTile, townsOptions, type TownsMap } from "../../lib/towns/rules.js";
+import { DEFAULT_SETTINGS, TOWNS, TOWNS_BASE, TOWNS_RIVER, townsFollowers, townsTile, type PlayerId, type ScoreLine, type ServerMessageBody, type TownsFeature, type TownsKind, type TownsOption, type TownsScore } from "@dtg/protocol";
+import { Grid, MapIndex, endScores, fitsAnywhere, handOf, layTile, townsOptions, type TownsMap } from "../../lib/towns/rules.js";
 import type { Ctx, Feature } from "../../shared/context.js";
 import { shuffle } from "../../shared/rng.js";
 import type { TownsState } from "../../shared/types.js";
@@ -11,6 +11,10 @@ import { playingPlayers, setPhase } from "../../shared/view.js";
  * take the abbot back. Finished roads, cities, monasteries and gardens score at once and their pieces go
  * home. When the tiles run out, what is left on the map scores, fields included. A tile that fits nowhere is
  * shown, put away, and another drawn. There is no clock.
+ *
+ * The host can play with more sets of the base tiles (followers grow with them, more slowly), and with hands:
+ * once the river is laid each player holds a few tiles, plays one a turn and draws back up. A held tile that
+ * fits nowhere is swapped at the start of its owner's turn. When the pile is empty the hands are played out.
  */
 export const towns: Feature = {
   name: "towns",
@@ -18,18 +22,25 @@ export const towns: Feature = {
     townsPlace(ctx, from, msg) {
       const s = ctx.state;
       const g = s.towns;
-      if (!g || s.phase !== "townsTurn" || !g.tile || msg.turn !== g.turn) return ctx.error(from.conn, "wrongPhase", "It isn't time to lay a tile");
+      if (!g || s.phase !== "townsTurn" || !ready(g) || msg.turn !== g.turn) return ctx.error(from.conn, "wrongPhase", "It isn't time to lay a tile");
       const player = from.player?.id;
       if (player !== current(g)) return ctx.error(from.conn, "notAllowed", "It isn't your turn");
+      const held = g.hands ? g.hands[player] ?? [] : null;
+      const kind = held ? msg.kind : g.tile;
+      if (!kind || (held && !held.includes(kind))) return ctx.error(from.conn, "badMessage", "That tile isn't in your hand");
       const map = mapOf(g);
-      const hand = handOf(map, player);
-      const option = townsOptions(map, g.tile, hand).find((o) => o.x === msg.x && o.y === msg.y && o.rot === msg.rot);
+      const hand = handOf(map, player, followersOf(g));
+      const option = townsOptions(map, kind, hand).find((o) => o.x === msg.x && o.y === msg.y && o.rot === msg.rot);
       if (!option) return ctx.error(from.conn, "badMessage", "The tile doesn't fit there");
       const m = msg.move;
       if (m.kind === "follower" && !option.follower.includes(m.seg)) return ctx.error(from.conn, "badMessage", "A follower can't go there");
       if (m.kind === "abbot" && !option.abbot.includes(m.seg)) return ctx.error(from.conn, "badMessage", "The abbot can't go there");
       if (m.kind === "recall" && hand.abbot) return ctx.error(from.conn, "badMessage", "Your abbot isn't on the map");
-      const scores = layTile(map, player, { x: msg.x, y: msg.y, kind: g.tile, rot: msg.rot }, m);
+      const scores = layTile(map, player, { x: msg.x, y: msg.y, kind, rot: msg.rot }, m);
+      if (held) {
+        held.splice(held.indexOf(kind), 1);
+        if (g.stack.length > 0) held.push(g.stack.shift()!);
+      }
       g.tiles = map.tiles;
       g.pieces = map.pieces;
       g.bend = map.bend;
@@ -46,7 +57,9 @@ export const towns: Feature = {
       if (e.game !== "towns") return;
       const st = { ...DEFAULT_SETTINGS, ...ctx.state.settings };
       const order = shuffle(playingPlayers(ctx.state).map((p) => p.id), ctx.rng);
-      const base = TOWNS_BASE.flatMap((k) => Array.from({ length: townsTile(k).count }, () => k));
+      const one = TOWNS_BASE.flatMap((k) => Array.from({ length: townsTile(k).count }, () => k));
+      const scale = (TOWNS.scales as readonly number[]).includes(st.townsScale) ? st.townsScale : 1;
+      const base = Array.from({ length: scale }, () => one).flat();
       let first: TownsKind;
       let stack: TownsKind[];
       if (st.townsRiver) {
@@ -65,6 +78,9 @@ export const towns: Feature = {
         turn: 0,
         stack,
         tile: null,
+        followers: townsFollowers(scale),
+        handMode: st.townsHand,
+        hands: null,
         tiles: [{ x: 0, y: 0, kind: first, rot: 0 }],
         pieces: [],
         bend: null,
@@ -101,9 +117,16 @@ export const towns: Feature = {
       // A player who leaves takes their pieces with them; the turn passes on if it was theirs.
       g.order.splice(at, 1);
       g.pieces = g.pieces.filter((p) => p.player !== e.player);
+      // Their tiles go back under the pile.
+      if (g.hands) {
+        g.stack.push(...(g.hands[e.player] ?? []));
+        delete g.hands[e.player];
+      }
       if (at < g.seat) g.seat--;
       if (g.order.length < TOWNS.minPlayers) return finish(ctx, g);
       g.seat %= g.order.length;
+      // Playing from hands, the next player's hand is checked for tiles that fit nowhere.
+      if (g.hands && at === g.seat) return nextTurn(ctx, g, null, []);
       sendState(ctx);
     },
 
@@ -117,6 +140,11 @@ const emptyTally = (): Record<TownsFeature, number> => ({ road: 0, city: 0, mona
 
 const current = (g: TownsState): PlayerId => g.order[g.seat]!;
 
+/** Whether the player whose turn it is has a tile to lay: the one drawn, or a hand. */
+const ready = (g: TownsState): boolean => g.tile !== null || (g.hands != null && (g.hands[current(g)]?.length ?? 0) > 0);
+/** Followers each player has (rooms saved before the setting had the base game's). */
+const followersOf = (g: TownsState): number => g.followers ?? TOWNS.followers;
+
 const mapOf = (g: TownsState): TownsMap => ({ tiles: g.tiles, pieces: g.pieces, bend: g.bend });
 
 /** Adds what scored to the scores (everyone tied for the most pieces scores in full). */
@@ -128,26 +156,55 @@ function award(g: TownsState, scores: readonly TownsScore[]): void {
     }
 }
 
-/** Draws the next player's tile, putting away any that fit nowhere; with none left the game ends. */
+/**
+ * Gets the next turn ready. Drawing one at a time: draws the player's tile, putting away any that fit nowhere.
+ * With hands: deals them once the river is laid, and swaps tiles in the player's hand that fit nowhere (with
+ * the pile empty they are just put away), passing over a player with no tiles left. With no tile to lay anywhere,
+ * the game ends.
+ */
 function nextTurn(ctx: Ctx, g: TownsState, by: PlayerId | null, scores: TownsScore[]): void {
   const discarded: TownsKind[] = [];
   const map = mapOf(g);
-  while (g.stack.length > 0) {
-    const kind = g.stack.shift()!;
-    if (townsOptions(map, kind).length > 0) {
-      g.tile = kind;
-      break;
+  const grid = new Grid(map.tiles);
+  const fits = (kind: TownsKind): boolean => fitsAnywhere(map, kind, grid);
+  g.tile = null;
+  if (g.handMode && !g.hands && !(g.stack.length > 0 && townsTile(g.stack[0]!).river)) {
+    g.hands = {};
+    for (const p of g.order) g.hands[p] = g.stack.splice(0, TOWNS.handSize);
+  }
+  if (!g.hands) {
+    while (g.stack.length > 0) {
+      const kind = g.stack.shift()!;
+      if (fits(kind)) {
+        g.tile = kind;
+        break;
+      }
+      discarded.push(kind);
     }
-    discarded.push(kind);
+  } else {
+    for (let i = 0; i < g.order.length; i++) {
+      const held = (g.hands[current(g)] ??= []);
+      for (let k = 0; k < held.length; ) {
+        if (fits(held[k]!)) k++;
+        else {
+          discarded.push(held[k]!);
+          if (g.stack.length > 0) held[k] = g.stack.shift()!;
+          else held.splice(k, 1);
+        }
+      }
+      if (held.length > 0) break;
+      g.seat = (g.seat + 1) % g.order.length;
+    }
   }
   if (scores.length > 0 || discarded.length > 0) g.last = { id: ++g.events, player: by ?? current(g), scores, discarded };
-  if (!g.tile) return finish(ctx, g);
+  if (!ready(g)) return finish(ctx, g);
   sendState(ctx);
 }
 
 /** The tiles have run out (or the players have): what is left scores, and the game is over. */
 function finish(ctx: Ctx, g: TownsState): void {
   g.tile = null;
+  if (g.hands) g.hands = Object.fromEntries(g.order.map((p) => [p, []]));
   g.end = endScores(mapOf(g));
   award(g, g.end);
   setPhase(ctx, "results", null);
@@ -156,22 +213,30 @@ function finish(ctx: Ctx, g: TownsState): void {
 
 const scoreLines = (g: TownsState): ScoreLine[] => Object.entries(g.scores).map(([player, points]) => ({ player, points })).sort((a, b) => b.points - a.points);
 
-function stateMessage(g: TownsState): ServerMessageBody {
-  const map = mapOf(g);
+/** The turn as one player (or a big screen, or someone watching: `viewer` null or not playing) sees it: only their own hand. */
+function stateMessage(g: TownsState, viewer: PlayerId | null, options: Map<TownsKind, TownsOption[]> = new Map(), index: MapIndex = new MapIndex(mapOf(g))): ServerMessageBody {
+  const map = index.map;
   const who = current(g);
-  const hand = handOf(map, who);
+  const hand = handOf(map, who, followersOf(g));
+  const optionsFor = (kind: TownsKind): TownsOption[] => {
+    let o = options.get(kind);
+    if (!o) options.set(kind, (o = townsOptions(map, kind, hand, index)));
+    return o;
+  };
+  const held = g.hands && viewer ? g.hands[viewer] : undefined;
   return {
     type: "townsState",
     turn: g.turn,
     order: g.order,
     current: who,
-    tile: g.tile!,
-    options: townsOptions(map, g.tile!, hand),
+    tile: g.tile,
+    options: g.tile ? optionsFor(g.tile) : [],
+    hand: held ? held.map((kind) => ({ kind, options: viewer === who ? optionsFor(kind) : [] })) : null,
     recall: !hand.abbot,
     left: g.stack.length,
     board: g.tiles,
     pieces: g.pieces,
-    seats: g.order.map((p) => ({ player: p, points: g.scores[p] ?? 0, ...handOf(map, p) })),
+    seats: g.order.map((p) => ({ player: p, points: g.scores[p] ?? 0, ...handOf(map, p, followersOf(g)), ...(g.hands ? { held: g.hands[p]?.length ?? 0 } : {}) })),
     last: g.last,
   };
 }
@@ -188,7 +253,13 @@ const resultsMessage = (g: TownsState): ServerMessageBody => ({
   last: g.last,
 });
 
-const sendState = (ctx: Ctx): void => ctx.broadcast(stateMessage(ctx.state.towns!));
+/** Sends everyone the turn, each player with their own hand (the places tiles fit are worked out once). */
+function sendState(ctx: Ctx): void {
+  const g = ctx.state.towns!;
+  const options = new Map<TownsKind, TownsOption[]>();
+  const index = new MapIndex(mapOf(g));
+  for (const [conn, player] of Object.entries(ctx.state.conns)) ctx.send(conn, stateMessage(g, player, options, index));
+}
 
 /** Everything one connection needs to pick the game up where it is (a refresh, a late joiner, a big screen). */
 function sendTo(ctx: Ctx, conn: string): void {
@@ -196,5 +267,5 @@ function sendTo(ctx: Ctx, conn: string): void {
   const g = s.towns;
   if (!g) return;
   if (s.phase === "results") ctx.send(conn, resultsMessage(g));
-  else if (s.phase === "townsTurn" && g.tile) ctx.send(conn, stateMessage(g));
+  else if (s.phase === "townsTurn" && ready(g)) ctx.send(conn, stateMessage(g, s.conns[conn] ?? null));
 }

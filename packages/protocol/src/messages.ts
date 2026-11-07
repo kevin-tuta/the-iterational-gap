@@ -31,7 +31,7 @@ import { TimelineCardSchema, TimelineGuessSchema, TimelineYearSchema } from "./t
 import { DIAL, DialValueSchema } from "./dial.js";
 import { SHADE, ShadeSquareSchema } from "./shade.js";
 import { HarvestCardsSchema, HarvestDevSchema, HarvestEventSchema, HarvestHarbourSchema, HarvestHexSchema, HarvestMovesSchema, HarvestOfferSchema, HarvestPieceSchema, HarvestPlayerSchema, HarvestResourceSchema, HarvestStageSchema } from "./harvest.js";
-import { TownsEventSchema, TownsKindSchema, TownsMoveSchema, TownsOptionSchema, TownsPieceSchema, TownsPlacedSchema, TownsRotSchema, TownsScoreSchema, TownsSeatSchema, TownsTallySchema } from "./towns.js";
+import { TownsEventSchema, TownsHeldSchema, TownsKindSchema, TownsMoveSchema, TownsOptionSchema, TownsPieceSchema, TownsPlacedSchema, TownsRotSchema, TownsScoreSchema, TownsSeatSchema, TownsTallySchema } from "./towns.js";
 
 /** Bump on any incompatible change. A client on an older version is asked to refresh. */
 export const PROTOCOL_VERSION = 26;
@@ -209,7 +209,15 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   /** Hex Harvest: end the turn (or, in the build phase between turns, pass). */
   msg("harvestEnd", {}),
   /** Tile Towns, the player whose turn it is: where the drawn tile goes, turned how, and what they do with a piece. */
-  msg("townsPlace", { turn: z.number().int().min(0), x: z.number().int(), y: z.number().int(), rot: TownsRotSchema, move: TownsMoveSchema }),
+  msg("townsPlace", {
+    turn: z.number().int().min(0),
+    x: z.number().int(),
+    y: z.number().int(),
+    rot: TownsRotSchema,
+    move: TownsMoveSchema,
+    /** Playing with hands: which of the tiles in hand. */
+    kind: TownsKindSchema.optional(),
+  }),
   /** Testing: the host adds a computer player to the lobby (it prompts, draws, guesses and votes by itself). */
   msg("addBot", {}),
   /** Testing: the host removes every computer player from the lobby. */
@@ -858,13 +866,16 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
   /**
    * Tile Towns, to everyone after every turn: the map (tiles in the order laid, so the last is the newest), the pieces on it,
    * whose turn it is and the tile they drew, every place it fits, the scores and pieces in hand, and the last turn's scoring.
+   * Playing with hands, there is no drawn tile once the river is laid: each player gets their own hand instead.
    */
   msg("townsState", {
     turn: z.number().int().min(0),
     order: z.array(PlayerIdSchema),
     current: PlayerIdSchema,
-    tile: TownsKindSchema,
+    tile: TownsKindSchema.nullable(),
     options: z.array(TownsOptionSchema),
+    /** Your own hand of tiles (with where each fits, on your turn), or null when there is none. */
+    hand: z.array(TownsHeldSchema).nullable(),
     /** The player whose turn it is has their abbot on the map, so can take it back. */
     recall: z.boolean(),
     /** Tiles still to draw, not counting the one drawn. */

@@ -8,15 +8,21 @@ import type { UseRoom } from "../use-room.js";
 import { PALETTE, swatchFor } from "./Avatar.js";
 import { EventFlash } from "./BigFlash.js";
 import { ConfirmButton } from "./ConfirmButton.js";
+import { FullscreenButton } from "./FullscreenButton.js";
 import { GameHeader } from "./GameBits.js";
 import { Icon } from "./Icon.js";
 import { RuleBookButton } from "./RuleBook.js";
 
 /**
- * Tile Towns' screens. On your turn your phone shows the tile you drew, the map with every place it fits,
- * and then the new tile up close to put a follower or the abbot on it. Otherwise it shows whose turn it is
- * and the map. The big screen shows the whole map as it grows, the scores and the pieces in hand.
+ * Tile Towns' screens. The map fills the screen. A card in the corner says whose turn it is and what you
+ * have in hand; tapping it opens the scores, the last turn and the menu. On your turn the tile you drew (or
+ * your hand of tiles) sits along the bottom, the map glows where it fits, and then the new tile comes up close
+ * to put a follower or the abbot on it. The big screen shows the map the same way, following the newest tiles
+ * once the map is big.
  */
+
+/** On a map bigger than this many tiles, the view follows the newest ones. */
+const FOLLOW = 60;
 
 type State = NonNullable<TownsView["state"]>;
 type Results = NonNullable<TownsView["results"]>;
@@ -76,6 +82,10 @@ function scoreText(view: RoomView, sc: TownsScore, end: boolean): string {
   return S.towns.scored(names, sc.points, sc.feature, sc.done);
 }
 
+/** What a player has in hand: followers, the abbot, and tiles when playing with hands. */
+const piecesLine = (s: TownsSeat): string =>
+  [S.towns.followersLeft(s.followers), s.abbot ? S.towns.abbotIn : S.towns.abbotOut, ...(s.held !== undefined ? [S.towns.heldTiles(s.held)] : [])].join(" · ");
+
 /** A player's piece as a small picture, for the lists. */
 function PieceIcon({ theme, kind, colour, size }: { theme: TownsTheme; kind: "follower" | "abbot"; colour: string; size: number }) {
   return <img className="tt-piece-icon" src={pieceUrl(theme, kind, colour)} alt="" width={size} height={size} />;
@@ -95,7 +105,7 @@ function Seats({ view, seats, current, colours, big }: { view: RoomView; seats: 
               {s.player === view.you ? ` (${S.towns.you})` : ""}
             </span>
             <span className="tt-hand muted small">
-              {S.towns.followersLeft(s.followers)} · {s.abbot ? S.towns.abbotIn : S.towns.abbotOut}
+              {piecesLine(s)}
             </span>
           </span>
           <strong>{S.game.pts(s.points)}</strong>
@@ -123,6 +133,77 @@ export function TownsArtPreview({ theme, river }: { theme: TownsTheme; river: bo
 
 /* ------------------------------------------------------------------ the phone, during the game */
 
+type Tab = "scores" | "last" | "menu";
+
+/** The card in the corner of the map: whose turn it is and your own pieces. Tap it for the scores, the last turn and the menu. */
+function Hud({ view, st, colours, onLeave, big }: { view: RoomView; st: State; colours: Record<PlayerId, string>; onLeave?: () => void; big?: boolean }) {
+  const theme = themeOf(view);
+  const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<Tab>("scores");
+  const name = playerName(view, st.current);
+  const me = st.seats.find((s) => s.player === view.you);
+  const last = eventText(view, st.last);
+  return (
+    <div className={`tt-hud${open ? " open" : ""}${big ? " big" : ""}`}>
+      <button type="button" className="tt-hud-card" aria-expanded={open} aria-label={open ? S.towns.hudClose : S.towns.hudOpen} onClick={() => setOpen(!open)}>
+        <span className="tt-hud-turn">
+          <PieceIcon theme={theme} kind="follower" colour={colours[st.current] ?? "#888"} size={big ? 40 : 26} />
+          <strong className="grow">{st.current === view.you ? S.towns.yourTurn : S.towns.turnOf(name)}</strong>
+          <Icon name={open ? "close" : "sliders"} size={big ? 24 : 18} />
+        </span>
+        {me ? <span className="tt-hud-line small">{piecesLine(me)}</span> : null}
+        <span className="tt-hud-line small muted">{S.towns.pile(st.left)}</span>
+      </button>
+      {open ? (
+        <div className="tt-hud-panel">
+          <div className="tt-tabs" role="tablist">
+            {(["scores", "last", "menu"] as const).map((t) => (
+              <button key={t} type="button" role="tab" aria-selected={tab === t} className="tt-tab" onClick={() => setTab(t)}>
+                {S.towns.tabs[t]}
+              </button>
+            ))}
+          </div>
+          <div className="tt-tab-body" role="tabpanel">
+            {tab === "scores" ? (
+              <>
+                <Seats view={view} seats={st.seats} current={st.current} colours={colours} />
+                <p className="muted small scoring-note">{S.towns.scoringNote}</p>
+              </>
+            ) : tab === "last" ? (
+              <p className="small">{last ?? S.towns.nothingYet}</p>
+            ) : (
+              <div className="tt-menu">
+                <RuleBookButton game="towns" />
+                <FullscreenButton className="btn ghost" />
+                {onLeave ? <ConfirmButton className="linkish centered" label={leaveLabel} armedLabel={S.lobby.leaveConfirm} onConfirm={onLeave} /> : null}
+              </div>
+            )}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Your hand of tiles, along the bottom of the map: tap one to pick it. */
+function HandStrip({ theme, hand, pick, onPick, size }: { theme: TownsTheme; hand: NonNullable<State["hand"]>; pick: number | null; onPick?: (i: number) => void; size: number }) {
+  return (
+    <div className="tt-hand-strip" role={onPick ? "radiogroup" : undefined} aria-label={S.towns.yourHand}>
+      {hand.map((t, i) =>
+        onPick ? (
+          <button key={i} type="button" role="radio" aria-checked={pick === i} className={`tt-held${pick === i ? " on" : ""}`} onClick={() => onPick(i)}>
+            <TileCard theme={theme} kind={t.kind} rot={0} size={size} label={S.towns.pickTile(i)} />
+          </button>
+        ) : (
+          <span key={i} className="tt-held">
+            <TileCard theme={theme} kind={t.kind} rot={0} size={size} label={S.towns.pickTile(i)} />
+          </span>
+        ),
+      )}
+    </div>
+  );
+}
+
 export function TownsTurnScreen({ room, onLeave }: { room: UseRoom; onLeave: () => void }) {
   const st = room.view.towns?.state;
   if (!st) return <main className="page game" />;
@@ -134,20 +215,24 @@ function MyTurn({ room, st, onLeave }: { room: UseRoom; st: State; onLeave: () =
   const theme = themeOf(view);
   const colours = useMemo(() => townsColours(st.order), [st.order]);
   const mine = colours[view.you ?? ""] ?? "#fff";
-  const [rot, setRot] = useState(() => st.options[0]?.rot ?? 0);
+  // Playing with hands, the tile is the one picked from the hand (none at first).
+  const [pick, setPick] = useState<number | null>(null);
+  const held = st.hand && pick !== null ? st.hand[pick] : undefined;
+  const tile = st.hand ? held?.kind ?? null : st.tile;
+  const options = st.hand ? held?.options ?? [] : st.options;
+  const [rot, setRot] = useState(() => options[0]?.rot ?? 0);
   const [spot, setSpot] = useState<{ x: number; y: number } | null>(null);
   const [step, setStep] = useState<"place" | "piece">("place");
   const [move, setMove] = useState<TownsMove>({ kind: "none" });
   const [sent, setSent] = useState(false);
-  const seat = st.seats.find((s) => s.player === view.you);
 
-  const rotsAt = (x: number, y: number): number[] => st.options.filter((o) => o.x === x && o.y === y).map((o) => o.rot);
+  const rotsAt = (x: number, y: number): number[] => options.filter((o) => o.x === x && o.y === y).map((o) => o.rot);
   // Every place the tile fits glows; tapping one puts the tile there, turned a way that fits.
   const spots: Spot[] = useMemo(() => {
     const out = new Map<string, Spot>();
-    for (const o of st.options) out.set(`${o.x},${o.y}`, { x: o.x, y: o.y, on: true });
+    for (const o of options) out.set(`${o.x},${o.y}`, { x: o.x, y: o.y, on: true });
     return [...out.values()];
-  }, [st.options]);
+  }, [options]);
   /** The next way round (from `from`, clockwise) the tile fits at a cell. */
   const nextRot = (x: number, y: number, from: number): number => {
     const ok = rotsAt(x, y);
@@ -170,25 +255,31 @@ function MyTurn({ room, st, onLeave }: { room: UseRoom; st: State; onLeave: () =
     if (step === "place" && spot && spot.x === x && spot.y === y && performance.now() - placedAt.current > 450) turn();
     else tap(x, y);
   };
-  const option = spot ? st.options.find((o) => o.x === spot.x && o.y === spot.y && o.rot === rot) : undefined;
-  const ghost: TownsPlaced | null = spot && option ? { x: spot.x, y: spot.y, kind: st.tile, rot } : null;
+  const option = spot ? options.find((o) => o.x === spot.x && o.y === spot.y && o.rot === rot) : undefined;
+  const ghost: TownsPlaced | null = spot && option && tile ? { x: spot.x, y: spot.y, kind: tile, rot } : null;
+  const choose = (i: number): void => {
+    if (step !== "place" || i === pick) return;
+    setPick(i);
+    setSpot(null);
+    setRot(st.hand?.[i]?.options[0]?.rot ?? 0);
+  };
 
   const piece = step === "piece";
   const targets: Target[] =
-    option && piece
+    option && piece && tile
       ? [
-          ...option.follower.map((seg): Target => ({ seg, kind: "follower", label: S.towns.followerOn(segLabel(st.tile, rot, seg)), chosen: move.kind === "follower" && move.seg === seg })),
-          ...option.abbot.map((seg): Target => ({ seg, kind: "abbot", label: S.towns.abbotOn(segLabel(st.tile, rot, seg)), chosen: move.kind === "abbot" && move.seg === seg })),
+          ...option.follower.map((seg): Target => ({ seg, kind: "follower", label: S.towns.followerOn(segLabel(tile, rot, seg)), chosen: move.kind === "follower" && move.seg === seg })),
+          ...option.abbot.map((seg): Target => ({ seg, kind: "abbot", label: S.towns.abbotOn(segLabel(tile, rot, seg)), chosen: move.kind === "abbot" && move.seg === seg })),
         ]
       : [];
   const abbot = st.pieces.find((p) => p.player === view.you && p.kind === "abbot");
   const abbotTile = abbot ? st.board[abbot.tile] : undefined;
   const recallPoints = abbotTile && spot ? Math.min(TOWNS.points.cloister, 1 + neighbours([...st.board, spot], abbotTile.x, abbotTile.y)) : 0;
   const send = (m: TownsMove): void => {
-    if (!spot || !option || sent) return;
+    if (!spot || !option || !tile || sent) return;
     setMove(m);
     setSent(true);
-    room.townsPlace(st.turn, spot.x, spot.y, rot, m);
+    room.townsPlace(st.turn, spot.x, spot.y, rot, m, st.hand ? tile : undefined);
   };
   const chosen = move.kind === "follower" || move.kind === "abbot";
   const controls: MapControl[] = piece
@@ -201,13 +292,9 @@ function MyTurn({ room, st, onLeave }: { room: UseRoom; st: State; onLeave: () =
         { icon: "check", label: S.towns.layIt, primary: true, onClick: () => { setMove({ kind: "none" }); setStep("piece"); } },
       ];
 
+  const hint = piece ? (targets.length > 0 ? S.towns.pieceHint : S.towns.noPieceHere) : !tile ? S.towns.handHint : spot ? S.towns.turnHint : S.towns.placeHint;
   return (
-    <main className="page game tt-page">
-      <GameHeader label={S.towns.label(st.left)} title={S.towns.yourTurn} serverNow={room.serverNow} />
-      <div className="tt-drawn">
-        <TileCard theme={theme} kind={st.tile} rot={rot} size={piece ? 56 : 76} label={S.towns.yourTile} />
-        <p className="muted small tt-hint">{piece ? (targets.length > 0 ? S.towns.pieceHint : S.towns.noPieceHere) : spot ? S.towns.turnHint : S.towns.placeHint}</p>
-      </div>
+    <main className="tt-full">
       <TownsMap
         theme={theme}
         board={st.board}
@@ -221,25 +308,34 @@ function MyTurn({ room, st, onLeave }: { room: UseRoom; st: State; onLeave: () =
         onConfirmTarget={() => send(move)}
         controls={sent ? undefined : controls}
         closeUp={piece ? spot : null}
+        follow={FOLLOW}
         pannable
         onTap={tap}
         onDoubleTap={doubleTap}
-        className="tt-phone-map"
+        className="tt-full-map"
       />
-      {piece ? (
-        <div className="tt-choices">
-          <button type="button" className="btn tt-choice" disabled={sent} onClick={() => send({ kind: "none" })}>
-            {S.towns.none}
-          </button>
-          {st.recall ? (
-            <button type="button" className="btn tt-choice" disabled={sent} onClick={() => send({ kind: "recall" })}>
-              <PieceIcon theme={theme} kind="abbot" colour={mine} size={24} /> {S.towns.recallFor(recallPoints)}
+      <Hud view={view} st={st} colours={colours} onLeave={onLeave} />
+      <div className="tt-tray">
+        <p className="small tt-hint">{hint}</p>
+        {piece ? (
+          <div className="tt-choices">
+            <button type="button" className="btn tt-choice" disabled={sent} onClick={() => send({ kind: "none" })}>
+              {S.towns.none}
             </button>
-          ) : null}
-        </div>
-      ) : null}
-      {seat ? <p className="muted small center-text">{`${S.game.pts(seat.points)} · ${S.towns.followersLeft(seat.followers)} · ${seat.abbot ? S.towns.abbotIn : S.towns.abbotOut}`}</p> : null}
-      <PageFoot onLeave={onLeave} />
+            {st.recall ? (
+              <button type="button" className="btn tt-choice" disabled={sent} onClick={() => send({ kind: "recall" })}>
+                <PieceIcon theme={theme} kind="abbot" colour={mine} size={24} /> {S.towns.recallFor(recallPoints)}
+              </button>
+            ) : null}
+          </div>
+        ) : st.hand ? (
+          <HandStrip theme={theme} hand={st.hand} pick={pick} onPick={choose} size={56} />
+        ) : tile ? (
+          <div className="tt-hand-strip">
+            <TileCard theme={theme} kind={tile} rot={rot} size={56} label={S.towns.yourTile} />
+          </div>
+        ) : null}
+      </div>
     </main>
   );
 }
@@ -250,18 +346,17 @@ function Watch({ room, st, onLeave }: { room: UseRoom; st: State; onLeave: () =>
   const colours = useMemo(() => townsColours(st.order), [st.order]);
   const name = playerName(view, st.current);
   const playing = view.you !== null && st.order.includes(view.you);
-  const last = eventText(view, st.last);
   return (
-    <main className="page game tt-page">
-      <GameHeader label={S.towns.label(st.left)} title={S.towns.turnOf(name)} serverNow={room.serverNow} />
-      <div className="tt-drawn">
-        <TileCard theme={theme} kind={st.tile} rot={0} size={64} label={S.towns.theirTile(name)} />
-        <p className="waiting">{playing ? S.towns.waitTurn(name) : S.towns.watching}</p>
+    <main className="tt-full">
+      <TownsMap theme={theme} board={st.board} pieces={st.pieces} colours={colours} showLast follow={FOLLOW} pannable className="tt-full-map" />
+      <Hud view={view} st={st} colours={colours} onLeave={onLeave} />
+      <div className="tt-tray">
+        <div className="tt-tray-row">
+          {st.tile ? <TileCard theme={theme} kind={st.tile} rot={0} size={44} label={S.towns.theirTile(name)} /> : null}
+          <p className="small tt-hint">{!playing ? S.towns.watching : st.tile ? S.towns.waitTurn(name) : S.towns.choosing(name)}</p>
+        </div>
+        {st.hand ? <HandStrip theme={theme} hand={st.hand} pick={null} size={44} /> : null}
       </div>
-      {last ? <p className="tt-last-line small">{last}</p> : null}
-      <TownsMap theme={theme} board={st.board} pieces={st.pieces} colours={colours} showLast pannable className="tt-phone-map tt-mini" />
-      <Seats view={view} seats={st.seats} current={st.current} colours={colours} />
-      <PageFoot onLeave={onLeave} />
     </main>
   );
 }
@@ -357,23 +452,11 @@ export function BigTowns({ view }: { view: RoomView }) {
   const theme = themeOf(view);
   const name = playerName(view, st.current);
   return (
-    <main className="big-game tt-big">
-      <header className="big-head">
-        <span className="big-label">{S.towns.label(st.left)}</span>
-      </header>
-      <div className="tt-big-body">
-        <TownsMap theme={theme} board={st.board} pieces={st.pieces} colours={colours} showLast className="tt-big-map" />
-        <aside className="tt-big-side">
-          <div className="tt-big-turn">
-            <TileCard theme={theme} kind={st.tile} rot={0} size={110} label={S.towns.theirTile(name)} />
-            <span className="tt-big-turn-text">
-              <PieceIcon theme={theme} kind="follower" colour={colours[st.current] ?? "#888"} size={48} />
-              <span className="big-status">{S.towns.turnOf(name)}</span>
-            </span>
-          </div>
-          <Seats view={view} seats={st.seats} current={st.current} colours={colours} big />
-          <p className="muted small scoring-note">{S.towns.scoringNote}</p>
-        </aside>
+    <main className="tt-full tt-big">
+      <TownsMap theme={theme} board={st.board} pieces={st.pieces} colours={colours} showLast follow={FOLLOW} className="tt-full-map" />
+      <Hud view={view} st={st} colours={colours} big />
+      <div className="tt-big-tile">
+        {st.tile ? <TileCard theme={theme} kind={st.tile} rot={0} size={110} label={S.towns.theirTile(name)} /> : <span className="big-status">{S.towns.choosing(name)}</span>}
       </div>
       <EventFlash id={st.last?.id ?? null} text={eventText(view, st.last)} tone={st.last && st.last.scores.length > 0 ? "good" : "info"} icon={st.last && st.last.scores.length > 0 ? "★" : "↻"} />
     </main>

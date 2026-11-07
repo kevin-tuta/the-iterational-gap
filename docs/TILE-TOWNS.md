@@ -77,10 +77,14 @@ No turn timer.
 
 ## Screens
 
-- Big screen: the whole map, zoomed to fit as it grows, the last tile highlighted, scores, followers left and the
-  total tiles left (no breakdown by kind, as in the board game).
-- Phones: on your turn your tile, rotation and the map around the legal spots; otherwise whose turn it is and a mini
-  map.
+- The map fills the screen, on the big screen and the phones. Once it is over 60 tiles the view follows the newest
+  ones; the fit button shows all of it.
+- A card in the top corner: whose turn it is, your followers, abbot and tiles in hand, and the tiles left in the pile
+  (no breakdown by kind, as in the board game). Tapping it opens tabs: the scores, the last turn, and a menu (rule
+  book, full screen, leave).
+- Phones: on your turn your tile (or your hand) along the bottom, and the legal spots glowing on the map; otherwise
+  whose turn it is, and your own hand to plan with. The big screen shows the drawn tile, or that the player is
+  choosing from their hand.
 - Rule book: the full tile list with counts, like the other games' rule books.
 
 ## Art themes
@@ -110,3 +114,18 @@ Followers and the abbot change with the theme too; each player keeps their colou
 - A turn is one message: where the tile goes, turned how, and the piece move (none, a follower, the abbot, or taking
   the abbot back). The server sends every legal place with the segments a follower or the abbot could take there.
 - A player who leaves takes their pieces off the map; with fewer than 2 players the game ends and scores as it stands.
+
+## More tiles and hands
+
+- The host picks how many sets of the 72 base tiles to play with: 1, 2, 3, 5 or 10 (not a mode: it's the host's,
+  like a round count). The river stays one river. Followers grow more slowly than the tiles so running out still
+  matters: 7, 10, 14, 20, 28.
+- Hands are a mode (off by default). The river is drawn one tile at a time as usual; once the lake is laid everyone
+  is dealt 5 tiles, sent only to their own phone. A turn is the same message with the tile named; the player then
+  draws one. At the start of a player's turn, held tiles that fit nowhere are put away and replaced from the pile
+  (just put away once it is empty). With the pile empty the hands are played out, passing over anyone with none
+  left; the game ends when every hand is empty. A player who leaves puts their hand back under the pile.
+- So a 10x game stays quick, the map's roads, cities and fields are worked out once a turn (`MapIndex`): a tile
+  laid next to the map joins the features its edges touch, so where a follower may go comes from that without
+  working each feature out again for every place the tile fits. Trying a tile shares the map's lookups
+  (`Grid.with`). Timed: a 5-player 10x game with hands plays through at well under 50 ms a turn.

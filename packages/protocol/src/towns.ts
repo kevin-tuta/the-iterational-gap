@@ -21,8 +21,13 @@ import { z } from "zod";
 export const TOWNS = {
   minPlayers: 2,
   maxPlayers: 5,
-  /** Followers each player has, besides the abbot. */
+  /** Followers each player has, besides the abbot, in a game of the base tiles. */
   followers: 7,
+  /** How many sets of the base tiles a game can use (the host picks), and the followers each player gets with that many. */
+  scales: [1, 2, 3, 5, 10],
+  scaleFollowers: { 1: 7, 2: 10, 3: 14, 5: 20, 10: 28 } as Record<number, number>,
+  /** Tiles each player holds when playing with a hand. */
+  handSize: 5,
   themes: ["classic", "scribble", "davinci"],
   /** The start tile with the river off (one of the four D tiles), and the river's first and last tiles. */
   start: "D",
@@ -160,7 +165,7 @@ export function townsSide(kind: TownsKind, rot: number, side: number): TownsSide
 /* ------------------------------------------------------------------ the wire */
 
 const TownsPlayerSchema = z.string().min(1).max(32);
-const CoordSchema = z.number().int().min(-200).max(200);
+const CoordSchema = z.number().int().min(-1000).max(1000);
 export const TownsRotSchema = z.number().int().min(0).max(3);
 export const TownsSegSchema = z.number().int().min(0).max(15);
 
@@ -184,6 +189,13 @@ export type TownsMove = z.infer<typeof TownsMoveSchema>;
 /** A place the drawn tile fits, and the segments of it a follower or the abbot could go on there. */
 export const TownsOptionSchema = z.object({ x: CoordSchema, y: CoordSchema, rot: TownsRotSchema, follower: z.array(TownsSegSchema), abbot: z.array(TownsSegSchema) });
 export type TownsOption = z.infer<typeof TownsOptionSchema>;
+
+/** A tile in your hand, and (on your turn) every place it fits. */
+export const TownsHeldSchema = z.object({ kind: TownsKindSchema, options: z.array(TownsOptionSchema) });
+export type TownsHeld = z.infer<typeof TownsHeldSchema>;
+
+/** The followers each player gets with this many sets of the base tiles. */
+export const townsFollowers = (scale: number): number => TOWNS.scaleFollowers[scale] ?? TOWNS.followers;
 
 export const TOWNS_FEATURES = ["road", "city", "monastery", "garden", "field"] as const;
 export const TownsFeatureSchema = z.enum(TOWNS_FEATURES);
@@ -212,7 +224,14 @@ export const TownsEventSchema = z.object({
 export type TownsEvent = z.infer<typeof TownsEventSchema>;
 
 /** Each player's points so far, followers in hand, and whether the abbot is in hand. */
-export const TownsSeatSchema = z.object({ player: TownsPlayerSchema, points: z.number().int().min(0), followers: z.number().int().min(0), abbot: z.boolean() });
+export const TownsSeatSchema = z.object({
+  player: TownsPlayerSchema,
+  points: z.number().int().min(0),
+  followers: z.number().int().min(0),
+  abbot: z.boolean(),
+  /** Tiles in their hand, when playing with hands (once they are dealt). */
+  held: z.number().int().min(0).optional(),
+});
 export type TownsSeat = z.infer<typeof TownsSeatSchema>;
 
 /** A player's points by where they came from. */
