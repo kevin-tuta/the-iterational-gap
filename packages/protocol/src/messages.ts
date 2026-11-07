@@ -30,9 +30,11 @@ import { TileSchema, TilesGridSchema, TilesRefusalSchema } from "./tiles.js";
 import { TimelineCardSchema, TimelineGuessSchema, TimelineYearSchema } from "./timeline.js";
 import { DIAL, DialValueSchema } from "./dial.js";
 import { SHADE, ShadeSquareSchema } from "./shade.js";
+import { HarvestCardsSchema, HarvestDevSchema, HarvestEventSchema, HarvestHarbourSchema, HarvestHexSchema, HarvestMovesSchema, HarvestOfferSchema, HarvestPieceSchema, HarvestPlayerSchema, HarvestResourceSchema, HarvestStageSchema } from "./harvest.js";
+import { TownsEventSchema, TownsKindSchema, TownsMoveSchema, TownsOptionSchema, TownsPieceSchema, TownsPlacedSchema, TownsRotSchema, TownsScoreSchema, TownsSeatSchema, TownsTallySchema } from "./towns.js";
 
 /** Bump on any incompatible change. A client on an older version is asked to refresh. */
-export const PROTOCOL_VERSION = 24;
+export const PROTOCOL_VERSION = 26;
 
 const v = z.literal(PROTOCOL_VERSION);
 const msg = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
@@ -83,6 +85,10 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   msg("kick", { player: PlayerIdSchema }),
   msg("leave", {}),
   msg("playAgain", {}),
+  /** The host hands the host crown to another player (the big screen, if one hosts, keeps hosting too). */
+  msg("makeHost", { player: PlayerIdSchema }),
+  /** Mid-game: the host stops the game and takes everyone back to the lobby. */
+  msg("endGame", {}),
   /** Word tiles: saves where this player's tiles sit (sent as they move them, so a refresh or the results show it). */
   msg("tilesGrid", { grid: TilesGridSchema }),
   /** Word tiles: "Peel!" — every tile is in one grid of real words, so everyone draws a tile. With the bunch run out, it wins. */
@@ -179,6 +185,31 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   msg("shadePick", { round: z.number().int().min(0), stage: z.number().int().min(1).max(2), square: ShadeSquareSchema }),
   /** Shade Hunt: the host moves on from an answer to the next round, or to the final results. */
   msg("shadeNext", {}),
+  /** Hex Harvest: put a road, settlement or city on this edge or corner (free while setting up). */
+  msg("harvestBuild", { piece: HarvestPieceSchema, at: z.number().int().min(0).max(200) }),
+  /** Hex Harvest, the active player: roll the dice. */
+  msg("harvestRoll", {}),
+  /** Hex Harvest, the active player: buy a development card. */
+  msg("harvestBuyDev", {}),
+  /** Hex Harvest, the active player: play a development card (two resources for year of plenty, one for monopoly). */
+  msg("harvestPlay", { card: z.enum(["knight", "roads", "plenty", "monopoly"]), resources: z.array(HarvestResourceSchema).max(2) }),
+  /** Hex Harvest, the active player: move the robber here, and take a card from this player (null when nobody is next to it). */
+  msg("harvestRobber", { hex: z.number().int().min(0).max(40), victim: PlayerIdSchema.nullable() }),
+  /** Hex Harvest, after a 7: the cards this player puts back. */
+  msg("harvestDiscard", { cards: HarvestCardsSchema }),
+  /** Hex Harvest, the active player: an open offer, from their side. A new one replaces the last. */
+  msg("harvestOffer", { give: HarvestCardsSchema, want: HarvestCardsSchema }),
+  msg("harvestCancelOffer", {}),
+  /** Hex Harvest, anyone else: accept the open offer, turn it down, or counter it (terms from the active player's side). */
+  msg("harvestAnswer", { offer: z.number().int().min(0), answer: z.enum(["accept", "decline", "counter"]), give: HarvestCardsSchema.optional(), want: HarvestCardsSchema.optional() }),
+  /** Hex Harvest, the active player: trade with one of the players who accepted or countered. */
+  msg("harvestTrade", { offer: z.number().int().min(0), with: PlayerIdSchema }),
+  /** Hex Harvest, the active player: trade with the bank (4:1, or a harbour's rate). */
+  msg("harvestBank", { give: HarvestResourceSchema, want: HarvestResourceSchema }),
+  /** Hex Harvest: end the turn (or, in the build phase between turns, pass). */
+  msg("harvestEnd", {}),
+  /** Tile Towns, the player whose turn it is: where the drawn tile goes, turned how, and what they do with a piece. */
+  msg("townsPlace", { turn: z.number().int().min(0), x: z.number().int(), y: z.number().int(), rot: TownsRotSchema, move: TownsMoveSchema }),
   /** Testing: the host adds a computer player to the lobby (it prompts, draws, guesses and votes by itself). */
   msg("addBot", {}),
   /** Testing: the host removes every computer player from the lobby. */
@@ -773,6 +804,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     players: z.array(PlayerIdSchema),
     done: z.array(PlayerIdSchema),
     mine: z.array(ShadeSquareSchema),
+    /** On the second clue: everyone's picks for the first, out in the open (as the board game leaves its markers), so the cue giver can steer them. */
+    earlier: z.array(z.object({ player: PlayerIdSchema, square: ShadeSquareSchema })),
   }),
   /** Shade Hunt: the target, every pick with what it scored, and what the cue giver scored. */
   msg("shadeReveal", {
@@ -786,8 +819,71 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     scores: z.array(ScoreLineSchema),
     last: z.boolean(),
   }),
+  /**
+   * Hex Harvest: the whole table. Everyone gets the same board; `hand`, `dev`, `myPoints` and `moves` are the
+   * recipient's own (null for anyone else and the big screen), so nobody sees another player's cards.
+   */
+  msg("harvestBoard", {
+    size: z.enum(["small", "large"]),
+    hexes: z.array(HarvestHexSchema),
+    harbours: z.array(HarvestHarbourSchema),
+    robber: z.number().int().min(0),
+    buildings: z.array(z.object({ vertex: z.number().int().min(0), owner: PlayerIdSchema, city: z.boolean() })),
+    roads: z.array(z.object({ edge: z.number().int().min(0), owner: PlayerIdSchema })),
+    players: z.array(HarvestPlayerSchema),
+    /** Whose turn it is, and in the build phase between turns, who is building. */
+    turn: PlayerIdSchema,
+    special: PlayerIdSchema.nullable(),
+    turnNo: z.number().int().min(0),
+    stage: HarvestStageSchema,
+    dice: z.tuple([z.number().int(), z.number().int()]).nullable(),
+    /** Roads still to place for free (road building). */
+    freeRoads: z.number().int().min(0),
+    devPlayed: z.boolean(),
+    offer: HarvestOfferSchema.nullable(),
+    longestRoad: PlayerIdSchema.nullable(),
+    largestArmy: PlayerIdSchema.nullable(),
+    bank: HarvestCardsSchema,
+    deck: z.number().int().min(0),
+    last: HarvestEventSchema.nullable(),
+    log: z.array(HarvestEventSchema),
+    winner: PlayerIdSchema.nullable(),
+    hand: HarvestCardsSchema.nullable(),
+    dev: z.array(z.object({ card: HarvestDevSchema, fresh: z.boolean() })).nullable(),
+    myPoints: z.number().int().min(0).nullable(),
+    moves: HarvestMovesSchema.nullable(),
+  }),
   /** Shade Hunt: the game is over. */
   msg("shadeResults", { scores: z.array(ScoreLineSchema) }),
+  /**
+   * Tile Towns, to everyone after every turn: the map (tiles in the order laid, so the last is the newest), the pieces on it,
+   * whose turn it is and the tile they drew, every place it fits, the scores and pieces in hand, and the last turn's scoring.
+   */
+  msg("townsState", {
+    turn: z.number().int().min(0),
+    order: z.array(PlayerIdSchema),
+    current: PlayerIdSchema,
+    tile: TownsKindSchema,
+    options: z.array(TownsOptionSchema),
+    /** The player whose turn it is has their abbot on the map, so can take it back. */
+    recall: z.boolean(),
+    /** Tiles still to draw, not counting the one drawn. */
+    left: z.number().int().min(0),
+    board: z.array(TownsPlacedSchema),
+    pieces: z.array(TownsPieceSchema),
+    seats: z.array(TownsSeatSchema),
+    last: TownsEventSchema.nullable(),
+  }),
+  /** Tile Towns: the game is over. The final map, what scored at the end, and everyone's points by where they came from. */
+  msg("townsResults", {
+    order: z.array(PlayerIdSchema),
+    board: z.array(TownsPlacedSchema),
+    pieces: z.array(TownsPieceSchema),
+    end: z.array(TownsScoreSchema),
+    tally: z.array(TownsTallySchema),
+    scores: z.array(ScoreLineSchema),
+    last: TownsEventSchema.nullable(),
+  }),
   /** On the Dial: the game is over. */
   msg("dialResults", { scores: z.array(ScoreLineSchema) }),
   /** Then & Now: the game is over, with the whole timeline it built. */

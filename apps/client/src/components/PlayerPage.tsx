@@ -21,11 +21,15 @@ import { ThingsGuessScreen, ThingsResultsScreen, ThingsRevealScreen, ThingsWrite
 import { MapBetScreen, MapGuessScreen, MapResultsScreen, MapRevealScreen, MapTeamVoteScreen } from "./MapScreens.js";
 import { CodesScreen, CodesTeamsScreen } from "./CodesScreens.js";
 import { ShadeClueScreen, ShadePickScreen, ShadeResultsScreen, ShadeRevealScreen } from "./ShadeScreens.js";
+import { HarvestScreen } from "./HarvestScreens.js";
+import { TownsResultsScreen, TownsTurnScreen } from "./TownsScreens.js";
 import { DialClueScreen, DialGuessScreen, DialResultsScreen, DialRevealScreen } from "./DialScreens.js";
 import { TimelineBetScreen, TimelineGuessScreen, TimelineResultsScreen, TimelineRevealScreen } from "./TimelineScreens.js";
 import { MindLevelScreen, MindResultsScreen, MindScreen } from "./MindScreens.js";
 import { PatchDrawScreen, PatchPromptScreen, PatchResultsScreen, PatchSheetScreen } from "./PatchScreens.js";
-import { usePhoneSounds } from "./SoundControl.js";
+import { TimerSounds, usePhoneSounds } from "./SoundControl.js";
+import { ConfirmButton } from "./ConfirmButton.js";
+import { Icon } from "./Icon.js";
 import { FatalScreen, Message, Page, Splash, goHome } from "./Screens.js";
 
 /**
@@ -229,12 +233,30 @@ function PlayerSeat({ code, name }: { code: string; name: string }) {
           onRemoveBots={room.removeBots}
         />
       ) : (
-        <GameScreen room={room} onLeave={leave} />
+        <TimerSounds.Provider value={view.hostScreen === null ? PHONE_TICKS : NO_TICKS}>
+          <GameScreen room={room} onLeave={leave} />
+          {isHost(view) && view.phase !== "setup" && !BUSY_PHASES.has(view.phase) ? (
+            <ConfirmButton
+              className="phone-end-game"
+              label={<><Icon name="crown" size={14} /> {S.screen.endGame}</>}
+              armedLabel={S.screen.endGameConfirm}
+              ariaLabel={S.screen.endGameLabel}
+              armedAriaLabel={S.screen.endGameConfirmLabel}
+              onConfirm={room.endGame}
+            />
+          ) : null}
+        </TimerSounds.Provider>
       )}
       <Toast notice={view.notice} onDismiss={room.dismissNotice} />
     </>
   );
 }
+
+/** Without a big screen, a phone's countdowns tick (phones have no mute switch); with one, the big screen ticks for the room. */
+const PHONE_TICKS = { on: true, always: true };
+const NO_TICKS = { on: false, always: false };
+/** Screens that fill the phone with a canvas, a board or a map: the host's "end game" button stays off them (the big screen has one too). */
+const BUSY_PHASES = new Set<string>(["draw", "patchDraw", "tiles", "mapGuess", "mapTeamVote", "shadePick", "dialGuess", "codes", "harvest", "townsTurn"]);
 
 /** The screen for whatever the room is doing now. Task screens are keyed by round so each round starts fresh. */
 function GameScreen({ room, onLeave }: { room: UseRoom; onLeave: () => void }) {
@@ -292,6 +314,10 @@ function GameScreen({ room, onLeave }: { room: UseRoom; onLeave: () => void }) {
       return <ShadePickScreen key={`sp-${view.shade?.round?.round ?? 0}-${view.shade?.round?.stage ?? 1}`} room={room} onLeave={onLeave} />;
     case "shadeReveal":
       return <ShadeRevealScreen room={room} onLeave={onLeave} />;
+    case "harvest":
+      return <HarvestScreen room={room} onLeave={onLeave} />;
+    case "townsTurn":
+      return <TownsTurnScreen room={room} onLeave={onLeave} />;
     case "dialClue":
       return <DialClueScreen key={`dc-${view.dial?.round?.round ?? 0}`} room={room} onLeave={onLeave} />;
     case "dialGuess":
@@ -338,6 +364,8 @@ function GameScreen({ room, onLeave }: { room: UseRoom; onLeave: () => void }) {
       if (view.game === "timeline") return <TimelineResultsScreen room={room} onLeave={onLeave} />;
       if (view.game === "dial") return <DialResultsScreen room={room} onLeave={onLeave} />;
       if (view.game === "shade") return <ShadeResultsScreen room={room} onLeave={onLeave} />;
+      if (view.game === "harvest") return <HarvestScreen room={room} onLeave={onLeave} />;
+      if (view.game === "towns") return <TownsResultsScreen room={room} onLeave={onLeave} />;
       return <ResultsScreen room={room} onLeave={onLeave} />;
   }
 }

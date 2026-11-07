@@ -126,10 +126,9 @@ try {
   await screen.getByRole("button", { name: "Start game" }).waitFor();
   check((await screen.locator("body").innerText()).includes("4 players"), "a big screen that joins during setup shows the chosen game and counts the person and the bots");
 
-  /* ---------------------------------------------------------------- the big screen takes over as host */
-  check(await eventually(async () => (await phone.locator("body").innerText()).includes("Waiting for the big screen to start the game")), "when a big screen joins, it becomes the host and the phone just plays");
-  check((await phone.getByRole("button", { name: "Start game" }).count()) === 0 && (await phone.getByRole("button", { name: "Less draw" }).isDisabled()), "...the phone loses Start, and its options are locked");
-  check((await screen.locator("body").innerText()).includes("This screen is the host"), "...and the big screen says it's the host");
+  /* ---------------------------------------------------------------- the big screen hosts beside the host phone */
+  check(await eventually(async () => (await screen.locator("body").innerText()).includes("This screen hosts")) || (await screen.getByRole("button", { name: "Start game" }).isVisible()), "when a big screen joins, it hosts too");
+  check((await phone.getByRole("button", { name: "Start game" }).count()) === 1 && !(await phone.getByRole("button", { name: "Less draw" }).isDisabled()), "...and the host phone keeps Start and its options");
   await screen.getByRole("button", { name: "More generations" }).click();
   check(await eventually(async () => (await chips(phone)).includes("3 generations")), "a setting changed on the big screen shows on the phone at once");
   await screen.getByRole("button", { name: "Less generations" }).click();
@@ -344,7 +343,7 @@ try {
   await shot(screen, "35-screen-results.png");
 
   /* ---------------------------------------------------------------- play again */
-  check((await phone.getByRole("button", { name: "Play again" }).count()) === 0, "phones don't get Play again when the big screen hosts");
+  check((await phone.getByRole("button", { name: "Play again" }).count()) === 1, "the host phone gets Play again too, beside the big screen");
   await screen.getByRole("button", { name: "Play again" }).click();
   await screen.getByRole("button", { name: "Next: game options" }).waitFor();
   check((await phone.locator(".tag.bot").count()) === 3, "play again returns to the lobby with the bots still there");

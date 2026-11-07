@@ -1,4 +1,4 @@
-import type { Avatar, CodesClue, CodesEvent, CodesKind, CodesTeam, CodesTurn, Drawing, Emoji, GameId, GeoBox, LatLon, MapContinent, MapKind, MapLevel, MapTeamMode, MindEvent, ModeKey, ModeValue, Phase, PlayerId, ProbeEvent, Reaction, Settings, StepId, ThingsEvent, Tile, TileCell, TimelineCard, TimelineGuess, ShadeSquare } from "@dtg/protocol";
+import type { Avatar, CodesClue, CodesEvent, CodesKind, CodesTeam, CodesTurn, Drawing, Emoji, GameId, GeoBox, LatLon, MapContinent, MapKind, MapLevel, MapTeamMode, MindEvent, ModeKey, ModeValue, Phase, PlayerId, ProbeEvent, Reaction, Settings, StepId, ThingsEvent, Tile, TileCell, TimelineCard, TimelineGuess, ShadeSquare, HarvestDev, HarvestEvent, HarvestHarbour, HarvestHex, HarvestOffer, HarvestResource, HarvestSize, HarvestStage, TownsEvent, TownsFeature, TownsKind, TownsPiece, TownsPlaced } from "@dtg/protocol";
 
 /**
  * The whole room state. Plain JSON (no Maps, Sets or classes) so an adapter can persist it
@@ -65,8 +65,86 @@ export interface RoomState {
   dial?: DialState | null;
   /** Shade Hunt's state while a game of it is being played or its results are showing. */
   shade?: ShadeState | null;
+  /** Hex Harvest's state while a game of it is being played or its results are showing. */
+  harvest?: HarvestState | null;
+  /** Tile Towns' state while a game of it is being played or its results are showing. */
+  towns?: TownsState | null;
   /** Testing bots: what each bot will do next and when (absent in rooms saved before bots existed). */
   bots?: BotsState;
+}
+
+export type HarvestHand = Record<HarvestResource, number>;
+
+/** Hex Harvest: the board, everyone's pieces and cards, and where the turn has got to. */
+export interface HarvestState {
+  size: HarvestSize;
+  hexes: HarvestHex[];
+  harbours: HarvestHarbour[];
+  robber: number;
+  /** What stands on each corner and edge (indexed as in `harvestGeometry`). */
+  vertices: ({ owner: PlayerId; city: boolean } | null)[];
+  edges: (PlayerId | null)[];
+  /** The seats in turn order (players who leave are taken out), and each player's colour. */
+  order: PlayerId[];
+  colours: Record<PlayerId, number>;
+  hands: Record<PlayerId, HarvestHand>;
+  /** Development cards not yet played, with the turn each was bought on (0 for none yet). */
+  dev: Record<PlayerId, { card: HarvestDev; turn: number }[]>;
+  knights: Record<PlayerId, number>;
+  bank: HarvestHand;
+  deck: HarvestDev[];
+  /** Whose turn it is (an index into `order`), and how many turns have been played (0 while setting up). */
+  turn: number;
+  turnNo: number;
+  stage: HarvestStage;
+  /** Setting up: who places, in snake order, how far it has got, and the settlement just placed. */
+  setup: PlayerId[];
+  setupAt: number;
+  lastSettlement: number | null;
+  dice: [number, number] | null;
+  /** After a 7: cards each player still has to put back. */
+  discards: Record<PlayerId, number>;
+  /** Where the turn goes back to once the robber has moved (a knight can come before the roll). */
+  afterRobber: "roll" | "main";
+  devPlayed: boolean;
+  freeRoads: number;
+  offer: HarvestOffer | null;
+  offerSeq: number;
+  /** Offers the active player has posted this turn. */
+  offers: number;
+  /** The build phase between turns (5–6 players): who is still to build, the one building now first. */
+  special: PlayerId[];
+  longestRoad: PlayerId | null;
+  largestArmy: PlayerId | null;
+  /** Counts every change, so a bot knows when there is something new to do. */
+  ver: number;
+  seq: number;
+  last: HarvestEvent | null;
+  log: HarvestEvent[];
+  winner: PlayerId | null;
+}
+
+/** Tile Towns: the map, the pieces on it, the tiles still to draw, and whose turn it is. */
+export interface TownsState {
+  /** Who plays, in turn, and whose turn it is (an index into `order`). Turns taken so far. */
+  order: PlayerId[];
+  seat: number;
+  turn: number;
+  /** The tiles still to draw, the next first (the river's first while it lasts), and the one drawn. */
+  stack: TownsKind[];
+  tile: TownsKind | null;
+  tiles: TownsPlaced[];
+  pieces: TownsPiece[];
+  /** The river's last bend (1 right, 3 left), or null. */
+  bend: number | null;
+  scores: Record<PlayerId, number>;
+  /** Each player's points by where they came from. */
+  tally: Record<PlayerId, Record<TownsFeature, number>>;
+  /** The last turn's scoring and tiles put away, for the banners; numbered so each shows once. */
+  last: TownsEvent | null;
+  events: number;
+  /** Once the game is over: what scored at the end. */
+  end: TownsEvent["scores"] | null;
 }
 
 /** Shade Hunt: a square of the colour grid a round, a cue giver who knows which, and everyone else's picks. */

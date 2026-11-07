@@ -4,8 +4,10 @@ import { generateRoomCode, normalizeRoomCode, secureInt } from "./codes.js";
 import { passcodeGate } from "./passcode.js";
 import { RateLimiter } from "./rate-limit.js";
 import type { Env } from "./room-do.js";
+import { parseSuggestion } from "./suggestions.js";
 
 export { RoomDO } from "./room-do.js";
+export { SuggestionsDO } from "./suggestions-do.js";
 
 /**
  * The Worker: creates rooms and routes WebSocket upgrades to the right room. Nothing about the
@@ -18,6 +20,9 @@ export { RoomDO } from "./room-do.js";
  *   GET  /api/rooms/:code           does it exist? → { exists }
  *   GET  /api/rooms/:code/ws        WebSocket upgrade for a player
  *   GET  /api/words/:word           is it in the word list? → { word, valid } (for the rule book's "Check a word")
+ *   POST /api/suggestions           { kind, text, name?, room? } → { ok } (a game idea, bug or feature, from the lobby)
+ *   GET  /api/host/suggestions      every suggestion, newest first → { suggestions } (host only)
+ *   DELETE /api/host/suggestions/:id  removes one                   (host only)
  *   GET  /api/health                → { ok: true }
  *
  * "Host only" paths sit behind Cloudflare Access and/or a host passcode (see access.ts, passcode.ts and
@@ -31,6 +36,7 @@ const clock = () => Date.now();
 const createLimiter = new RateLimiter({ capacity: 5, refillPerSec: 5 / 60 }, clock); // 5 rooms, then 5 per minute
 const lookupLimiter = new RateLimiter({ capacity: 30, refillPerSec: 1 }, clock);
 const connectLimiter = new RateLimiter({ capacity: 20, refillPerSec: 20 / 60 }, clock);
+const suggestLimiter = new RateLimiter({ capacity: 5, refillPerSec: 1 / 60 }, clock); // 5, then 1 a minute
 
 const MAX_CODE_ATTEMPTS = 8;
 const json = (body: unknown, status = 200) => Response.json(body, { status });
@@ -48,6 +54,28 @@ export default {
     if (path.startsWith("/api/host/")) {
       const gate = await passcodeGate(request, env);
       if (gate) return gate;
+    }
+
+    if (path === "/api/suggestions") {
+      if (request.method !== "POST") return json({ error: "method not allowed" }, 405);
+      if (!suggestLimiter.take(clientIp(request))) return json({ error: "rateLimited" }, 429);
+      const body: unknown = await request.json().catch(() => null);
+      const s = parseSuggestion(body);
+      if (!s) return json({ error: "badSuggestion" }, 400);
+      await suggestionBox(env).add(s);
+      return json({ ok: true });
+    }
+
+    if (path === "/api/host/suggestions") {
+      if (request.method !== "GET") return json({ error: "method not allowed" }, 405);
+      return json({ suggestions: await suggestionBox(env).list() });
+    }
+
+    const sd = /^\/api\/host\/suggestions\/(\d+)$/.exec(path);
+    if (sd) {
+      if (request.method !== "DELETE") return json({ error: "method not allowed" }, 405);
+      await suggestionBox(env).remove(Number(sd[1]));
+      return json({ ok: true });
     }
 
     if (path === "/api/host/rooms") {
@@ -88,6 +116,8 @@ export default {
     return json({ error: "not found" }, 404);
   },
 } satisfies ExportedHandler<Env>;
+
+const suggestionBox = (env: Env) => env.SUGGESTIONS.get(env.SUGGESTIONS.idFromName("all"));
 
 /** Picks a free code: each attempt asks that code's room to initialise, and a taken code answers 409. */
 async function createRoom(env: Env): Promise<Response> {

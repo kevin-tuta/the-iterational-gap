@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
-import type { CodesTeam, ShadeSquare, Drawing, Emoji, GameId, ModeKey, ModeValue, PlayerId, Reaction, Settings, StepId, TileCell } from "@dtg/protocol";
+import type { ClientMessageBody, CodesTeam, ShadeSquare, Drawing, Emoji, GameId, ModeKey, ModeValue, PlayerId, Reaction, Settings, StepId, TileCell, TownsMove } from "@dtg/protocol";
 import { lookupRoom, roomSocketUrl } from "./api.js";
 import { RoomConnection } from "./net/connection.js";
 import { initialView, roomReducer, type RoomView } from "./room-state.js";
 import { forgetSeat, rememberSeat, sessionSeat } from "./seat.js";
+
+/** A Hex Harvest move. */
+export type HarvestMessage = Extract<ClientMessageBody, { type: `harvest${string}` }>;
 
 export interface RoomActions {
   /** The host closes the vote; then, in setup, starts the chosen game or reopens the vote. */
@@ -52,6 +55,10 @@ export interface RoomActions {
   shadeClue(round: number, text: string): void;
   shadePick(round: number, stage: number, square: ShadeSquare): void;
   shadeNext(): void;
+  /** Hex Harvest: every move, sent as is (the server checks it). */
+  harvest(m: HarvestMessage): void;
+  /** Tile Towns: lay the drawn tile, turned, with what to do with a piece. */
+  townsPlace(turn: number, x: number, y: number, rot: number, move: TownsMove): void;
   /** Who Wrote That?: send an answer, match an answer to a player, move on to the next prompt. */
   thingsAnswer(text: string): void;
   thingsGuess(answer: number, player: PlayerId): void;
@@ -96,6 +103,10 @@ export interface RoomActions {
   serverNow(): number;
   kick(player: PlayerId): void;
   playAgain(): void;
+  /** The host hands the host crown to another player. */
+  makeHost(player: PlayerId): void;
+  /** Mid-game: the host stops the game and takes everyone back to the lobby. */
+  endGame(): void;
   /** Tells the room this player is leaving for good and forgets the seat. */
   leave(): void;
   dismissNotice(): void;
@@ -233,6 +244,8 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
   const shadeClue = useCallback((round: number, text: string) => void send({ type: "shadeClue", round, text }), [send]);
   const shadePick = useCallback((round: number, stage: number, square: ShadeSquare) => void send({ type: "shadePick", round, stage, square }), [send]);
   const shadeNext = useCallback(() => void send({ type: "shadeNext" }), [send]);
+  const harvest = useCallback((m: HarvestMessage) => void send(m), [send]);
+  const townsPlace = useCallback((turn: number, x: number, y: number, rot: number, move: TownsMove) => void send({ type: "townsPlace", turn, x, y, rot, move }), [send]);
   const thingsAnswer = useCallback((text: string) => void send({ type: "thingsAnswer", text }), [send]);
   const thingsGuess = useCallback((answer: number, player: PlayerId) => void send({ type: "thingsGuess", answer, player }), [send]);
   const thingsNext = useCallback(() => void send({ type: "thingsNext" }), [send]);
@@ -278,6 +291,8 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
   const serverNow = useCallback(() => connRef.current?.clock.serverNow() ?? Date.now(), []);
   const kick = useCallback((player: PlayerId) => void send({ type: "kick", player }), [send]);
   const playAgain = useCallback(() => void send({ type: "playAgain" }), [send]);
+  const makeHost = useCallback((player: PlayerId) => void send({ type: "makeHost", player }), [send]);
+  const endGame = useCallback(() => void send({ type: "endGame" }), [send]);
   const dismissNotice = useCallback(() => dispatch({ type: "dismissNotice" }), []);
   const leave = useCallback(() => {
     const conn = connRef.current;
@@ -323,6 +338,8 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
     shadeClue,
     shadePick,
     shadeNext,
+    harvest,
+    townsPlace,
     thingsAnswer,
     thingsGuess,
     thingsNext,
@@ -358,6 +375,8 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
     serverNow,
     kick,
     playAgain,
+    makeHost,
+    endGame,
     leave,
     dismissNotice,
   };

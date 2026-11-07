@@ -193,6 +193,7 @@ function roundMessage(g: ShadeState, player: PlayerId | null): ServerMessageBody
     players: g.players,
     done: g.players.filter((p) => picked(g, p)),
     mine: g.picks.filter((p) => p.player === player).map((p) => p.square),
+    earlier: g.picks.filter((p) => p.stage < g.stage).map((p) => ({ player: p.player, square: p.square })),
   };
 }
 

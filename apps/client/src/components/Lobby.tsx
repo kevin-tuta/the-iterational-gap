@@ -8,6 +8,7 @@ import { ConfirmButton } from "./ConfirmButton.js";
 import { Icon } from "./Icon.js";
 import { FullscreenButton } from "./FullscreenButton.js";
 import { GameVote, startNote } from "./GameVote.js";
+import { SuggestSheet } from "./Suggestions.js";
 import { InviteSheet } from "./InviteSheet.js";
 import { BotControls } from "./GameOptions.js";
 
@@ -28,6 +29,8 @@ interface LobbyProps {
 export function Lobby({ code, view, joinBase, onStart, onVote, onKick, onLeave, onRename, onAddBot, onRemoveBots }: LobbyProps) {
   const [inviting, setInviting] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
+  const closeSuggest = useCallback(() => setSuggesting(false), []);
   // Stable callbacks: the sheets focus their close button when these change, which must not happen on every roster update.
   const closeInvite = useCallback(() => setInviting(false), []);
   const closeRename = useCallback(() => setRenaming(false), []);
@@ -68,6 +71,9 @@ export function Lobby({ code, view, joinBase, onStart, onVote, onKick, onLeave, 
       </section>
 
       <GameVote view={view} onVote={onVote} />
+      <button type="button" className="btn ghost suggest-open" onClick={() => setSuggesting(true)}>
+        {S.suggest.open}
+      </button>
 
       {imHost ? (
         <section className="settings-block" aria-labelledby="testing-title">
@@ -99,6 +105,7 @@ export function Lobby({ code, view, joinBase, onStart, onVote, onKick, onLeave, 
       </footer>
 
       {inviting ? <InviteSheet code={code} joinBase={joinBase} onClose={closeInvite} /> : null}
+      {suggesting ? <SuggestSheet name={me?.name ?? null} room={code} onClose={closeSuggest} /> : null}
       {renaming && me ? <RenameSheet name={me.name} onSave={onRename} onClose={closeRename} /> : null}
     </main>
   );

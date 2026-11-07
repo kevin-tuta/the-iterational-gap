@@ -19,6 +19,8 @@ import { BigImposterResult, BigImposterResults, BigImposterRound, BigImposterWor
 import { BigMapBet, BigMapGuess, BigMapResults, BigMapReveal, BigMapTeamVote } from "./MapScreens.js";
 import { BigCodes, BigCodesTeams } from "./CodesScreens.js";
 import { BigShadeResults, BigShadeReveal, BigShadeRound } from "./ShadeScreens.js";
+import { BigHarvest } from "./HarvestScreens.js";
+import { BigTowns, BigTownsResults } from "./TownsScreens.js";
 import { BigDialResults, BigDialReveal, BigDialRound } from "./DialScreens.js";
 import { BigTimelineBet, BigTimelineGuess, BigTimelineResults, BigTimelineReveal } from "./TimelineScreens.js";
 import { BigMind, BigMindLevel, BigMindResults } from "./MindScreens.js";
@@ -26,7 +28,7 @@ import { BigPatchDraw, BigPatchPrompts, BigPatchResults, BigPatchSheet } from ".
 import { BigProbe, BigProbeResults, BigProbeWords } from "./ProbeScreens.js";
 import { BigBluffResults, BigBluffReveal, BigBluffVote, BigBluffWrite } from "./BluffScreens.js";
 import { BigTiles, BigTilesResults } from "./TilesScreens.js";
-import { SoundControl, useRoomSounds } from "./SoundControl.js";
+import { SoundControl, TimerSounds, useRoomSounds } from "./SoundControl.js";
 import { BigThingsGuess, BigThingsResults, BigThingsReveal, BigThingsWrite } from "./ThingsScreens.js";
 import { BotControls } from "./GameOptions.js";
 import { BigSetup } from "./SetupScreen.js";
@@ -55,10 +57,11 @@ export function BigScreen({ code }: { code: string }) {
   if (view.fatal) return <FatalScreen fatal={view.fatal} big />;
   if (!view.welcomed) return <Splash big text={S.screen.connecting} showExit />;
 
+  const inGame = view.phase !== "lobby" && view.phase !== "setup";
   return (
-    <>
+    <TimerSounds.Provider value={BIG_TICKS}>
       <ReconnectBanner status={view.status} welcomed={view.welcomed} />
-      <SoundControl />
+      <SoundControl onEndGame={inGame && isScreenHost(view) ? room.endGame : null} />
       {view.phase === "lobby" ? (
         <ScreenLobby code={code} room={room} joinBase={joinBase} />
       ) : view.phase === "setup" ? (
@@ -73,9 +76,12 @@ export function BigScreen({ code }: { code: string }) {
         </>
       )}
       <Toast notice={view.notice} onDismiss={room.dismissNotice} />
-    </>
+    </TimerSounds.Provider>
   );
 }
+
+/** The big screen's countdowns tick, following its mute switch. */
+const BIG_TICKS = { on: true, always: false };
 
 function ScreenLobby({ code, room, joinBase }: { code: string; room: UseRoom; joinBase: JoinBase }) {
   const { view } = room;
@@ -86,8 +92,8 @@ function ScreenLobby({ code, room, joinBase }: { code: string; room: UseRoom; jo
 
   const status = hosting
     ? need > 0
-      ? S.screen.youHostNeedMore(need)
-      : S.screen.youHost
+      ? S.screen.youHostNeedMore(host?.name ?? null, need)
+      : S.screen.youHost(host?.name ?? null)
     : !host
       ? S.screen.waitingForHostUnknown
       : need > 0
@@ -126,6 +132,16 @@ function ScreenLobby({ code, room, joinBase }: { code: string; room: UseRoom; jo
                 ) : null}
                 {!p.connected ? <span className="tile-off">{S.lobby.offline}</span> : null}
                 {p.bot ? <span className="tile-bot">{S.lobby.bot}</span> : null}
+                {hosting && p.id !== view.hostId && !p.bot ? (
+                  <ConfirmButton
+                    className="tile-make-host"
+                    label={<Icon name="crown" size={16} />}
+                    armedLabel={S.lobby.makeHostConfirm}
+                    ariaLabel={S.lobby.makeHostLabel(p.name)}
+                    armedAriaLabel={S.lobby.makeHostConfirmLabel(p.name)}
+                    onConfirm={() => room.makeHost(p.id)}
+                  />
+                ) : null}
                 {hosting ? (
                   <ConfirmButton
                     className="tile-kick"
@@ -234,6 +250,10 @@ function ScreenInGame({ room }: { room: UseRoom }) {
       return <BigShadeRound view={view} serverNow={serverNow} />;
     case "shadeReveal":
       return <BigShadeReveal view={view} onNext={isScreenHost(view) ? room.shadeNext : null} />;
+    case "harvest":
+      return <BigHarvest view={view} onPlayAgain={null} />;
+    case "townsTurn":
+      return <BigTowns view={view} />;
     case "dialClue":
     case "dialGuess":
       return <BigDialRound view={view} serverNow={serverNow} />;
@@ -263,6 +283,8 @@ function ScreenInGame({ room }: { room: UseRoom }) {
       return <BigProbe view={view} serverNow={serverNow} />;
     case "results":
       if (view.game === "shade") return <BigShadeResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;
+      if (view.game === "harvest") return <BigHarvest view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;
+      if (view.game === "towns") return <BigTownsResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;
       if (view.game === "dial") return <BigDialResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;
       if (view.game === "timeline") return <BigTimelineResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;
       if (view.game === "bluff") return <BigBluffResults view={view} onPlayAgain={isScreenHost(view) ? room.playAgain : null} />;

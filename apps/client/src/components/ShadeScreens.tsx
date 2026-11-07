@@ -145,7 +145,7 @@ export function ShadeClueScreen({ room, onLeave }: { room: UseRoom; onLeave: () 
               {S.shade.sendClue}
             </button>
           </form>
-          <Grid tall target={r.target} />
+          <Grid tall target={r.target} marks={earlierMarks(view, r)} />
         </>
       ) : (
         <>
@@ -174,7 +174,7 @@ export function ShadePickScreen({ room, onLeave }: { room: UseRoom; onLeave: () 
       {r.cue === view.you && r.target ? (
         <>
           <p className="muted center-text">{S.shade.cueWait}</p>
-          <Grid tall target={r.target} />
+          <Grid tall target={r.target} marks={earlierMarks(view, r)} />
         </>
       ) : !playing ? (
         <>
@@ -224,6 +224,9 @@ function ScoreList({ view, scores, big }: { view: RoomView; scores: readonly Sco
     </ol>
   );
 }
+
+/** The first clue's picks, shown while the second clue is given and picked. */
+const earlierMarks = (view: RoomView, r: Round): Mark[] => r.earlier.map((p) => ({ square: p.square, ...swatchFor(p.player), label: initialOf(playerName(view, p.player)) }));
 
 const marksOf = (view: RoomView, res: Reveal): Mark[] => res.picks.map((p) => ({ square: p.square, ...swatchFor(p.player), label: initialOf(playerName(view, p.player)), second: p.stage === 2 }));
 
@@ -352,7 +355,8 @@ export function BigShadeRound({ view, serverNow }: { view: RoomView; serverNow: 
       </header>
       <Clues clues={r.clues} big />
       {clueing ? <p className="big-status center-text">{S.shade.bigClue(playerName(view, r.cue), r.stage)}</p> : null}
-      <Grid big />
+      {r.earlier.length > 0 ? <p className="big-status muted center-text">{S.shade.earlierPicks}</p> : null}
+      <Grid big marks={earlierMarks(view, r)} />
       {clueing ? null : <Progress done={r.done.length} total={r.players.length} big />}
     </main>
   );

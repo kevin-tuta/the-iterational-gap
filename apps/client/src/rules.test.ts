@@ -1,4 +1,4 @@
-import { BLUFF, CODES, DEFAULT_SETTINGS, GAMES, GAME_MAX_PLAYERS, GAME_MIN_PLAYERS, IMPOSTER, MAP, mapPoints, MIND, mindLevels, mindLives, PATCH, PATCH_GRIDS, PROBE, THINGS, TILES, TIMELINE, DIAL, SHADE, TILE_VALUES, tilesHandSize, type GameId } from "@dtg/protocol";
+import { BLUFF, CODES, DEFAULT_SETTINGS, GAMES, GAME_MAX_PLAYERS, GAME_MIN_PLAYERS, IMPOSTER, MAP, mapPoints, MIND, mindLevels, mindLives, PATCH, PATCH_GRIDS, PROBE, THINGS, TILES, TIMELINE, DIAL, SHADE, HARVEST, HARVEST_DECK, HARVEST_HARBOURS, HARVEST_COSTS, TILE_VALUES, tilesHandSize, type GameId, TOWNS, TOWNS_BASE, TOWNS_RIVER, TOWNS_TILES, townsCount } from "@dtg/protocol";
 import { describe, expect, it } from "vitest";
 import { RULES, findRules, searchTerms } from "./rules.js";
 
@@ -163,6 +163,26 @@ describe("the rule book", () => {
     expect(text("map-bets")).toContain(`at least ${MAP.betPlayers} players`);
   });
 
+  it("states the numbers Hex Harvest actually uses", () => {
+    const text = (id: string) => RULES.find((r) => r.id === id)!.text.join(" ");
+    const sum = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
+    expect(text("harvest-players")).toContain(`${GAME_MIN_PLAYERS.harvest} to ${GAME_MAX_PLAYERS.harvest} players`);
+    expect(text("harvest-players")).toContain(`9 harbours`);
+    expect(HARVEST_HARBOURS.small).toHaveLength(9);
+    expect(HARVEST_HARBOURS.large).toHaveLength(11);
+    expect(text("harvest-players")).toContain(`${HARVEST.pieces.road} roads, ${HARVEST.pieces.settlement} settlements and ${HARVEST.pieces.city} cities`);
+    expect(text("harvest-goal")).toContain(`${HARVEST.winPoints} points`);
+    expect(text("harvest-seven")).toContain(`more than ${HARVEST.handLimit} cards`);
+    expect(text("harvest-dev")).toContain(`${sum(HARVEST_DECK.small)} cards with 3 or 4 players: ${HARVEST_DECK.small.knight} knights, ${HARVEST_DECK.small.point} victory points, ${HARVEST_DECK.small.roads} road building, ${HARVEST_DECK.small.plenty} year of plenty and ${HARVEST_DECK.small.monopoly} monopoly`);
+    expect(text("harvest-dev")).toContain(`there are ${sum(HARVEST_DECK.large)}: ${HARVEST_DECK.large.knight} knights, ${HARVEST_DECK.large.point} victory points, ${HARVEST_DECK.large.roads} road building, ${HARVEST_DECK.large.plenty} year of plenty and ${HARVEST_DECK.large.monopoly} monopoly`);
+    expect(text("harvest-points")).toContain(`at least ${HARVEST.longestRoadMin} roads`);
+    expect(text("harvest-points")).toContain(`play ${HARVEST.largestArmyMin} knights`);
+    expect(text("harvest-points")).toContain(`${HARVEST.bonusPoints} points for the longest`);
+    expect(HARVEST_COSTS.city).toEqual({ grain: 2, ore: 3 });
+    expect(text("harvest-building")).toContain("A city costs 2 grain and 3 ore");
+    expect(HARVEST_COSTS.dev).toEqual({ wool: 1, grain: 1, ore: 1 });
+  });
+
   it("states the numbers Shade Hunt actually uses", () => {
     const text = (id: string) => RULES.find((r) => r.id === id)!.text.join(" ");
     expect(text("shade-goal")).toContain(`${SHADE.cols * SHADE.rows} colours`);
@@ -176,6 +196,33 @@ describe("the rule book", () => {
     expect(text("shade-clues")).toContain(`${SHADE.banned.slice(0, -1).join(", ")} or ${SHADE.banned.at(-1)}`);
     expect(text("shade-scoring")).toContain(`on the colour scores ${SHADE.points[0]} points, a pick on one of the 8 squares around it scores ${SHADE.points[1]}, and a pick one square further out scores ${SHADE.points[2]}`);
     expect(text("shade-scoring")).toContain(`scores ${SHADE.cuePoint} point for each pick`);
+  });
+
+  it("states the numbers Tile Towns actually uses, and lists every tile with its count", () => {
+    const text = (id: string) => RULES.find((r) => r.id === id)!.text.join(" ");
+    expect(text("towns-players")).toContain(`${GAME_MIN_PLAYERS.towns} to ${GAME_MAX_PLAYERS.towns} players`);
+    expect(text("towns-players")).toContain(`${TOWNS.followers} followers and 1 abbot`);
+    expect(text("towns-players")).toContain(`All ${townsCount(TOWNS_BASE)} tiles`);
+    const P = TOWNS.points;
+    expect(text("towns-scoring")).toContain(`${P.road} point a tile`);
+    expect(text("towns-scoring")).toContain(`${P.city} points a tile and ${P.pennant} for each pennant`);
+    expect(text("towns-scoring")).toContain(`scores ${P.cloister} as soon as`);
+    expect(text("towns-end")).toContain(`1 a tile and ${P.pennantOpen} a pennant`);
+    expect(P.cityOpen).toBe(1);
+    expect(text("towns-end")).toContain(`scores ${P.farm} points for every finished city`);
+    expect(text("towns-river")).toContain(`the ${townsCount(TOWNS_RIVER)} river tiles`);
+    expect(DEFAULT_SETTINGS.townsRiver).toBe(true);
+    // Every base tile kind with its count (the ones with a garden counted in), and the gardens.
+    const list = text("towns-tiles");
+    const letters = [...new Set(TOWNS_BASE.map((k) => k[0]!))];
+    expect(letters).toHaveLength(24);
+    for (const l of letters) expect(list, l).toContain(`${l} (${townsCount(TOWNS_BASE.filter((k) => k[0] === l))}):`);
+    expect(list).toContain(`That is ${townsCount(TOWNS_BASE)} tiles, ${townsCount(TOWNS_BASE.filter((k) => k.endsWith("g")))} of them with a garden.`);
+    expect(list).toContain(`The river (${townsCount(TOWNS_RIVER)})`);
+    const riverCounts = [...list.matchAll(/\((\d+)\)/g)].map((m) => Number(m[1])).slice(-10);
+    expect(riverCounts).toEqual(TOWNS_RIVER.map((k) => TOWNS_TILES[k].count));
+    // Our own name: the game it is like is never named.
+    expect(RULES.filter((r) => r.game === "towns").some((r) => /carcassonne/i.test(JSON.stringify(r)))).toBe(false);
   });
 
   it("states the numbers On the Dial actually uses", () => {

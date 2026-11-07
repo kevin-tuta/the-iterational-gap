@@ -3,9 +3,11 @@ import type { AccessEnv } from "./access.js";
 import type { PasscodeEnv } from "./passcode.js";
 import { RoomHost, type SocketKind, type Sockets } from "./room-host.js";
 import { ChunkedStore, type Rows } from "./store.js";
+import type { SuggestionsDO } from "./suggestions-do.js";
 
 export interface Env extends AccessEnv, PasscodeEnv {
   ROOM: DurableObjectNamespace<RoomDO>;
+  SUGGESTIONS: DurableObjectNamespace<SuggestionsDO>;
 }
 
 /** More sockets than this in one room (players and big screens together) are refused. */

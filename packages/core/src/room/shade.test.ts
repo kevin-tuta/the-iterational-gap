@@ -72,6 +72,7 @@ describe("a round", () => {
     const [x, y, z] = others(h);
     pick(h, x!, away(h, 0));
     expect(h.last(x!, "shadeRound")).toMatchObject({ mine: [away(h, 0)], done: [h.ids.get(x!)] });
+    expect(h.last(x!, "shadeRound")!.earlier).toEqual([]); // picks for the clue being picked stay hidden
     pick(h, x!, away(h, 1));
     expect(h.last(x!, "error")).toMatchObject({ code: "notAllowed" });
     pick(h, cue(h), away(h, 0));
@@ -80,6 +81,12 @@ describe("a round", () => {
     pick(h, z!, away(h, 5));
     expect(h.state.phase).toBe("shadeClue");
     expect(g(h).stage).toBe(2);
+    // On the second clue everyone (the cue giver and the big screen included) sees the first clue's picks.
+    expect(h.last(cue(h), "shadeRound")!.earlier).toEqual([
+      { player: h.ids.get(x!), square: away(h, 0) },
+      { player: h.ids.get(y!), square: away(h, 2) },
+      { player: h.ids.get(z!), square: away(h, 5) },
+    ]);
     clue(h, "Very ripe avocado");
     expect(h.last(cue(h), "error")).toMatchObject({ code: "badMessage" });
     clue(h, "Ripe avocado");

@@ -89,7 +89,7 @@ try {
   await screen.getByRole("button", { name: "Use this screen as the big screen" }).click();
   await screen.waitForURL(/\/screen\/BCDF$/);
   const code = "BCDF";
-  await screen.getByText("This screen is the host", { exact: false }).waitFor();
+  await screen.getByText("This screen hosts", { exact: false }).waitFor();
   check(true, "the big screen that creates the room is its host");
   check((await text(screen)).includes("localhost") || (await text(screen)).includes("Phones can't open"), "on a loopback address the big screen asks for the network address");
   await screen.screenshot({ path: join(shots, "02-screen-needs-address.png") });
@@ -109,8 +109,7 @@ try {
   check(await eventually(async () => (await tileNames(screen)).join() === "Ann"), "big screen shows Ann the moment she joins");
   check((await text(screen)).includes("2 more players needed"), "the big screen (host) says how many more players are needed");
   check(await screen.getByRole("button", { name: "Next: game options" }).isDisabled(), "closing the vote, on the big screen, is disabled below three players");
-  check((await text(phoneA)).includes("The big screen closes the vote"), "phones wait for the big screen");
-  check((await phoneA.getByRole("button", { name: "Next: game options" }).count()) === 0, "phones have no Start button when a big screen hosts");
+  check((await phoneA.getByRole("button", { name: "Next: game options" }).count()) === 1, "the first phone holds the host crown beside the big screen, so it can close the vote too");
 
   const ctxB = await newContext(phoneOpts);
   const phoneB = await joinAs(ctxB, code, "Ben");
@@ -120,9 +119,11 @@ try {
   check(await eventually(async () => (await rowNames(phoneA)).join() === "Ann,Ben,Cy"), "the first phone sees everyone live");
   check(await eventually(async () => (await rowNames(phoneC)).join() === "Ann,Ben,Cy"), "a later joiner sees the players already there");
   check(await eventually(async () => !(await screen.getByRole("button", { name: "Next: game options" }).isDisabled())), "closing the vote enables at three players");
-  check((await text(phoneB)).includes("The big screen closes the vote"), "every phone says the big screen starts the game");
-  check((await phoneA.locator(".tag.host").count()) === 0, "no phone is marked as host");
-  check((await phoneA.locator(".kick").count()) === 0 && (await phoneB.locator(".kick").count()) === 0, "phones have no Remove buttons");
+  check((await text(phoneB)).includes("The big screen closes the vote"), "the other phones say the big screen starts the game");
+  check((await phoneB.getByRole("button", { name: "Next: game options" }).count()) === 0, "...and have no Start button");
+  check((await phoneB.locator(".player-row", { hasText: "Ann" }).locator(".tag.host").count()) === 1, "Ann is marked as host");
+  check((await phoneA.locator(".kick").count()) === 2 && (await phoneB.locator(".kick").count()) === 0, "only the host phone has Remove buttons");
+  check((await screen.locator(".tile-make-host").count()) === 2, "the big screen can hand the crown to another player");
   check((await screen.locator(".tile-kick").count()) === 3, "the big screen can remove any player");
 
   // Names: duplicates get a number
@@ -200,6 +201,12 @@ try {
   await screen2.screenshot({ path: join(shots, "08-screen-25-players-768p.png") });
   check(await allTilesVisible(screen2), "...and on a 1366x768 laptop");
   check(!(await screen2.evaluate(() => document.documentElement.scrollHeight > window.innerHeight + 1)), "...without scrolling");
+
+  // The big screen hands the crown to Cy: Ann's phone loses the host's buttons.
+  await screen.locator(".tile", { hasText: "Cy" }).hover();
+  await screen.getByRole("button", { name: "Make Cy the host: their phone gets the host's buttons" }).click();
+  await screen.getByRole("button", { name: "Tap again to make Cy the host" }).click();
+  check(await eventually(async () => (await phoneA.getByRole("button", { name: "Next: game options" }).count()) === 0), "the big screen hands the host crown to another player");
 
   // Start the game: every device leaves the lobby
   await screen.getByRole("button", { name: "Next: game options" }).click();

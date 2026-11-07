@@ -6,6 +6,7 @@ import type { UseRoom } from "../use-room.js";
 import { Avatar } from "./Avatar.js";
 import { ConfirmButton } from "./ConfirmButton.js";
 import { Countdown, GameHeader, Progress } from "./GameBits.js";
+import { EventFlash, type FlashTone } from "./BigFlash.js";
 import { Icon } from "./Icon.js";
 import { RuleBookButton } from "./RuleBook.js";
 
@@ -474,10 +475,13 @@ export function BigProbe({ view, serverNow }: { view: RoomView; serverNow: () =>
       <p className="big-status" role="status" aria-live="polite">
         {eventLine(view, st.last) ?? S.probe.askHint}
       </p>
+      <EventFlash id={st.last?.id ?? null} text={eventLine(view, st.last)} tone={probeTone(st.last)} />
       <Racks view={view} st={st} big />
     </main>
   );
 }
+
+const probeTone = (e: ProbeEvent | null): FlashTone => (e?.kind === "hit" || e?.kind === "guessRight" ? "good" : e?.kind === "miss" || e?.kind === "dotMiss" || e?.kind === "guessWrong" ? "bad" : "info");
 
 export function BigProbeResults({ view, onPlayAgain }: { view: RoomView; onPlayAgain: (() => void) | null }) {
   const results = view.probe?.results;

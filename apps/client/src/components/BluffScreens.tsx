@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type CSSProperties, type FormEvent } from "react";
 import { BLUFF, type PlayerId, type ScoreLine } from "@dtg/protocol";
 import { hostOf, isHost, playerName, screenHosts, type RoomView } from "../room-state.js";
 import { S } from "../strings.js";
@@ -6,6 +6,7 @@ import type { UseRoom } from "../use-room.js";
 import { Avatar } from "./Avatar.js";
 import { ConfirmButton } from "./ConfirmButton.js";
 import { Countdown, GameHeader, Progress } from "./GameBits.js";
+import { ArrivalPops } from "./BigFlash.js";
 import { Icon } from "./Icon.js";
 import { RuleBookButton } from "./RuleBook.js";
 
@@ -158,14 +159,15 @@ function ScoreList({ view, scores, big }: { view: RoomView; scores: readonly Sco
 
 /** Every definition with the truth about it: the real one first, then the fakes that fooled the most. */
 function RevealBody({ view, res, big }: { view: RoomView; res: Reveal; big?: boolean }) {
-  const options = [...res.options].sort((a, b) => Number(b.real) - Number(a.real) || b.voters.length - a.voters.length);
+  // On the big screen the made-up ones come first, one at a time, and the real one lands last; a phone lists the real one first.
+  const options = [...res.options].sort((a, b) => (big ? Number(a.real) - Number(b.real) || a.voters.length - b.voters.length : Number(b.real) - Number(a.real) || b.voters.length - a.voters.length));
   const earned = [...res.points].sort((a, b) => b.points - a.points);
   return (
     <div className={`results imp-results${big ? " big" : ""}`}>
       <section>
         <ul className={`bl-reveal${big ? " big" : ""}`}>
-          {options.map((o) => (
-            <li key={o.id} className={`bl-revealed${o.real ? " real" : ""}`}>
+          {options.map((o, i) => (
+            <li key={o.id} className={`bl-revealed${o.real ? " real" : ""}`} style={{ "--i": i } as CSSProperties}>
               <span className="lbl">{o.real ? S.bluff.real : S.bluff.wroteBy(names(view, o.authors))}</span>
               <span className="bl-text">{o.text}</span>
               <span className="muted small">{o.voters.length > 0 ? S.bluff.pickedBy(names(view, o.voters)) : S.bluff.nobodyPicked}</span>
@@ -265,6 +267,7 @@ export function BigBluffWrite({ view, serverNow }: { view: RoomView; serverNow: 
       <h1 className="big-title bl-big-word">{r.word}</h1>
       <p className="big-status muted">{S.bluff.bigWriteHint}</p>
       <Progress done={r.done.length} total={r.players.length} big />
+      <ArrivalPops view={view} ids={r.done} verb={S.flash.wrote} />
     </main>
   );
 }
@@ -290,6 +293,7 @@ export function BigBluffVote({ view, serverNow }: { view: RoomView; serverNow: (
       <p className="big-status muted" aria-live="polite">
         {S.bluff.voted(o.voted.length, o.players.length)}
       </p>
+      <ArrivalPops view={view} ids={o.voted} verb={S.flash.voted} />
     </main>
   );
 }

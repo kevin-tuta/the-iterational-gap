@@ -1,7 +1,7 @@
 # Game Room
 
 A room of browser party games. Players join a room and vote for a game in the lobby; the host closes the vote,
-sets the chosen game's options, and starts it. Thirteen games so far: **Drawing Telephone**, **Word Tiles** (Bananagrams rules), **Imposter** (a bluffing game
+sets the chosen game's options, and starts it. Fifteen games so far: **Drawing Telephone**, **Word Tiles** (Bananagrams rules), **Imposter** (a bluffing game
 played out loud; the app deals the cards, takes the vote and keeps score), **Letter Probe** (hide a word,
 take turns asking each other for letters) **Fake Definitions** (make up a meaning for an obscure word, then
 spot the real one), **Who Wrote That?** (answer a prompt unsigned, then work out who wrote what), **Patchwork**
@@ -10,8 +10,10 @@ world map for a country, a city, a capital, a building, a natural feature, an ev
 play numbered cards in rising order together, without a word), **Cover Names** (Codenames: two teams, one-word
 clues from each spymaster, and an assassin to avoid), **Then & Now** (Timeline: put moments in history in
 order on a growing timeline, or guess their years and bet on whose guess is closest), **On the Dial**
-(Wavelength: one player clues where a hidden target sits between two opposites, everyone else turns a dial) and
-**Shade Hunt** (Hues and Cues: clue one colour of hundreds in a word or two, and everyone tries to pick it out). See `docs/DECISIONS.md`.
+(Wavelength: one player clues where a hidden target sits between two opposites, everyone else turns a dial),
+**Shade Hunt** (Hues and Cues: clue one colour of hundreds in a word or two, and everyone tries to pick it out),
+**Hex Harvest** (a trading and building game on a board of hexes: collect resources, trade, build roads, settlements and cities; see `docs/HEX-HARVEST.md`) and
+**Tile Towns** (lay square tiles to build roads, cities, monasteries and fields, and score with your followers; see `docs/TILE-TOWNS.md`). See `docs/DECISIONS.md`.
 
 Drawing Telephone is a party game where prompts mutate as they pass between players as drawings and guesses,
 then every chain is replayed as a time-lapse story. See `docs/` for the Design Plan, Coding Plan
@@ -65,6 +67,8 @@ pnpm client:e2e   # Playwright: the lobby check, then a whole solo game against 
                   # Then & Now with three phones and a big screen (years and bets), then placing on one phone,
                   # On the Dial with three phones and a big screen (a clue, a dragged dial, the answer),
                   # Shade Hunt with three phones and a big screen (both clues, picks, the answer),
+                  # Hex Harvest with three iPhone SE phones and a big screen (setup, a roll, an offer accepted, a road),
+                  # Tile Towns with two phones and a big screen (a game in each tile art, a city scored, the end),
                   # and Patchwork and Pinpoint on four phones: iPhones in WebKit (Safari's engine), an Android in Chromium.
                   # First time: pnpm --filter @dtg/client exec playwright install chromium webkit
 ```
@@ -92,8 +96,16 @@ pnpm server:dev:lan        # wrangler on http://0.0.0.0:8787 so phones on your W
 Open `http://localhost:8787` on the computer and choose **Use this screen as the big screen**. A page open at
 `localhost` can't give phones a usable QR code, so the big screen asks for the computer's network address (for
 example `192.168.1.20:8787`); type it once and it is remembered. Phones scan the QR code, type a name, and
-appear on the big screen. The big screen is the host: it closes the vote, sets the game's options, starts the game, and paces the
-reveal (Next, or Space / → on its keyboard). Without a big screen, the first player to join hosts.
+appear on the big screen. The big screen hosts: it closes the vote, sets the game's options, starts the game, and paces the
+reveal (Next, or Space / → on its keyboard). The first player to join holds the host crown too, so their phone has the same
+buttons (Next, Start, "Lobby" to end a game early) and nobody has to walk over to the big screen; the big screen can hand the
+crown to another player (the crown button on their tile). Without a big screen, the crown holder hosts alone.
+
+### Suggestion box
+
+In the lobby, under the game vote, players can send a game idea, a feature request or a bug. They are kept for good, across
+rooms, in their own Durable Object (`apps/server/src/suggestions-do.ts`). The owner reads and deletes them at `/suggestions`
+(host only, like `/host`).
 
 Note: this snapshot was built and verified in an environment without npm registry access, so
 there is no `pnpm-lock.yaml` yet; `pnpm install` creates it. Tests were run with Bun's

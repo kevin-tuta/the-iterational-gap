@@ -76,3 +76,44 @@ export function roomSocketUrl(code: string, loc: { protocol: string; host: strin
   const scheme = loc.protocol === "https:" ? "wss" : "ws";
   return `${scheme}://${loc.host}/api/${role === "display" ? "host/" : ""}rooms/${encodeURIComponent(code)}/ws`;
 }
+
+export type SuggestionKind = "game" | "bug" | "feature";
+export interface Suggestion {
+  id: number;
+  at: number;
+  kind: SuggestionKind;
+  text: string;
+  name: string | null;
+  room: string | null;
+}
+
+/** Drops a game idea, bug or feature in the suggestion box, which the owner reads later. */
+export async function sendSuggestion(s: { kind: SuggestionKind; text: string; name?: string | null; room?: string | null }, fetchFn: typeof fetch = fetch): Promise<"ok" | "rateLimited" | "failed"> {
+  try {
+    const res = await fetchFn("/api/suggestions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(s) });
+    if (res.ok) return "ok";
+    return res.status === 429 ? "rateLimited" : "failed";
+  } catch {
+    return "failed";
+  }
+}
+
+/** Every suggestion, newest first (host only). Null when they can't be fetched. */
+export async function listSuggestions(fetchFn: typeof fetch = fetch): Promise<Suggestion[] | null> {
+  try {
+    const res = await fetchFn("/api/host/suggestions");
+    if (!res.ok) return null;
+    const body = (await res.json()) as { suggestions?: unknown };
+    return Array.isArray(body.suggestions) ? (body.suggestions as Suggestion[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function deleteSuggestion(id: number, fetchFn: typeof fetch = fetch): Promise<boolean> {
+  try {
+    return (await fetchFn(`/api/host/suggestions/${id}`, { method: "DELETE" })).ok;
+  } catch {
+    return false;
+  }
+}

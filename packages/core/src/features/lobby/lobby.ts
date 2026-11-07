@@ -55,7 +55,8 @@ export const lobby: Feature = {
       s.players.push(player);
       s.conns[from.conn] = player.id;
       const host = findPlayer(s, s.hostId);
-      if (!s.hostScreen && (!host || host.status === "left" || host.bot)) s.hostId = player.id;
+      // A person always holds the host crown, beside any big screen that hosts too.
+      if (!host || host.status === "left" || host.bot) s.hostId = player.id;
       ctx.send(from.conn, { type: "welcome", you: player.id, screen: null, token: player.token, room: snapshot(s), serverNow: ctx.now });
       ctx.send(from.conn, phaseMessage(s, player.id));
       ctx.broadcast(roomUpdate(s));
@@ -223,6 +224,23 @@ export const lobby: Feature = {
       ctx.broadcast(roomUpdate(s));
     },
 
+    makeHost(ctx, from, msg) {
+      const s = ctx.state;
+      if (!canHost(s, from)) return ctx.error(from.conn, "notHost", "Only the host can hand on the host role");
+      const target = findPlayer(s, msg.player);
+      if (!target || target.bot || target.status === "left") return ctx.error(from.conn, "notAllowed", "That player can't host");
+      s.hostId = target.id;
+      if (!target.connected) s.hostHandoffAt = ctx.now + HOST_GRACE_MS;
+      else if (hostsSettled(s)) s.hostHandoffAt = null;
+      ctx.broadcast(roomUpdate(s));
+    },
+
+    endGame(ctx, from) {
+      if (!canHost(ctx.state, from)) return ctx.error(from.conn, "notHost", "Only the host can end the game");
+      if (beforeGame(ctx.state)) return ctx.error(from.conn, "wrongPhase", "No game is running");
+      ctx.emit({ type: "backToLobby" });
+    },
+
     playAgain(ctx, from) {
       if (!canHost(ctx.state, from)) return ctx.error(from.conn, "notHost", "Only the host can start a new game");
       if (ctx.state.phase !== "results") return ctx.error(from.conn, "wrongPhase", "The game is not over yet");
@@ -241,7 +259,7 @@ export const lobby: Feature = {
     playerConnected(ctx) {
       ctx.broadcast(roomUpdate(ctx.state));
       const host = findPlayer(ctx.state, ctx.state.hostId);
-      if (host?.connected) ctx.state.hostHandoffAt = null;
+      if (host?.connected && hostsSettled(ctx.state)) ctx.state.hostHandoffAt = null;
     },
 
     playerDisconnected(ctx, e) {
@@ -254,17 +272,14 @@ export const lobby: Feature = {
 
     hostTimeout(ctx) {
       const s = ctx.state;
-      if (s.hostScreen) {
-        if (findScreen(s, s.hostScreen)?.connected) return;
-        // The hosting screen is gone: another screen hosts, or else a person.
+      if (s.hostScreen && !findScreen(s, s.hostScreen)?.connected) {
+        // The hosting screen is gone: another screen hosts, or else the host player alone.
         const next = (s.screens ?? []).filter((x) => x.connected).sort((a, b) => a.order - b.order)[0];
         s.hostScreen = next?.id ?? null;
-        if (!next) passHost(ctx);
         ctx.broadcast(roomUpdate(s));
-        return;
       }
       const host = findPlayer(s, s.hostId);
-      if (host?.connected) return;
+      if (host?.connected && host.status !== "left") return;
       passHost(ctx);
     },
 
@@ -332,15 +347,20 @@ function joinScreen(ctx: Ctx, conn: string, tok: string | undefined): void {
   s.conns[conn] = null;
   s.screenConns[conn] = screen.id;
   const hostChanged = !s.hostScreen || !findScreen(s, s.hostScreen);
-  if (hostChanged) {
-    s.hostScreen = screen.id;
-    s.hostId = null;
-  }
-  if (s.hostScreen === screen.id) s.hostHandoffAt = null;
+  // The screen hosts alongside the host player, whose phone keeps the host's buttons too.
+  if (hostChanged) s.hostScreen = screen.id;
+  if (s.hostScreen === screen.id && hostsSettled(s)) s.hostHandoffAt = null;
   ctx.send(conn, { type: "welcome", you: null, screen: screen.id, token: screen.token, room: snapshot(s), serverNow: ctx.now });
   ctx.send(conn, phaseMessage(s, null));
   if (hostChanged) ctx.broadcast(roomUpdate(s));
   ctx.emit({ type: "screenJoined", conn });
+}
+
+/** Neither the hosting screen nor the host player is away, so no hand-off is due. */
+function hostsSettled(s: RoomState): boolean {
+  const screenOk = !s.hostScreen || findScreen(s, s.hostScreen)?.connected === true;
+  const host = findPlayer(s, s.hostId);
+  return screenOk && (!host || host.connected);
 }
 
 const normName = (name: string): string => name.trim().toLowerCase().replace(/\s+/g, " ");
@@ -369,7 +389,7 @@ function reattach(ctx: Ctx, conn: string, p: PlayerState): void {
   ctx.send(conn, { type: "welcome", you: p.id, screen: null, token: p.token, room: snapshot(s), serverNow: ctx.now });
   ctx.send(conn, phaseMessage(s, p.id));
   if (returning) {
-    if (!s.hostScreen && (!findPlayer(s, s.hostId) || findPlayer(s, s.hostId)?.status === "left")) s.hostId = p.id;
+    if (!findPlayer(s, s.hostId) || findPlayer(s, s.hostId)?.status === "left") s.hostId = p.id;
     ctx.broadcast(roomUpdate(s));
     if (p.status === "waiting") ctx.emit({ type: "playerJoined", player: p.id, midGame: true });
   } else if (!wasConnected) ctx.emit({ type: "playerConnected", player: p.id });

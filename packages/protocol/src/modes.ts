@@ -4,6 +4,8 @@ import { MAP, MAP_DECKS, MAP_DIFFICULTIES, MAP_SCORINGS, MAP_TEAM_MODES, MAP_ZOO
 import type { Settings } from "./settings.js";
 import { TIMELINE, TIMELINE_GUESSES, TIMELINE_LEVELS } from "./timeline.js";
 import { DIAL_DECKS } from "./dial.js";
+import { HARVEST_LAYOUTS } from "./harvest.js";
+import { TOWNS } from "./towns.js";
 
 /**
  * Modes: the settings that change how a game plays, each a switch or one of a few choices. In setup the
@@ -11,7 +13,7 @@ import { DIAL_DECKS } from "./dial.js";
  * are the host's alone. A game's modes are declared here once; the setup screen, the vote and the rules for
  * modes that don't go together all read this list.
  */
-export const MODE_KEYS = ["promptSource", "voting", "tilesScrabble", "tilesShowBoards", "imposterSource", "imposterCategories", "imposterGuess", "imposterShowVotes", "probeHideAsked", "mapZoom", "mapDifficulty", "mapDeck", "mapTeams", "mapScoring", "mapElimination", "mapHints", "mapBorders", "mapSpeedBonus", "mapBets", "timelineLevel", "timelineGuess", "timelineBets", "dialDeck", "shadeSecond"] as const satisfies readonly (keyof Settings)[];
+export const MODE_KEYS = ["promptSource", "voting", "tilesScrabble", "tilesShowBoards", "imposterSource", "imposterCategories", "imposterGuess", "imposterShowVotes", "probeHideAsked", "mapZoom", "mapDifficulty", "mapDeck", "mapTeams", "mapScoring", "mapElimination", "mapHints", "mapBorders", "mapSpeedBonus", "mapBets", "timelineLevel", "timelineGuess", "timelineBets", "dialDeck", "shadeSecond", "harvestLayout", "townsRiver", "townsTheme"] as const satisfies readonly (keyof Settings)[];
 export const ModeKeySchema = z.enum(MODE_KEYS);
 export type ModeKey = z.infer<typeof ModeKeySchema>;
 export type ModeValue = boolean | string;
@@ -66,6 +68,11 @@ export const GAME_MODES: Record<GameId, readonly Mode[]> = {
   ],
   dial: [{ key: "dialDeck", values: DIAL_DECKS }],
   shade: [{ key: "shadeSecond", values: SWITCH }],
+  harvest: [{ key: "harvestLayout", values: HARVEST_LAYOUTS }],
+  towns: [
+    { key: "townsRiver", values: SWITCH },
+    { key: "townsTheme", values: TOWNS.themes },
+  ],
 };
 
 export const isSwitch = (mode: Mode): boolean => typeof mode.values[0] === "boolean";
