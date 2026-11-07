@@ -772,6 +772,131 @@ export const RULES: readonly Rule[] = [
     words: "late disconnect reconnect quit refresh leave",
   },
 
+  /* ------------------------------------------------------------------ Hex Harvest */
+  {
+    game: "harvest",
+    id: "harvest-goal",
+    title: "The aim",
+    text: [
+      "The board is an island of land hexes. Settlements and cities on their corners collect resources (wood, brick, wool, grain and ore) whenever a hex's number is rolled. Trade them, and spend them on roads, settlements, cities and development cards.",
+      "The first player to reach 10 points on their own turn wins.",
+    ],
+    words: "objective how to play win resources",
+  },
+  {
+    game: "harvest",
+    id: "harvest-players",
+    title: "Players, the board and the pieces",
+    text: [
+      "3 to 6 players. With 3 or 4 the board has 19 land hexes and 9 harbours; with 5 or 6 it has 30 land hexes and 11 harbours.",
+      "The land is forest (wood), hills (brick), pasture (wool), fields (grain), mountains (ore) and desert, which produces nothing. Every hex but the desert has a number from 2 to 12; the dots under it show how often it comes up.",
+      "Each player has 15 roads, 5 settlements and 4 cities. There is no turn timer.",
+    ],
+    option: "The board is random and fair, or the beginner's layout",
+    words: "minimum maximum how many hexes harbours ports pieces timer large small board",
+  },
+  {
+    game: "harvest",
+    id: "harvest-layout",
+    title: "The board's layout",
+    text: [
+      "Random and fair: the land and the numbers are shuffled every game, and a 6 is never next to an 8 (they are rolled most often). The harbours' trades are shuffled too.",
+      "Beginner's layout: one fixed board, the same every game.",
+      "Either way the robber starts on the desert.",
+    ],
+    option: "The board is a mode",
+    words: "random beginner fixed layout shuffle six eight",
+  },
+  {
+    game: "harvest",
+    id: "harvest-setup",
+    title: "Setting up",
+    text: [
+      "In a random order, each player places a settlement and a road next to it. Then, in reverse order, each places a second settlement and road, so the last player places twice in a row.",
+      "The second settlement gives one card for each land hex around it.",
+      "A settlement can never be on a corner next to another settlement or city, anyone's: there is always at least one empty corner between them.",
+    ],
+    words: "start beginning first settlement second snake order distance rule",
+  },
+  {
+    game: "harvest",
+    id: "harvest-turn",
+    title: "A turn",
+    text: [
+      "Roll the dice (you may play a knight first). Every settlement next to a hex with that number collects 1 card of its resource, and every city 2. The hex with the robber produces nothing.",
+      "If the bank hasn't enough of a resource for everyone owed it, nobody gets any of it, unless only one player is owed it: they get what is left.",
+      "Then trade and build in any order, as often as you can pay, and end your turn.",
+    ],
+    words: "roll dice produce collect bank runs out order",
+  },
+  {
+    game: "harvest",
+    id: "harvest-seven",
+    title: "Rolling a 7 and the robber",
+    text: [
+      "On a 7 nobody collects. Everyone holding more than 7 cards puts back half of them, rounded down, choosing which on their own phone.",
+      "Then the player who rolled moves the robber to another hex (it can't stay where it is) and takes a random card from a player with a settlement or city next to it, if anyone there has a card.",
+      "A knight moves the robber the same way, without anyone putting cards back.",
+    ],
+    words: "seven 7 robber discard steal thief half",
+  },
+  {
+    game: "harvest",
+    id: "harvest-trading",
+    title: "Trading",
+    text: [
+      "On your turn, after the roll, you can post an offer to the table: what you give and what you want. Everyone else can accept it, turn it down, or send a counter. You pick whom to trade with. Players only trade with the player whose turn it is.",
+      "You can also trade with the bank: 4 of one resource for 1 of another. A settlement or city on a harbour makes it 3:1 for anything, or 2:1 for that harbour's resource.",
+      "With 5 or 6 players there is no trading in the build phase between turns.",
+    ],
+    words: "trade offer counter accept bank harbour port 4:1 3:1 2:1",
+  },
+  {
+    game: "harvest",
+    id: "harvest-building",
+    title: "Building",
+    text: [
+      "A road costs 1 wood and 1 brick, and must join one of your roads, settlements or cities. A road can't run on through a corner where someone else has built.",
+      "A settlement costs 1 wood, 1 brick, 1 wool and 1 grain, and must be on one of your roads, with the distance rule: no settlement or city on any corner next to it.",
+      "A city costs 2 grain and 3 ore, and replaces one of your settlements (which goes back to your supply). A development card costs 1 wool, 1 grain and 1 ore.",
+      "With 5 or 6 players, after each turn every other player in turn may build or buy, but not trade or play development cards.",
+    ],
+    words: "road settlement city cost price build development card special build phase",
+  },
+  {
+    game: "harvest",
+    id: "harvest-dev",
+    title: "Development cards",
+    text: [
+      "There are 25 cards with 3 or 4 players: 14 knights, 5 victory points, 2 road building, 2 year of plenty and 2 monopoly. With 5 or 6 players there are 34: 20 knights, 5 victory points, 3 road building, 3 year of plenty and 3 monopoly.",
+      "Knight: move the robber and take a card. Road building: 2 roads for free. Year of plenty: any 2 cards from the bank. Monopoly: name a resource, and everyone gives you all of theirs.",
+      "You can play one development card a turn, on your own turn, and not one you bought that turn. Only a knight can be played before rolling. Victory point cards are never played: they count for you, hidden from everyone else until the game ends.",
+    ],
+    words: "knight victory point road building year of plenty monopoly cards deck",
+  },
+  {
+    game: "harvest",
+    id: "harvest-points",
+    title: "Points, longest road and largest army",
+    text: [
+      "A settlement is worth 1 point, a city 2, and a victory point card 1.",
+      "Longest road: 2 points for the longest unbroken road of at least 5 roads. It changes hands only when someone builds a longer one. Someone else's settlement can break a road; if that leaves several players tied for longest, nobody holds it until one is ahead.",
+      "Largest army: 2 points for the first player to play 3 knights, until someone plays more.",
+      "You win when you have 10 points on your own turn. Points reached in the build phase between turns count at the start of your next turn.",
+    ],
+    words: "points score longest road largest army knights win 10 ten victory",
+  },
+  {
+    game: "harvest",
+    id: "harvest-joining",
+    title: "Joining late, leaving, and dropped connections",
+    text: [
+      "Someone who joins during a game watches it. A player whose phone drops keeps their place and their cards, and is back where they were when they reconnect.",
+      "A player who leaves is out of the game: their pieces come off the board and their cards go back. If it was their turn, the next player's turn starts. With one player left, they win.",
+    ],
+    words: "late disconnect reconnect quit refresh leave",
+  },
+
   /* ------------------------------------------------------------------ On the Dial */
   {
     game: "dial",
@@ -1524,6 +1649,18 @@ export const RULES: readonly Rule[] = [
       "You are asked for your name once on a device. A new room uses the same name, and you can change it in the lobby.",
     ],
     words: "vote game choose pick kick remove big screen tie random lobby next round",
+  },
+  {
+    game: "harvest",
+    id: "room-host-harvest",
+    title: "The host, and choosing the game",
+    text: [
+      "The big screen is the host whenever one is connected; otherwise the first player to join is. The host changes settings, starts games and can remove players.",
+      "In the lobby each player has one vote for the next game. When the host closes the vote, the game with the most votes is chosen. A tie is settled at random between the tied games that suit the number of players, and with no votes at all the room plays Drawing Telephone.",
+      "Then everyone sees that game's options. Players can vote on its modes, and the count shows beside each one. Only the host can change anything, and can take the room's picks in one tap. A mode that doesn't go with another is switched off and says why. The host starts the game, or sends the room back to the vote.",
+      "You are asked for your name once on a device. A new room uses the same name, and you can change it in the lobby.",
+    ],
+    words: "vote game choose pick kick remove big screen tie random lobby",
   },
   {
     game: "dial",

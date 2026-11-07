@@ -30,6 +30,7 @@ import { TileSchema, TilesGridSchema, TilesRefusalSchema } from "./tiles.js";
 import { TimelineCardSchema, TimelineGuessSchema, TimelineYearSchema } from "./timeline.js";
 import { DIAL, DialValueSchema } from "./dial.js";
 import { SHADE, ShadeSquareSchema } from "./shade.js";
+import { HarvestCardsSchema, HarvestDevSchema, HarvestEventSchema, HarvestHarbourSchema, HarvestHexSchema, HarvestMovesSchema, HarvestOfferSchema, HarvestPieceSchema, HarvestPlayerSchema, HarvestResourceSchema, HarvestStageSchema } from "./harvest.js";
 
 /** Bump on any incompatible change. A client on an older version is asked to refresh. */
 export const PROTOCOL_VERSION = 25;
@@ -183,6 +184,29 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   msg("shadePick", { round: z.number().int().min(0), stage: z.number().int().min(1).max(2), square: ShadeSquareSchema }),
   /** Shade Hunt: the host moves on from an answer to the next round, or to the final results. */
   msg("shadeNext", {}),
+  /** Hex Harvest: put a road, settlement or city on this edge or corner (free while setting up). */
+  msg("harvestBuild", { piece: HarvestPieceSchema, at: z.number().int().min(0).max(200) }),
+  /** Hex Harvest, the active player: roll the dice. */
+  msg("harvestRoll", {}),
+  /** Hex Harvest, the active player: buy a development card. */
+  msg("harvestBuyDev", {}),
+  /** Hex Harvest, the active player: play a development card (two resources for year of plenty, one for monopoly). */
+  msg("harvestPlay", { card: z.enum(["knight", "roads", "plenty", "monopoly"]), resources: z.array(HarvestResourceSchema).max(2) }),
+  /** Hex Harvest, the active player: move the robber here, and take a card from this player (null when nobody is next to it). */
+  msg("harvestRobber", { hex: z.number().int().min(0).max(40), victim: PlayerIdSchema.nullable() }),
+  /** Hex Harvest, after a 7: the cards this player puts back. */
+  msg("harvestDiscard", { cards: HarvestCardsSchema }),
+  /** Hex Harvest, the active player: an open offer, from their side. A new one replaces the last. */
+  msg("harvestOffer", { give: HarvestCardsSchema, want: HarvestCardsSchema }),
+  msg("harvestCancelOffer", {}),
+  /** Hex Harvest, anyone else: accept the open offer, turn it down, or counter it (terms from the active player's side). */
+  msg("harvestAnswer", { offer: z.number().int().min(0), answer: z.enum(["accept", "decline", "counter"]), give: HarvestCardsSchema.optional(), want: HarvestCardsSchema.optional() }),
+  /** Hex Harvest, the active player: trade with one of the players who accepted or countered. */
+  msg("harvestTrade", { offer: z.number().int().min(0), with: PlayerIdSchema }),
+  /** Hex Harvest, the active player: trade with the bank (4:1, or a harbour's rate). */
+  msg("harvestBank", { give: HarvestResourceSchema, want: HarvestResourceSchema }),
+  /** Hex Harvest: end the turn (or, in the build phase between turns, pass). */
+  msg("harvestEnd", {}),
   /** Testing: the host adds a computer player to the lobby (it prompts, draws, guesses and votes by itself). */
   msg("addBot", {}),
   /** Testing: the host removes every computer player from the lobby. */
@@ -791,6 +815,40 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     cuePoints: z.number().int().min(0),
     scores: z.array(ScoreLineSchema),
     last: z.boolean(),
+  }),
+  /**
+   * Hex Harvest: the whole table. Everyone gets the same board; `hand`, `dev`, `myPoints` and `moves` are the
+   * recipient's own (null for anyone else and the big screen), so nobody sees another player's cards.
+   */
+  msg("harvestBoard", {
+    size: z.enum(["small", "large"]),
+    hexes: z.array(HarvestHexSchema),
+    harbours: z.array(HarvestHarbourSchema),
+    robber: z.number().int().min(0),
+    buildings: z.array(z.object({ vertex: z.number().int().min(0), owner: PlayerIdSchema, city: z.boolean() })),
+    roads: z.array(z.object({ edge: z.number().int().min(0), owner: PlayerIdSchema })),
+    players: z.array(HarvestPlayerSchema),
+    /** Whose turn it is, and in the build phase between turns, who is building. */
+    turn: PlayerIdSchema,
+    special: PlayerIdSchema.nullable(),
+    turnNo: z.number().int().min(0),
+    stage: HarvestStageSchema,
+    dice: z.tuple([z.number().int(), z.number().int()]).nullable(),
+    /** Roads still to place for free (road building). */
+    freeRoads: z.number().int().min(0),
+    devPlayed: z.boolean(),
+    offer: HarvestOfferSchema.nullable(),
+    longestRoad: PlayerIdSchema.nullable(),
+    largestArmy: PlayerIdSchema.nullable(),
+    bank: HarvestCardsSchema,
+    deck: z.number().int().min(0),
+    last: HarvestEventSchema.nullable(),
+    log: z.array(HarvestEventSchema),
+    winner: PlayerIdSchema.nullable(),
+    hand: HarvestCardsSchema.nullable(),
+    dev: z.array(z.object({ card: HarvestDevSchema, fresh: z.boolean() })).nullable(),
+    myPoints: z.number().int().min(0).nullable(),
+    moves: HarvestMovesSchema.nullable(),
   }),
   /** Shade Hunt: the game is over. */
   msg("shadeResults", { scores: z.array(ScoreLineSchema) }),

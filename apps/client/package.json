@@ -8,7 +8,7 @@
     "build": "node build.mjs",
     "dev": "node build.mjs --watch",
     "typecheck": "tsc -p tsconfig.json",
-    "e2e": "tsx e2e/lobby.e2e.ts && tsx e2e/solo.e2e.ts && tsx e2e/phones.e2e.ts && tsx e2e/mind.e2e.ts && tsx e2e/codes.e2e.ts && tsx e2e/timeline.e2e.ts && tsx e2e/dial.e2e.ts && tsx e2e/shade.e2e.ts && tsx e2e/passcode.e2e.ts",
+    "e2e": "tsx e2e/lobby.e2e.ts && tsx e2e/solo.e2e.ts && tsx e2e/phones.e2e.ts && tsx e2e/mind.e2e.ts && tsx e2e/codes.e2e.ts && tsx e2e/timeline.e2e.ts && tsx e2e/dial.e2e.ts && tsx e2e/shade.e2e.ts && tsx e2e/passcode.e2e.ts && tsx e2e/harvest.e2e.ts",
     "e2e:lobby": "tsx e2e/lobby.e2e.ts",
     "e2e:solo": "tsx e2e/solo.e2e.ts",
     "e2e:phones": "tsx e2e/phones.e2e.ts",
@@ -17,7 +17,8 @@
     "e2e:timeline": "tsx e2e/timeline.e2e.ts",
     "e2e:dial": "tsx e2e/dial.e2e.ts",
     "e2e:shade": "tsx e2e/shade.e2e.ts",
-    "e2e:passcode": "tsx e2e/passcode.e2e.ts"
+    "e2e:passcode": "tsx e2e/passcode.e2e.ts",
+    "e2e:harvest": "tsx e2e/harvest.e2e.ts"
   },
   "dependencies": {
     "@dtg/drawing": "workspace:*",

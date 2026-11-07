@@ -342,6 +342,8 @@ export function GameOptions(props: { view: RoomView; game: GameId; onChange: ((s
               onPick={(v) => onChange({ shadeSeconds: Number(v) })}
             />
           </>
+        ) : game === "harvest" ? (
+          <p className="muted small">{S.settings.harvestNote}</p>
         ) : game === "dial" ? (
           <>
             <Section title={S.settings.dialRoundsLabel}>

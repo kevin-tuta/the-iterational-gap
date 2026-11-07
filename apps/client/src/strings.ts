@@ -2,7 +2,7 @@
  * Every piece of UI text lives here, so translation can be added later (English only for now).
  * Functions are used where a string has a number or a name in it.
  */
-import { CODES, type CodesTeam, SHADE, DIAL, type DialDeck, TIMELINE, type TimelineGuess, type TimelineLevel, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, ZOOM_CITIES, PATCH, PROBE, patchGridSize, type GameId, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type MapPickedKind, type MapScoring, type MapTeamMode, type MapZoom, type ModeKey, type ModeLock, type ModeValue, type PatchGrid, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
+import { CODES, type CodesTeam, type HarvestBuy, type HarvestDev, type HarvestResource, type HarvestTerrain, type HarvestLayout, SHADE, DIAL, type DialDeck, TIMELINE, type TimelineGuess, type TimelineLevel, MAP, MAP_CONTINENTS, MAP_KINDS, MIND, ZOOM_CITIES, PATCH, PROBE, patchGridSize, type GameId, type MapContinent, type MapDeck, type MapDifficulty, type MapKind, type MapPickedKind, type MapScoring, type MapTeamMode, type MapZoom, type ModeKey, type ModeLock, type ModeValue, type PatchGrid, type Phase, type Settings, type TilesRefusal } from "@dtg/protocol";
 import type { FatalCode } from "./room-state.js";
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
@@ -13,7 +13,7 @@ export const S = {
 
   games: {
     title: "Games",
-    names: { telephone: "Drawing Telephone", tiles: "Word Tiles", imposter: "Imposter", probe: "Letter Probe", bluff: "Fake Definitions", things: "Who Wrote That?", patch: "Patchwork", map: "Pinpoint", mind: "In Sync", codes: "Cover Names", timeline: "Then & Now", dial: "On the Dial", shade: "Shade Hunt" } satisfies Record<GameId, string>,
+    names: { telephone: "Drawing Telephone", tiles: "Word Tiles", imposter: "Imposter", probe: "Letter Probe", bluff: "Fake Definitions", things: "Who Wrote That?", patch: "Patchwork", map: "Pinpoint", mind: "In Sync", codes: "Cover Names", timeline: "Then & Now", dial: "On the Dial", shade: "Shade Hunt", harvest: "Hex Harvest" } satisfies Record<GameId, string>,
     blurbs: {
       telephone: "Draw what you're told. Guess what you see. Watch the story fall apart.",
       tiles: "Race to fit all your letter tiles into your own crossword grid. Peel, dump, and be first to go out.",
@@ -28,6 +28,7 @@ export const S = {
       shade: "A grid of hundreds of colours. One player gives a one-word clue to a colour only they can see; everyone else tries to pick it out.",
       dial: "One player sees where the target sits between two opposites and gives a clue. Everyone else turns a dial to where they think it is.",
       timeline: "Moments in history, one at a time. Put each where it belongs on a growing timeline, or guess the year and bet on whose guess is closest.",
+      harvest: "Settle an island of hexes. Collect wood, brick, wool, grain and ore when your numbers come up, trade, and build your way to 10 points.",
     } satisfies Record<GameId, string>,
     players: (min: number, max: number | null = null) => (max !== null ? `${min} to ${max} players` : min <= 1 ? "Any number of players" : `${min} or more players`),
     tooMany: (name: string, max: number) => `${name} takes no more than ${max} players`,
@@ -379,6 +380,13 @@ export const S = {
     shadeSecondLabel: "A second clue",
     shadeSecondHint: "After everyone picks, the cue giver adds a clue of up to two words and everyone picks again. Both picks score.",
     shadeOneClue: "One clue",
+    harvestLayoutLabel: "The board",
+    harvestLayouts: { random: "Random and fair", beginner: "Beginner's layout" } satisfies Record<HarvestLayout, string>,
+    harvestLayoutHint: {
+      random: "Land and numbers shuffled every game, never a 6 next to an 8.",
+      beginner: "One fixed board, the same every game. Good for a first game.",
+    } satisfies Record<HarvestLayout, string>,
+    harvestNote: "First to 10 points, on their own turn. There is no turn timer. With 5 or 6 players the board is bigger, and everyone else can build between turns.",
     dialRoundsLabel: "Rounds",
     dialRounds: (n: number) => plural(n, "round", "rounds"),
     dialRoundsHint: "Each round has a new scale, and the next player reads. With fewer rounds than players, not everyone reads.",
@@ -491,6 +499,7 @@ export const S = {
       shadeClue: "The cue giver's clue",
       shadePick: "Picking a colour",
       shadeReveal: "The colour",
+      harvest: "Hex Harvest",
       dialClue: "The reader's clue",
       dialGuess: "Turning the dial",
       dialReveal: "The target",
@@ -863,6 +872,131 @@ export const S = {
     waitNextScreen: "Waiting for the big screen to move on",
     winner: (names: string[]) => (names.length === 1 ? `${names[0]} wins` : `${names.join(" & ")} tie`),
     scoringNote: `A pick on the colour: ${SHADE.points[0]}. Next to it: ${SHADE.points[1]}. One further out: ${SHADE.points[2]}. The cue giver scores ${SHADE.cuePoint} for each pick on it or next to it.`,
+  },
+
+  harvest: {
+    name: "Hex Harvest",
+    turnOf: (n: number) => `Hex Harvest · Turn ${n}`,
+    settingUp: "Hex Harvest · Setting up",
+    boardLabel: "The board",
+    corner: (v: number) => `Corner ${v}`,
+    edge: (e: number) => `Edge ${e}`,
+    hex: (h: number, what: string) => `Hex ${h}, ${what}`,
+    resources: { wood: "Wood", brick: "Brick", wool: "Wool", grain: "Grain", ore: "Ore" } satisfies Record<HarvestResource, string>,
+    terrains: { forest: "Forest", hills: "Hills", pasture: "Pasture", fields: "Fields", mountains: "Mountains", desert: "Desert" } satisfies Record<HarvestTerrain, string>,
+    pieces: { road: "Road", settlement: "Settlement", city: "City", dev: "Development card" } satisfies Record<HarvestBuy, string>,
+    devNames: { knight: "Knight", point: "Victory point", roads: "Road building", plenty: "Year of plenty", monopoly: "Monopoly" } satisfies Record<HarvestDev, string>,
+    devHints: {
+      knight: "Move the robber and take a card. Can be played before you roll.",
+      point: "1 point, kept hidden until the end.",
+      roads: "Build 2 roads for free.",
+      plenty: "Take any 2 cards from the bank.",
+      monopoly: "Name a resource: everyone gives you all of theirs.",
+    } satisfies Record<HarvestDev, string>,
+    // Where the turn has got to.
+    yourSettlement: (second: boolean) => (second ? "Place your second settlement" : "Place your first settlement"),
+    yourRoad: "Now a road next to it",
+    placing: (name: string) => `${name} is placing`,
+    yourRoll: "Your turn: roll the dice",
+    yourMain: "Your turn: trade and build",
+    yourRobber: "Move the robber",
+    theirTurn: (name: string) => `${name}'s turn`,
+    putBack: (n: number) => `Put back ${plural(n, "card", "cards")}`,
+    waitDiscards: "Waiting for cards to be put back",
+    yourSpecial: "Build before the next turn",
+    theirSpecial: (name: string) => `${name} can build before the next turn`,
+    freeRoads: (n: number) => `Place ${plural(n, "free road", "free roads")}`,
+    tapCorner: "Tap a glowing corner.",
+    tapEdge: "Tap a glowing edge.",
+    tapHex: "Tap the hex to move the robber to. It can't stay where it is.",
+    secondPays: "Your second settlement gives you a card for each hex around it.",
+    buildHere: (piece: string) => `Build the ${piece.toLowerCase()} here`,
+    placeHere: (piece: string) => `Place the ${piece.toLowerCase()} here`,
+    moveHere: "Move the robber here",
+    takeFrom: (name: string) => `Take a card from ${name}`,
+    nobodyThere: "Nobody to take a card from there.",
+    cancel: "Cancel",
+    roll: "Roll the dice",
+    playKnight: "Play a knight first",
+    endTurn: "End turn",
+    doneBuilding: "Done",
+    nowhere: "Nowhere to build that just now",
+    // Panels.
+    handTitle: "Your cards",
+    noCards: "No cards yet",
+    buildTitle: "Build",
+    buyDev: "Development card",
+    devTitle: "Your development cards",
+    play: "Play",
+    fresh: "Bought this turn",
+    playersTitle: "Players",
+    logTitle: "What happened",
+    pick2: "Pick 2 resources",
+    pick1: "Pick a resource",
+    playCard: (name: string) => `Play ${name}`,
+    // Trading.
+    tradeTitle: "Trade",
+    tabs: { build: "Build", trade: "Trade", bank: "Bank", cards: "Cards" },
+    offerTitle: "Offer to the table",
+    youGive: "You give",
+    youGet: "You get",
+    more: (r: string) => `One more ${r.toLowerCase()}`,
+    less: (r: string) => `One less ${r.toLowerCase()}`,
+    postOffer: "Post the offer",
+    takeBack: "Take the offer back",
+    yourOffer: "Your offer",
+    noAnswers: "Waiting for answers…",
+    accepted: "Accepts",
+    declined: "No thanks",
+    countered: "Counters",
+    tradeWith: (name: string) => `Trade with ${name}`,
+    theyOffer: (name: string) => `${name} offers a trade`,
+    accept: "Accept",
+    decline: "No thanks",
+    counter: "Counter",
+    sendCounter: "Send the counter",
+    yourAnswer: (a: "accept" | "decline" | "counter") => (a === "accept" ? "You accepted. Waiting for them to choose." : a === "counter" ? "Your counter is in." : "You said no thanks."),
+    bankTitle: "Trade with the bank",
+    bankHint: "4 of one kind for 1 of another, or better at a harbour you've built on.",
+    bankGive: (rate: number, r: string, want: string) => `Give ${rate} ${r.toLowerCase()} for 1 ${want.toLowerCase()}`,
+    bankPick: "Pick what to give and what to get",
+    noTradeSpecial: "No trading between turns.",
+    cardsText: (n: number, r: string) => `${n} ${r.toLowerCase()}`,
+    // The big screen and the players.
+    pts: (n: number) => plural(n, "point", "points"),
+    cards: (n: number) => plural(n, "card", "cards"),
+    devCount: (n: number) => plural(n, "dev card", "dev cards"),
+    knights: (n: number) => plural(n, "knight", "knights"),
+    road: (n: number) => `road ${n}`,
+    longest: "Longest road",
+    army: "Largest army",
+    turnLabel: "Turn",
+    dice: (a: number, b: number) => `Dice: ${a} and ${b}, ${a + b}`,
+    openOffer: (name: string) => `${name} offers`,
+    gives: "gives",
+    wants: "wants",
+    // What just happened.
+    rolled: (name: string, n: number) => `${name} rolled ${n}`,
+    built: (name: string, piece: string) => `${name} built a ${piece.toLowerCase()}`,
+    bought: (name: string) => `${name} bought a development card`,
+    played: (name: string, card: string) => `${name} played ${card.toLowerCase()}`,
+    stole: (name: string, from: string) => `${name} took a card from ${from}`,
+    robber: (name: string) => `${name} moved the robber`,
+    traded: (name: string, other: string) => `${name} traded with ${other}`,
+    banked: (name: string) => `${name} traded with the bank`,
+    discarded: (name: string, n: number) => `${name} put back ${plural(n, "card", "cards")}`,
+    monopolised: (name: string, n: number, r: string) => `${name} took all the ${r.toLowerCase()}: ${n}`,
+    tookLongest: (name: string, n: number) => `${name} has the longest road: ${n}`,
+    tookArmy: (name: string, n: number) => `${name} has the largest army: ${plural(n, "knight", "knights")}`,
+    collected: (name: string) => `${name} collected from a second settlement`,
+    turnStarts: (name: string) => `${name}'s turn`,
+    wins: (name: string, n: number) => `${name} wins with ${n} points!`,
+    // The end.
+    youWon: "You won!",
+    winner: (name: string) => `${name} wins`,
+    hidden: (n: number) => `${plural(n, "victory point card", "victory point cards")}`,
+    noWinner: "Game over",
+    scoringNote: "Settlement 1, city 2, victory point card 1, longest road 2, largest army 2. First to 10 on their own turn wins.",
   },
 
   dial: {
@@ -1344,6 +1478,8 @@ export function settingsLabels(settings: Settings, game: GameId): string[] {
   } else if (game === "shade") {
     labels.push(S.settings.shadeRounds(settings.shadeRounds), S.settings.shadeSeconds(settings.shadeSeconds));
     if (!settings.shadeSecond) labels.push(S.settings.shadeOneClue);
+  } else if (game === "harvest") {
+    labels.push(S.settings.harvestLayouts[settings.harvestLayout]);
   } else if (game === "dial") {
     labels.push(S.settings.dialRounds(settings.dialRounds), S.settings.dialSeconds(settings.dialSeconds), S.settings.dialDecks[settings.dialDeck]);
   } else if (game === "timeline") {
@@ -1416,6 +1552,7 @@ export const MODE_TEXT: Record<ModeKey, { label: string; hint?: (value: ModeValu
   mapSpeedBonus: { label: S.settings.mapSpeedLabel, hint: (v) => S.settings.mapSpeedHint(v === true) },
   mapBets: { label: S.settings.mapBetsLabel, hint: () => S.settings.mapBetsHint },
   shadeSecond: { label: S.settings.shadeSecondLabel, hint: () => S.settings.shadeSecondHint },
+  harvestLayout: { label: S.settings.harvestLayoutLabel, names: S.settings.harvestLayouts, hint: (v) => S.settings.harvestLayoutHint[v as HarvestLayout] ?? "" },
   dialDeck: { label: S.settings.dialDeckLabel, names: S.settings.dialDecks, hint: (v) => S.settings.dialDeckHint[v as DialDeck] ?? "" },
   timelineLevel: { label: S.settings.timelineLevelLabel, names: S.settings.timelineLevels, hint: (v) => S.settings.timelineLevelHint[v as TimelineLevel] ?? "" },
   timelineGuess: { label: S.settings.timelineGuessLabel, names: S.settings.timelineGuesses, hint: (v) => S.settings.timelineGuessHint[v as TimelineGuess] ?? "" },

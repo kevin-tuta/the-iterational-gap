@@ -8,6 +8,7 @@ import { THINGS } from "./things.js";
 import { TIMELINE, TimelineGuessSchema, TimelineLevelSchema } from "./timeline.js";
 import { DIAL, DialDeckSchema } from "./dial.js";
 import { SHADE } from "./shade.js";
+import { HarvestLayoutSchema } from "./harvest.js";
 
 export const PROMPT_SOURCES = ["players", "packs", "mix"] as const;
 export const VOTING_MODES = ["reactions", "favourite", "both", "none"] as const;
@@ -103,6 +104,8 @@ export const SettingsSchema = z.object({
   shadeRounds: z.number().int().min(SHADE.minRounds).max(SHADE.maxRounds),
   shadeSeconds: z.number().int().min(10).max(120),
   shadeSecond: z.boolean(),
+  /** Hex Harvest: the board, shuffled fairly each game or the beginner's layout (the same every game). */
+  harvestLayout: HarvestLayoutSchema,
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export type PromptSource = Settings["promptSource"];
@@ -162,6 +165,7 @@ export const DEFAULT_SETTINGS: Settings = {
   shadeRounds: 8,
   shadeSeconds: 30,
   shadeSecond: true,
+  harvestLayout: "random",
 };
 
 /** Steps in each story (the opening prompt, then a drawing and a guess per generation). */

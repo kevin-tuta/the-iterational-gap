@@ -1,4 +1,4 @@
-import { BLUFF, CODES, DEFAULT_SETTINGS, GAMES, GAME_MAX_PLAYERS, GAME_MIN_PLAYERS, IMPOSTER, MAP, mapPoints, MIND, mindLevels, mindLives, PATCH, PATCH_GRIDS, PROBE, THINGS, TILES, TIMELINE, DIAL, SHADE, TILE_VALUES, tilesHandSize, type GameId } from "@dtg/protocol";
+import { BLUFF, CODES, DEFAULT_SETTINGS, GAMES, GAME_MAX_PLAYERS, GAME_MIN_PLAYERS, IMPOSTER, MAP, mapPoints, MIND, mindLevels, mindLives, PATCH, PATCH_GRIDS, PROBE, THINGS, TILES, TIMELINE, DIAL, SHADE, HARVEST, HARVEST_DECK, HARVEST_HARBOURS, HARVEST_COSTS, TILE_VALUES, tilesHandSize, type GameId } from "@dtg/protocol";
 import { describe, expect, it } from "vitest";
 import { RULES, findRules, searchTerms } from "./rules.js";
 
@@ -161,6 +161,26 @@ describe("the rule book", () => {
     expect(text("map-bets")).toContain(`scores ${MAP.betPoints} points`);
     expect(text("map-bets")).toContain(`it scores ${MAP.roundPoint} point`);
     expect(text("map-bets")).toContain(`at least ${MAP.betPlayers} players`);
+  });
+
+  it("states the numbers Hex Harvest actually uses", () => {
+    const text = (id: string) => RULES.find((r) => r.id === id)!.text.join(" ");
+    const sum = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
+    expect(text("harvest-players")).toContain(`${GAME_MIN_PLAYERS.harvest} to ${GAME_MAX_PLAYERS.harvest} players`);
+    expect(text("harvest-players")).toContain(`9 harbours`);
+    expect(HARVEST_HARBOURS.small).toHaveLength(9);
+    expect(HARVEST_HARBOURS.large).toHaveLength(11);
+    expect(text("harvest-players")).toContain(`${HARVEST.pieces.road} roads, ${HARVEST.pieces.settlement} settlements and ${HARVEST.pieces.city} cities`);
+    expect(text("harvest-goal")).toContain(`${HARVEST.winPoints} points`);
+    expect(text("harvest-seven")).toContain(`more than ${HARVEST.handLimit} cards`);
+    expect(text("harvest-dev")).toContain(`${sum(HARVEST_DECK.small)} cards with 3 or 4 players: ${HARVEST_DECK.small.knight} knights, ${HARVEST_DECK.small.point} victory points, ${HARVEST_DECK.small.roads} road building, ${HARVEST_DECK.small.plenty} year of plenty and ${HARVEST_DECK.small.monopoly} monopoly`);
+    expect(text("harvest-dev")).toContain(`there are ${sum(HARVEST_DECK.large)}: ${HARVEST_DECK.large.knight} knights, ${HARVEST_DECK.large.point} victory points, ${HARVEST_DECK.large.roads} road building, ${HARVEST_DECK.large.plenty} year of plenty and ${HARVEST_DECK.large.monopoly} monopoly`);
+    expect(text("harvest-points")).toContain(`at least ${HARVEST.longestRoadMin} roads`);
+    expect(text("harvest-points")).toContain(`play ${HARVEST.largestArmyMin} knights`);
+    expect(text("harvest-points")).toContain(`${HARVEST.bonusPoints} points for the longest`);
+    expect(HARVEST_COSTS.city).toEqual({ grain: 2, ore: 3 });
+    expect(text("harvest-building")).toContain("A city costs 2 grain and 3 ore");
+    expect(HARVEST_COSTS.dev).toEqual({ wool: 1, grain: 1, ore: 1 });
   });
 
   it("states the numbers Shade Hunt actually uses", () => {
