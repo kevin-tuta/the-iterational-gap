@@ -17,7 +17,7 @@ const snapshot = (players: PublicPlayer[], hostId: string | null): RoomSnapshot 
   game: null,
   players,
   hostId,
-  hostScreen: null,
+  hostScreen: null, pick: "telephone",
   settings: DEFAULT_SETTINGS,
   modeVotes: [],
   round: 0,
@@ -62,7 +62,7 @@ describe("room view reducer", () => {
         type: "roomUpdate",
         players: [player("p1", "Ann"), player("p2", "Ben"), player("p3", "Cy")],
         hostId: "p1",
-        hostScreen: null,
+        hostScreen: null, pick: "telephone",
         settings: { ...DEFAULT_SETTINGS, familyMode: true },
         modeVotes: [],
       }),
@@ -74,7 +74,7 @@ describe("room view reducer", () => {
 
   it("host hand-off moves the crown", () => {
     let v = apply(initialView(), welcome("p2", [player("p1", "Ann"), player("p2", "Ben")], "p1"));
-    v = apply(v, serverMsg({ type: "roomUpdate", players: v.players, hostId: "p2", hostScreen: null, settings: v.settings, modeVotes: [] }));
+    v = apply(v, serverMsg({ type: "roomUpdate", players: v.players, hostId: "p2", hostScreen: null, pick: "telephone", settings: v.settings, modeVotes: [] }));
     expect(isHost(v)).toBe(true);
   });
 
@@ -128,7 +128,7 @@ describe("room view reducer", () => {
 
   it("settings changed by the host replace the old ones (the lobby summary follows)", () => {
     let v = apply(initialView(), welcome("p2", [player("p1", "Ann"), player("p2", "Ben")], "p1"));
-    v = apply(v, serverMsg({ type: "roomUpdate", players: v.players, hostId: "p1", hostScreen: null, settings: { ...DEFAULT_SETTINGS, drawSeconds: 60, voting: "none" }, modeVotes: [] }));
+    v = apply(v, serverMsg({ type: "roomUpdate", players: v.players, hostId: "p1", hostScreen: null, pick: "telephone", settings: { ...DEFAULT_SETTINGS, drawSeconds: 60, voting: "none" }, modeVotes: [] }));
     expect(v.settings.drawSeconds).toBe(60);
     expect(v.settings.voting).toBe("none");
   });

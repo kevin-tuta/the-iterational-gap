@@ -1,4 +1,4 @@
-import { createContext, useEffect, useRef, useState } from "react";
+import { createContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { parseLibrary, type ListChoice } from "../audio/library.js";
 import { sound, THEMES } from "../audio/sound.js";
 import type { RoomView } from "../room-state.js";
@@ -19,7 +19,7 @@ function useSoundState(): void {
  * and next song. Browsers only allow sound after a click, so the first click or key
  * press anywhere on the page turns it on.
  */
-export function SoundControl({ onEndGame }: { onEndGame?: (() => void) | null }) {
+export function SoundControl({ onEndGame, children }: { onEndGame?: (() => void) | null; children?: ReactNode }) {
   useSoundState();
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -73,6 +73,7 @@ export function SoundControl({ onEndGame }: { onEndGame?: (() => void) | null })
   return (
     <div className="sound-ctl" ref={menuRef}>
       {sound.waitingForClick ? <span className="sound-hint">{S.sound.clickForSound}</span> : null}
+      {children}
       {onEndGame ? (
         <ConfirmButton
           className="sound-theme end-game"
@@ -219,25 +220,9 @@ function useImposterSounds(view: RoomView, serverNow: () => number, enabled: boo
   }, [enabled, always, view.phase]);
 }
 
-/** Tile Towns: a ding (and a buzz, where the phone can) when the turn comes round to you. */
-function useTownsTurnDing(view: RoomView): void {
-  const st = view.towns?.state;
-  const mine = view.phase === "townsTurn" && st !== undefined && st !== null && st.current === view.you;
-  const turn = mine ? st.turn : null;
-  useEffect(() => {
-    if (turn === null) return;
-    sound.play("ding", true);
-    try {
-      navigator.vibrate?.(120);
-    } catch {
-      // Not every phone can buzz.
-    }
-  }, [turn]);
-}
-
 /**
- * Sound on a phone: Imposter's countdown and bell when no big screen is there to play them, and Tile Towns'
- * ding when it's your turn. Effects only, never the music. The first tap on the page lets the browser play sound.
+ * Sound on a phone: Imposter's countdown and bell when no big screen is there to play them (the
+ * ding for your turn is in TurnCues). Effects only, never the music. The first tap on the page lets the browser play sound.
  */
 export function usePhoneSounds(view: RoomView, serverNow: () => number): void {
   useEffect(() => {
@@ -250,5 +235,4 @@ export function usePhoneSounds(view: RoomView, serverNow: () => number): void {
     };
   }, []);
   useImposterSounds(view, serverNow, view.hostScreen === null, true);
-  useTownsTurnDing(view);
 }

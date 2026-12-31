@@ -9,10 +9,10 @@ import { forgetSeat, rememberSeat, sessionSeat } from "./seat.js";
 export type HarvestMessage = Extract<ClientMessageBody, { type: `harvest${string}` }>;
 
 export interface RoomActions {
-  /** The host closes the vote; then, in setup, starts the chosen game or reopens the vote. */
+  /** The host goes on with the picked game; then, in setup, starts it or goes back to picking. */
   startGame(): void;
   beginGame(): void;
-  backToVote(): void;
+  backToGames(): void;
   /** In setup: this player's vote on a mode (null takes it back); the host sets every mode to the room's pick. */
   voteMode(key: ModeKey, value: ModeValue | null): void;
   applyModeVotes(): void;
@@ -20,8 +20,8 @@ export interface RoomActions {
   rename(name: string): void;
   /** Pick your colour (an index into PLAYER_COLOURS). */
   setColour(colour: number): void;
-  /** This player's pick for the next game (null takes it back). */
-  voteGame(game: GameId | null): void;
+  /** The host picks the next game. */
+  pickGame(game: GameId): void;
   /** Word tiles: save the layout, call "Peel!" with it, or dump a tile. */
   tilesGrid(grid: TileCell[]): void;
   tilesPeel(grid: TileCell[]): void;
@@ -216,12 +216,12 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
   const send = useCallback((body: Parameters<RoomConnection["send"]>[0]): boolean => connRef.current?.send(body) ?? false, []);
   const startGame = useCallback(() => void send({ type: "startGame" }), [send]);
   const beginGame = useCallback(() => void send({ type: "beginGame" }), [send]);
-  const backToVote = useCallback(() => void send({ type: "backToVote" }), [send]);
+  const backToGames = useCallback(() => void send({ type: "backToGames" }), [send]);
   const voteMode = useCallback((key: ModeKey, value: ModeValue | null) => void send({ type: "voteMode", key, value }), [send]);
   const applyModeVotes = useCallback(() => void send({ type: "applyModeVotes" }), [send]);
   const rename = useCallback((to: string) => void send({ type: "rename", name: to }), [send]);
   const setColour = useCallback((colour: number) => void send({ type: "setColour", colour }), [send]);
-  const voteGame = useCallback((game: GameId | null) => void send({ type: "voteGame", game }), [send]);
+  const pickGame = useCallback((game: GameId) => void send({ type: "pickGame", game }), [send]);
   const tilesGrid = useCallback((grid: TileCell[]) => void send({ type: "tilesGrid", grid }), [send]);
   const tilesPeel = useCallback((grid: TileCell[]) => void send({ type: "tilesPeel", grid }), [send]);
   const tilesDump = useCallback((tile: number) => void send({ type: "tilesDump", tile }), [send]);
@@ -315,12 +315,12 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
     view,
     startGame,
     beginGame,
-    backToVote,
+    backToGames,
     voteMode,
     applyModeVotes,
     rename,
     setColour,
-    voteGame,
+    pickGame,
     tilesGrid,
     tilesPeel,
     tilesDump,

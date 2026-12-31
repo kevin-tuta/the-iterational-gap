@@ -21,7 +21,7 @@ function game(names: string[] = THREE, settings: { mapRounds?: number; mapKinds?
   const h = new Harness(seed);
   for (const n of names) h.join(n);
   h.send(names[0]!, { type: "updateSettings", settings: { mapRounds: 3, ...settings } });
-  for (const n of names) h.send(n, { type: "voteGame", game: "map" });
+  h.send(names[0]!, { type: "pickGame", game: "map" });
   h.start(names[0]!);
   return h;
 }
@@ -342,7 +342,7 @@ describe("bots", () => {
     const h = new Harness(5);
     h.join("a");
     for (let i = 0; i < 3; i++) h.send("a", { type: "addBot" });
-    h.send("a", { type: "voteGame", game: "map" });
+    h.send("a", { type: "pickGame", game: "map" });
     h.start("a");
     const total = g(h).deck.length;
     expect(total).toBe(8);
@@ -843,7 +843,7 @@ describe("bets", () => {
     h.join("me");
     for (let i = 0; i < 3; i++) h.send("me", { type: "addBot" });
     h.send("me", { type: "updateSettings", settings: { mapRounds: 3, mapBets: true } });
-    h.send("me", { type: "voteGame", game: "map" });
+    h.send("me", { type: "pickGame", game: "map" });
     h.start("me");
     pin(h, "me", q(h).lat, q(h).lon);
     for (let i = 0; i < 20 && h.state.phase === "mapGuess"; i++) h.runToAlarm();

@@ -47,8 +47,7 @@ const clientSamples: ClientMessage[] = [
   clientMsg({ type: "join", role: "player", name: "Ann", avatar: { kind: "drawn", drawing }, token: "x".repeat(24) }),
   clientMsg({ type: "timeSync", clientSent: 123 }),
   clientMsg({ type: "updateSettings", settings: { generations: 4, familyMode: true } }),
-  clientMsg({ type: "voteGame", game: "tiles" }),
-  clientMsg({ type: "voteGame", game: null }),
+  clientMsg({ type: "pickGame", game: "tiles" }),
   clientMsg({ type: "startGame" }),
   clientMsg({ type: "submitPrompt", round: 0, text: "A cat on a skateboard" }),
   clientMsg({ type: "submitPrompt", round: 0, text: "", surprise: true }),
@@ -63,7 +62,7 @@ const clientSamples: ClientMessage[] = [
   clientMsg({ type: "leave" }),
   clientMsg({ type: "playAgain" }),
   clientMsg({ type: "beginGame" }),
-  clientMsg({ type: "backToVote" }),
+  clientMsg({ type: "backToGames" }),
   clientMsg({ type: "voteMode", key: "mapSpeedBonus", value: false }),
   clientMsg({ type: "voteMode", key: "voting", value: null }),
   clientMsg({ type: "applyModeVotes" }),
@@ -139,12 +138,12 @@ const clientSamples: ClientMessage[] = [
   clientMsg({ type: "removeBots" }),
 ];
 
-const room = { phase: "lobby" as const, game: null, players: [], hostId: null, hostScreen: null, settings: DEFAULT_SETTINGS, modeVotes: [], round: 0, totalRounds: 0, deadline: null };
+const room = { phase: "lobby" as const, game: null, players: [], hostId: null, hostScreen: null, pick: "telephone" as const, settings: DEFAULT_SETTINGS, modeVotes: [], round: 0, totalRounds: 0, deadline: null };
 const serverSamples: ServerMessage[] = [
   serverMsg({ type: "welcome", you: "p1", screen: null, token: "t".repeat(24), room, serverNow: 1 }),
   serverMsg({ type: "welcome", you: null, screen: "d1", token: "s".repeat(24), room: { ...room, hostScreen: "d1" }, serverNow: 1 }),
   serverMsg({ type: "timeSync", clientSent: 1, serverNow: 2 }),
-  serverMsg({ type: "roomUpdate", players: [{ id: "p1", name: "K", avatar: { kind: "none" }, connected: true, status: "playing", vote: "tiles" }, { id: "p2", name: "Bot Bea", avatar: { kind: "none" }, connected: true, status: "playing", bot: true }], hostId: "p1", hostScreen: null, settings: DEFAULT_SETTINGS, modeVotes: [{ key: "mapSpeedBonus", value: false, players: ["p1"] }] }),
+  serverMsg({ type: "roomUpdate", players: [{ id: "p1", name: "K", avatar: { kind: "none" }, connected: true, status: "playing" }, { id: "p2", name: "Bot Bea", avatar: { kind: "none" }, connected: true, status: "playing", bot: true }], hostId: "p1", hostScreen: null, pick: "telephone" as const, settings: DEFAULT_SETTINGS, modeVotes: [{ key: "mapSpeedBonus", value: false, players: ["p1"] }] }),
   serverMsg({ type: "phase", phase: "draw", game: "telephone", round: 1, totalRounds: 8, deadline: 99, task: { kind: "draw", text: "a dog" } }),
   serverMsg({ type: "phase", phase: "guess", game: "telephone", round: 2, totalRounds: 8, deadline: 99, task: { kind: "guess", drawing } }),
   serverMsg({ type: "progress", done: 7, total: 8 }),

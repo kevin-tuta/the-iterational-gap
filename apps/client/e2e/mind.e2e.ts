@@ -59,12 +59,13 @@ try {
     const p = await open({ ...devices["iPhone 13"] }, `${origin}/${CODE}`);
     await p.getByLabel("Your name").fill(name);
     await p.getByRole("button", { name: "Join room" }).click();
-    await p.getByRole("button", { name: "Vote for In Sync" }).click();
     return p;
   };
   const ann = await seat("Ann");
   const ben = await seat("Ben");
-  check(await eventually(async () => (await text(screen)).includes("Next up: In Sync")), "both vote for In Sync and the big screen says it is next");
+  await ann.getByRole("button", { name: "Play In Sync next" }).click();
+  check((await ben.getByRole("button", { name: "Play In Sync next" }).count()) === 0, "only the host's phone can pick a game");
+  check(await eventually(async () => (await text(screen)).includes("Next up: In Sync")), "the host's phone picks In Sync and the big screen says it is next");
   await screen.screenshot({ path: join(shots, "40-mind-lobby.png") });
   check(!(await screen.evaluate(() => document.documentElement.scrollHeight > window.innerHeight + 1)), "the big-screen lobby still fits with nine games in the menu");
   await screen.getByRole("button", { name: "Next: game options" }).click();

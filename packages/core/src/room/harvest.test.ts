@@ -12,7 +12,7 @@ function game(names: string[] = THREE, seed = 5, settings: Record<string, unknow
   const h = new Harness(seed);
   for (const n of names) h.join(n);
   if (Object.keys(settings).length > 0) h.send(names[0]!, { type: "updateSettings", settings });
-  for (const n of names) h.send(n, { type: "voteGame", game: "harvest" });
+  h.send(names[0]!, { type: "pickGame", game: "harvest" });
   h.start(names[0]!);
   return h;
 }
@@ -72,7 +72,7 @@ describe("starting", () => {
     const two = new Harness(1);
     two.join("a");
     two.join("b");
-    for (const n of ["a", "b"]) two.send(n, { type: "voteGame", game: "harvest" });
+    two.send("a", { type: "pickGame", game: "harvest" });
     two.start("a");
     expect(two.state.phase).not.toBe("harvest");
   });
@@ -262,7 +262,7 @@ function botGame(players: number, seed: number): { h: Harness; turns: number } {
   const h = new Harness(seed);
   h.join("me");
   for (let i = 1; i < players; i++) h.send("me", { type: "addBot" });
-  h.send("me", { type: "voteGame", game: "harvest" });
+  h.send("me", { type: "pickGame", game: "harvest" });
   h.start("me");
   expect(h.state.phase).toBe("harvest");
   const me = h.state.players.find((p) => p.id === h.ids.get("me"))!;

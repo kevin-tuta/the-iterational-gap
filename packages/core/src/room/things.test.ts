@@ -10,7 +10,7 @@ function game(names: string[] = FOUR, rounds = 2, seed = 8): Harness {
   const h = new Harness(seed);
   for (const n of names) h.join(n);
   h.send(names[0]!, { type: "updateSettings", settings: { thingsRounds: rounds } });
-  for (const n of names) h.send(n, { type: "voteGame", game: "things" });
+  h.send(names[0]!, { type: "pickGame", game: "things" });
   h.start(names[0]!);
   return h;
 }
@@ -36,7 +36,7 @@ describe("writing answers", () => {
   it("needs three players", () => {
     const h = new Harness();
     for (const n of ["a", "b"]) h.join(n);
-    for (const n of ["a", "b"]) h.send(n, { type: "voteGame", game: "things" });
+    h.send("a", { type: "pickGame", game: "things" });
     h.start("a");
     expect(h.last("a", "error")).toMatchObject({ code: "tooFewPlayers" });
   });
@@ -221,7 +221,7 @@ describe("testing bots in Who Wrote That?", () => {
     h.join("me");
     for (let i = 0; i < 3; i++) h.send("me", { type: "addBot" });
     h.send("me", { type: "updateSettings", settings: { thingsRounds: 2 } });
-    h.send("me", { type: "voteGame", game: "things" });
+    h.send("me", { type: "pickGame", game: "things" });
     h.start("me");
     for (let n = 0; n < 2; n++) {
       h.send("me", { type: "thingsAnswer", text: "My own answer" });

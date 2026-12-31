@@ -62,13 +62,10 @@ try {
     const p = await open({ ...devices["iPhone SE"] }, `${origin}/${CODE}`);
     await p.getByLabel("Your name").fill(name);
     await p.getByRole("button", { name: "Join room" }).click();
-    const vote = p.getByRole("button", { name: "Vote for Hex Harvest" });
-    await vote.waitFor();
-    // The last game in the list sits under the lobby's sticky footer on a screen this short, so it is tapped directly.
-    await vote.dispatchEvent("click");
     phones.set(name, p);
   }
-  check(await eventually(async () => (await text(screen)).includes("Next up: Hex Harvest")), "all three vote for Hex Harvest");
+  await screen.getByRole("button", { name: "Play Hex Harvest next" }).click();
+  check(await eventually(async () => (await text(screen)).includes("Next up: Hex Harvest")), "the big screen picks Hex Harvest");
   await screen.getByRole("button", { name: "Next: game options" }).click();
   check(await eventually(async () => (await text(screen)).includes("Beginner's layout")), "the options offer the board layout");
   await screen.getByRole("button", { name: "Start game" }).click();

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { GAMES, LIMITS, type GameId } from "@dtg/protocol";
-import { botCount, isHost, myVote, owesWork } from "../room-state.js";
+import { botCount, isHost, owesWork } from "../room-state.js";
 import { lookupRoom, type LookupResult } from "../api.js";
 import { navigate } from "../route.js";
 import { forgetSeat, loadLastName, recallSeat, rememberSeat, saveLastName, sessionSeat } from "../seat.js";
@@ -27,6 +27,7 @@ import { DialClueScreen, DialGuessScreen, DialResultsScreen, DialRevealScreen } 
 import { TimelineBetScreen, TimelineGuessScreen, TimelineResultsScreen, TimelineRevealScreen } from "./TimelineScreens.js";
 import { MindLevelScreen, MindResultsScreen, MindScreen } from "./MindScreens.js";
 import { PatchDrawScreen, PatchPromptScreen, PatchResultsScreen, PatchSheetScreen } from "./PatchScreens.js";
+import { YourTurn } from "./TurnCues.js";
 import { TimerSounds, usePhoneSounds } from "./SoundControl.js";
 import { ConfirmButton } from "./ConfirmButton.js";
 import { Icon } from "./Icon.js";
@@ -161,8 +162,8 @@ function NameForm({ code, onSubmit }: { code: string; onSubmit: (name: string) =
 }
 
 /**
- * `/ABCD?game=tiles&bots=2` (from "Try … with bots" on the home page): once this device is in the lobby it
- * votes for that game, and once it is the host it adds that many bots. Each happens once.
+ * `/ABCD?game=tiles&bots=2` (from "Try … with bots" on the home page): once this device is the
+ * host of the lobby it picks that game and adds that many bots. Each happens once.
  */
 function useSoloSetup(room: UseRoom): void {
   const want = useRef<{ bots: number; game: GameId | null } | null>(null);
@@ -175,8 +176,8 @@ function useSoloSetup(room: UseRoom): void {
   useEffect(() => {
     const w = want.current;
     if (!w || !view.welcomed || view.phase !== "lobby" || view.you === null) return;
-    if (w.game !== null) {
-      if (myVote(view) !== w.game) room.voteGame(w.game);
+    if (w.game !== null && isHost(view)) {
+      if (view.pick !== w.game) room.pickGame(w.game);
       w.game = null;
     }
     if (w.bots > 0 && isHost(view)) {
@@ -219,13 +220,14 @@ function PlayerSeat({ code, name }: { code: string; name: string }) {
   return (
     <>
       <ReconnectBanner status={view.status} welcomed={view.welcomed} />
+      <YourTurn view={view} />
       {view.phase === "lobby" ? (
         <Lobby
           code={code}
           view={view}
           joinBase={joinBase}
           onStart={room.startGame}
-          onVote={room.voteGame}
+          onPick={room.pickGame}
           onKick={room.kick}
           onLeave={leave}
           onRename={rename}

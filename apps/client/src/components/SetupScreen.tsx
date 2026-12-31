@@ -37,8 +37,8 @@ function UsePicks({ room }: { room: UseRoom }) {
 }
 
 /**
- * A player's screen between the vote and the game: the chosen game and its options. Everyone sees them;
- * only the host can change them, start the game, or send the room back to the vote.
+ * A player's screen between picking a game and playing it: the chosen game and its options. Everyone sees them;
+ * only the host can change them, start the game, or go back to the games.
  */
 export function SetupScreen({ room, onLeave }: { room: UseRoom; onLeave: () => void }) {
   const { view } = room;
@@ -72,7 +72,7 @@ export function SetupScreen({ room, onLeave }: { room: UseRoom; onLeave: () => v
                 {why}
               </p>
             ) : null}
-            <button type="button" className="btn ghost" onClick={room.backToVote}>
+            <button type="button" className="btn ghost" onClick={room.backToGames}>
               {S.setup.back}
             </button>
           </>
@@ -117,7 +117,7 @@ export function BigSetup({ room }: { room: UseRoom }) {
         </p>
         {hosting ? (
           <div className="screen-host-actions">
-            <button type="button" className="btn ghost" onClick={room.backToVote}>
+            <button type="button" className="btn ghost" onClick={room.backToGames}>
               {S.setup.back}
             </button>
             <UsePicks room={room} />

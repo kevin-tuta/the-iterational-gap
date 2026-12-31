@@ -1,10 +1,9 @@
 import type { ModeVote } from "@dtg/protocol";
 import {
+  DEFAULT_GAME,
   DEFAULT_SETTINGS,
   GAME_MAX_PLAYERS,
   GAME_MIN_PLAYERS,
-  countGameVotes,
-  leadingGames,
   type Award,
   type Drawing,
   type Emoji,
@@ -251,6 +250,8 @@ export interface RoomView {
   screen: string | null;
   /** The big screen that hosts, if one does (then `hostId` is null). */
   hostScreen: string | null;
+  /** The game the host has picked to play next. */
+  pick: GameId;
   phase: Phase;
   /** The game being played; null in the lobby. */
   game: GameId | null;
@@ -313,6 +314,7 @@ export function initialView(): RoomView {
     you: null,
     screen: null,
     hostScreen: null,
+    pick: DEFAULT_GAME,
     phase: "lobby",
     game: null,
     round: 0,
@@ -383,6 +385,7 @@ function applyMessage(state: RoomView, m: ServerMessage): RoomView {
         you: m.you,
         screen: m.screen,
         hostScreen: m.room.hostScreen,
+        pick: m.room.pick,
         phase: m.room.phase,
         game: m.room.game,
         round: m.room.round,
@@ -394,7 +397,7 @@ function applyMessage(state: RoomView, m: ServerMessage): RoomView {
         modeVotes: m.room.modeVotes,
       };
     case "roomUpdate":
-      return { ...state, players: m.players, hostId: m.hostId, hostScreen: m.hostScreen, settings: m.settings, modeVotes: m.modeVotes };
+      return { ...state, players: m.players, hostId: m.hostId, hostScreen: m.hostScreen, pick: m.pick, settings: m.settings, modeVotes: m.modeVotes };
     case "phase": {
       const sameRound = m.phase === state.phase && m.round === state.round;
       const next: RoomView = { ...state, phase: m.phase, game: m.game, round: m.round, totalRounds: m.totalRounds, deadline: m.deadline, task: m.task };
@@ -618,18 +621,10 @@ export const playingPlayers = (v: RoomView): PublicPlayer[] => v.players.filter(
 /** Players the lobby lists: everyone who hasn't left. */
 export const presentPlayers = (v: RoomView): PublicPlayer[] => v.players.filter((p) => p.status !== "left");
 export const playerName = (v: RoomView, id: PlayerId | null | undefined): string => v.players.find((p) => p.id === id)?.name ?? "Someone";
-/** The games in the lead among the people who will play (one, or several on a tie), and each game's votes. */
-export const gameVotes = (v: RoomView): GameId[] => playingPlayers(v).flatMap((p) => p.vote ?? []);
-export const leadingGamesOf = (v: RoomView): GameId[] => leadingGames(gameVotes(v));
-export const voteCounts = (v: RoomView): Record<GameId, number> => countGameVotes(gameVotes(v));
-/** How many more players the game in the lead needs before the host can start (0 = ready). */
-/** How many players too many there are for the game in the lead (0 = fine). */
-export const playersOver = (v: RoomView): number =>
-  Math.max(0, playingPlayers(v).length - Math.max(...leadingGamesOf(v).map((g) => GAME_MAX_PLAYERS[g])));
-export const playersNeeded = (v: RoomView): number =>
-  Math.max(0, Math.min(...leadingGamesOf(v).map((g) => GAME_MIN_PLAYERS[g])) - playingPlayers(v).length);
-/** This device's own vote, if it has one. */
-export const myVote = (v: RoomView): GameId | null => v.players.find((p) => p.id === v.you)?.vote ?? null;
+/** How many players too many there are for the picked game (0 = fine). */
+export const playersOver = (v: RoomView): number => Math.max(0, playingPlayers(v).length - GAME_MAX_PLAYERS[v.pick]);
+/** How many more players the picked game needs before the host can go on (0 = ready). */
+export const playersNeeded = (v: RoomView): number => Math.max(0, GAME_MIN_PLAYERS[v.pick] - playingPlayers(v).length);
 export const botCount = (v: RoomView): number => v.players.filter((p) => p.bot && p.status !== "left").length;
 /** True while this device still owes work for the current round. */
 export const owesWork = (v: RoomView): boolean =>

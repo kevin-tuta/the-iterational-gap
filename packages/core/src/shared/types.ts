@@ -33,8 +33,8 @@ export interface RoomState {
   screenConns?: Record<string, string>;
   /** The big screen that hosts (one does whenever one is connected); then `hostId` is null. */
   hostScreen?: string | null;
-  /** Each player's pick for the next game (absent in rooms saved before there was a choice). */
-  votes?: Record<PlayerId, GameId>;
+  /** The host's pick for the next game (absent until they make one). */
+  pick?: GameId;
   /** In setup: each player's votes on the chosen game's modes. */
   modeVotes?: Record<PlayerId, Partial<Record<ModeKey, ModeValue>>>;
   /** While a game runs: the settings as the host left them, before the rules for modes that don't go together were applied. */

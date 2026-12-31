@@ -314,6 +314,31 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .bl-option.just-matched{animation:matched-pop .9s cubic-bezier(.2,1.6,.4,1)}
 @keyframes matched-pop{0%{transform:scale(.9);box-shadow:0 0 0 0 #3ddc84}40%{transform:scale(1.05);box-shadow:0 0 0 6px #3ddc84}100%{transform:none;box-shadow:0 0 0 0 transparent}}
 @media (prefers-reduced-motion:reduce){.event-flash,.arrival-pop,.bl-reveal.big .bl-revealed,.bl-option.just-matched{animation-duration:.01ms!important;animation-delay:0s!important}}
+/* whose turn it is: the big screen's spotlight, and the flash on the phone of whoever is up */
+.turn-frame{position:fixed;inset:0;z-index:28;pointer-events:none;box-shadow:inset 0 0 0 clamp(4px,.4vw,9px) var(--turn),inset 0 0 clamp(40px,5vw,120px) -10px var(--turn);animation:turn-frame 1.1s ease-out both,turn-breathe 3s ease-in-out 1.1s infinite}
+.turn-pill{position:fixed;left:50%;bottom:clamp(14px,2.2vh,36px);z-index:29;display:flex;align-items:center;gap:clamp(10px,1vw,20px);max-width:56vw;padding:clamp(8px,.7vw,14px) clamp(18px,1.8vw,36px) clamp(8px,.7vw,14px) clamp(8px,.7vw,14px);border-radius:999px;background:var(--c-raised);border:3px solid var(--turn);box-shadow:0 14px 44px rgba(0,0,0,.6);pointer-events:none;transform:translateX(-50%);transform-origin:50% 100%;animation:turn-in 2.4s cubic-bezier(.2,1.2,.4,1) both,turn-nudge 9s ease-in-out 20s infinite}
+.turn-faces{display:flex;flex:none}
+.turn-faces .avatar{width:clamp(40px,3.4vw,72px)!important;height:clamp(40px,3.4vw,72px)!important}
+.turn-faces .avatar+.avatar{margin-left:-14px}
+.turn-words{display:flex;flex-direction:column;min-width:0;line-height:1.2;font-size:clamp(14px,1.1vw,24px);color:var(--c-text-muted)}
+.turn-words b{font-size:clamp(20px,1.9vw,42px);font-weight:800;color:var(--c-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@keyframes turn-frame{0%{opacity:0}30%{opacity:1}}
+@keyframes turn-breathe{50%{opacity:.45}}
+@keyframes turn-in{0%{opacity:0;transform:translateX(-50%) translateY(60px) scale(1)}18%,65%{opacity:1;transform:translateX(-50%) translateY(-10vh) scale(1.7)}100%{transform:translateX(-50%)}}
+@keyframes turn-nudge{0%,12%,100%{transform:translateX(-50%)}2%,6%{transform:translateX(calc(-50% - 10px)) rotate(-1.5deg)}4%,8%{transform:translateX(calc(-50% + 10px)) rotate(1.5deg)}}
+.your-turn{position:fixed;inset:0;z-index:45;pointer-events:none;display:flex;justify-content:center;align-items:center;box-shadow:inset 0 0 0 6px var(--c-accent),inset 0 0 60px var(--c-accent);animation:your-turn 1.8s ease-out both}
+.your-turn-text{padding:10px 24px;border-radius:999px;background:var(--c-accent);color:var(--c-on-accent);font-size:22px;font-weight:800}
+@keyframes your-turn{0%{opacity:0}10%,28%{opacity:1}19%{opacity:.35}70%{opacity:1}100%{opacity:0;visibility:hidden}}
+/* Hex Harvest's board fills the middle: the name goes under the side panel instead. */
+.hv-big~.turn-spot .turn-pill{left:79%;max-width:38vw}
+@media (prefers-reduced-motion:reduce){.turn-frame,.turn-pill{animation:none}}
+/* the big screen's host menu, beside the music */
+.host-menu{position:relative}
+.host-menu-btn{display:inline-flex;align-items:center;gap:6px}
+.host-menu-btn .sound-theme-name{max-width:9ch}
+.host-menu-btn .icon{color:var(--c-accent)}
+.host-menu-who{display:inline-flex;align-items:center;gap:10px;min-width:0}
+.host-menu-who span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .suggest-open{width:100%;margin-top:4px}
 .suggest-kinds{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
 .suggest-kinds .chip{height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--c-control);background:transparent;color:var(--c-text-muted);font-weight:700}
@@ -365,7 +390,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .sound-theme-name{display:inline-block;max-width:16ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
 @keyframes pulse{50%{opacity:.55}}
 /* Keep clear of the corner controls: music and full screen (top right), the join QR (bottom left, in game). */
-.big-head{padding-right:clamp(150px,13vw,260px)}
+.big-head{padding-right:clamp(340px,29vw,540px)}
 .big-game{padding-bottom:clamp(100px,9.5vw,190px)}
 .screen{padding-top:clamp(64px,5.6vw,108px)}
 
@@ -427,35 +452,32 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .rule-house{line-height:1.5;color:var(--c-text-muted);padding:8px 10px;border-left:3px solid var(--c-accent);background:var(--c-accent-soft);border-radius:0 8px 8px 0}
 .big-rules{height:clamp(44px,3.6vw,64px);font-size:clamp(14px,1.2vw,22px);margin-left:auto}
 
+/* home: one column on a phone, the whole width on a computer */
+.home-start{display:grid;gap:16px}
+@media (min-width:860px){.shell.home{max-width:1080px;gap:20px}.home-start{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.home .game-menu{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.home-start .card>.stack{margin-top:auto;flex-direction:row}.home-start .stack .btn{flex:1}}
+.tagline{text-wrap:pretty}
+.game-item .lbl{margin-top:auto;padding-top:4px}
+
 /* home: the games */
 .game-menu{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
 .game-item{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:var(--r-md);background:var(--c-raised);border:1px solid var(--c-line)}
 .game-item-name{font-weight:700;font-size:17px}
 
-/* lobby: voting for a game */
-.vote-list{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:8px}
-.vote-card{display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--c-panel);border:1px solid var(--c-line);border-radius:var(--r-md)}
-.vote-card.lead{border-color:var(--c-accent)}
-.vote-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
-.vote-name{font-size:17px;font-weight:700}
-.vote-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:26px}
-.vote-count{font-weight:700;font-variant-numeric:tabular-nums}
-.vote-faces{display:inline-flex;gap:3px}
-.vote-btn{flex-shrink:0;min-width:104px}
-.vote.big .section-lbl{font-size:clamp(11px,.9vw,18px);margin-bottom:6px}
-/* Five to a row, so up to ten games take two rows: all of them in one row left no room for their names. */
-.vote.big .vote-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(6px,.5vw,12px);margin:0}
-.vote.big .vote-card{min-width:0;background:var(--c-raised);padding:clamp(6px,.5vw,12px) clamp(10px,.9vw,18px)}
-.vote.big .vote-main{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 8px}
-.vote.big .vote-count{min-width:1.6em;text-align:center;padding:0 6px;border-radius:999px;background:var(--c-panel)}
-.vote.big .vote-name{font-size:clamp(13px,.92vw,19px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.vote.big .vote-meta{min-height:0}
-.vote.big .vote-count{font-size:clamp(11px,.85vw,17px);color:var(--c-text-muted)}
-.vote.big .vote-card{padding:clamp(5px,.45vw,10px) clamp(8px,.7vw,14px)}
-/* One line a game, however many there are: a long name is cut short rather than pushing the count onto a second line. */
-.vote.big .vote-main{flex-wrap:nowrap}
-.vote.big .vote-name{flex:0 1 auto;min-width:0}
-.screen-next{font-size:clamp(13px,1.2vw,24px)}
+/* lobby: the host picks a game */
+.pick-list{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:8px}
+.pick-card{display:flex;align-items:center;gap:12px;width:100%;height:100%;padding:12px 14px;background:var(--c-panel);border:1px solid var(--c-line);border-radius:var(--r-md);text-align:left}
+button.pick-card:hover{border-color:var(--c-control-border)}
+.pick-card.on,button.pick-card.on:hover{border-color:var(--c-accent);background:var(--c-accent-soft)}
+.pick-card.unfit:not(.on) .pick-name{color:var(--c-text-muted)}
+.pick-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.pick-name{font-size:17px;font-weight:700}
+.pick-mark{display:grid;place-items:center;flex:none;color:var(--c-accent)}
+.pick.big .section-lbl{font-size:clamp(11px,.9vw,18px);margin-bottom:6px}
+/* Five to a row, every card the same height; a long name wraps onto a second line rather than being cut short. */
+.pick.big .pick-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:1fr;gap:clamp(6px,.5vw,12px);margin:0}
+.pick.big .pick-card{gap:4px;padding:clamp(4px,.4vw,10px) clamp(7px,.6vw,14px);background:var(--c-raised)}
+.pick.big .pick-card.on{background:var(--c-accent-soft)}
+.pick.big .pick-name{font-size:clamp(12px,.92vw,24px);line-height:1.15;text-wrap:balance}
 
 /* word tiles: the player's board */
 .wt{position:fixed;inset:0;display:flex;flex-direction:column;gap:8px;padding:max(10px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom));max-width:900px;margin:0 auto;user-select:none;-webkit-user-select:none}
@@ -677,11 +699,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .pr-score{font-variant-numeric:tabular-nums;white-space:nowrap}
 .pr-event{min-height:2.8em;font-weight:600;line-height:1.4}
 .pr-keys{display:flex;flex-direction:column;gap:8px;position:sticky;bottom:0;padding:10px 0 calc(6px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--c-bg) 85%,transparent);z-index:5}
-.pr-keyboard{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px}
+.pr-keyboard{display:flex;flex-direction:column;gap:6px}
+.pr-key-row{display:flex;justify-content:center;gap:5px}
+.pr-key-row .pr-key{flex:0 0 calc((100% - 45px)/10);min-width:0}
 .pr-key{height:44px;border-radius:8px;border:1px solid var(--c-control-border);background:var(--c-panel);font-weight:800;font-size:17px;padding:0}
 .pr-key:active{background:var(--c-accent-soft)}
 .pr-key.gone{display:grid;place-items:center;border-style:dashed;border-color:var(--c-line);background:transparent;color:var(--c-text-muted);opacity:.45;text-decoration:line-through}
-.pr-key-dot{grid-column:span 9;font-size:14px}
+.pr-key-dot{width:100%;font-size:14px}
 .pr-key-dot.armed{border-color:var(--c-danger);color:var(--c-danger)}
 .pr-racks.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(clamp(320px,30vw,640px),1fr));gap:clamp(10px,1vw,20px);align-content:start}
 .pr-racks.big .pr-player{padding:clamp(10px,1vw,20px)}
@@ -1175,7 +1199,6 @@ button.cn-card.armed{box-shadow:0 0 0 3px var(--c-accent) inset}
 .tt-seats.big .small{font-size:clamp(12px,1vw,20px)}
 .tt-preview{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:4px 0 8px}
 .big-game.tt-big{height:100dvh}
-.tt-big .big-head{padding-right:clamp(330px,24vw,440px)}
 .tt-big-turn{display:flex;align-items:center;gap:clamp(12px,1.2vw,24px);padding:clamp(8px,1vh,16px);border-radius:var(--r-lg);background:var(--c-panel);border:1px solid var(--c-line)}
 .tt-big-turn-text{display:flex;align-items:center;gap:10px;min-width:0}
 .tt-big-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(260px,24vw,480px);gap:clamp(14px,1.6vw,32px)}

@@ -13,7 +13,7 @@ import { SHADE } from "./shade.js";
 import { HARVEST } from "./harvest.js";
 import { TOWNS } from "./towns.js";
 
-/** The games a room can play, in menu order. Players vote in the lobby and the host starts the leader. */
+/** The games a room can play, in menu order. The host picks one in the lobby. */
 export const GAMES = ["telephone", "tiles", "imposter", "probe", "bluff", "things", "patch", "map", "mind", "codes", "timeline", "dial", "shade", "harvest", "towns"] as const;
 export const GameIdSchema = z.enum(GAMES);
 export type GameId = z.infer<typeof GameIdSchema>;
@@ -59,23 +59,5 @@ export const GAME_MAX_PLAYERS: Record<GameId, number> = {
 /** Whether a game can start with this many players. */
 export const gameFits = (game: GameId, players: number): boolean => players >= GAME_MIN_PLAYERS[game] && players <= GAME_MAX_PLAYERS[game];
 
-/** The game a room plays when nobody has voted. */
+/** The game a room starts out with, until the host picks another. */
 export const DEFAULT_GAME: GameId = GAMES[0];
-
-/** Votes per game, from each voter's pick. */
-export function countGameVotes(votes: readonly GameId[]): Record<GameId, number> {
-  const counts = Object.fromEntries(GAMES.map((g) => [g, 0])) as Record<GameId, number>;
-  for (const v of votes) counts[v]++;
-  return counts;
-}
-
-/**
- * The games in the lead, in menu order: one game, or several when they tie (the room then picks one of
- * them at random). With no votes at all it is the default game.
- */
-export function leadingGames(votes: readonly GameId[]): GameId[] {
-  if (votes.length === 0) return [DEFAULT_GAME];
-  const counts = countGameVotes(votes);
-  const top = Math.max(...GAMES.map((g) => counts[g]));
-  return GAMES.filter((g) => counts[g] === top);
-}

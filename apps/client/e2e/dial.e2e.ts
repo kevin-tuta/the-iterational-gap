@@ -60,10 +60,10 @@ try {
     const p = await open({ ...devices["iPhone 13"] }, `${origin}/${CODE}`);
     await p.getByLabel("Your name").fill(name);
     await p.getByRole("button", { name: "Join room" }).click();
-    await p.getByRole("button", { name: "Vote for On the Dial" }).click();
     phones.set(name, p);
   }
-  check(await eventually(async () => (await text(screen)).includes("Next up: On the Dial")), "all three vote for On the Dial");
+  await screen.getByRole("button", { name: "Play On the Dial next" }).click();
+  check(await eventually(async () => (await text(screen)).includes("Next up: On the Dial")), "the big screen picks On the Dial");
   await screen.getByRole("button", { name: "Next: game options" }).click();
   await screen.getByRole("button", { name: "Start game" }).click();
   check(await eventually(async () => state().phase === "dialClue"), "the game starts with the reader's clue");

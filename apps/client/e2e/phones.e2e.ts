@@ -118,7 +118,7 @@ async function play(phone: (typeof PHONES)[number], errors: string[]): Promise<v
   await p.getByRole("button", { name: "Join room" }).click();
   check(who, await eventually(async () => (await p.locator(".tag.bot").count()) === 3), "three bots join the lobby");
   check(who, await fitsWidth(p), "the lobby is no wider than the screen");
-  check(who, (await p.getByRole("button", { name: "Next: game options" }).boundingBox())!.height >= MIN_TAP, `Closing the vote is at least ${MIN_TAP}px to tap`);
+  check(who, (await p.getByRole("button", { name: "Next: game options" }).boundingBox())!.height >= MIN_TAP, `The button to the options is at least ${MIN_TAP}px to tap`);
   // Four squares a sheet keeps this check short; the default is six.
   state().settings.patchGrid = "2x2";
   await p.getByRole("button", { name: "Next: game options" }).click();

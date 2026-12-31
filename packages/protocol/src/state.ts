@@ -48,8 +48,6 @@ export const PublicPlayerSchema = z.object({
   status: z.enum(["playing", "waiting", "left"]),
   /** A computer player added for testing. */
   bot: z.boolean().optional(),
-  /** The game this player voted for in the lobby, if any. */
-  vote: GameIdSchema.optional(),
   /** Their colour, in every game: an index into PLAYER_COLOURS, and nobody else in the room has it. */
   colour: z.number().int().min(0).max(29).optional(),
 });
@@ -104,6 +102,8 @@ export const RoomSnapshotSchema = z.object({
   hostId: PlayerIdSchema.nullable(),
   /** The big screen that hosts (it does whenever one is connected); then `hostId` is null. */
   hostScreen: z.string().nullable(),
+  /** The game the host has picked to play next. */
+  pick: GameIdSchema,
   settings: SettingsSchema,
   /** In setup: the players' votes on the chosen game's modes (empty otherwise). */
   modeVotes: z.array(ModeVoteSchema),

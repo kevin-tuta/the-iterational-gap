@@ -9,7 +9,7 @@ function game(names: string[] = THREE, graceMs = 150, seed = 6): Harness {
   const h = new Harness(seed);
   for (const n of names) h.join(n);
   h.send(names[0]!, { type: "updateSettings", settings: { mindGraceMs: graceMs } });
-  for (const n of names) h.send(n, { type: "voteGame", game: "mind" });
+  h.send(names[0]!, { type: "pickGame", game: "mind" });
   h.start(names[0]!);
   h.tick(MIND.dealPauseMs);
   return h;
@@ -44,7 +44,7 @@ describe("a level", () => {
   it("needs two players", () => {
     const h = new Harness();
     h.join("a");
-    h.send("a", { type: "voteGame", game: "mind" });
+    h.send("a", { type: "pickGame", game: "mind" });
     h.start("a");
     expect(h.last("a", "error")).toMatchObject({ code: "tooFewPlayers" });
   });
@@ -52,7 +52,7 @@ describe("a level", () => {
   it("deals a card each at level one, tells nobody what the others hold, and waits a moment before play", () => {
     const h = new Harness(6);
     for (const n of THREE) h.join(n);
-    for (const n of THREE) h.send(n, { type: "voteGame", game: "mind" });
+    h.send(THREE[0]!, { type: "pickGame", game: "mind" });
     h.start("a");
     expect(h.state.phase).toBe("mind");
     const all = THREE.flatMap((n) => h.last(n, "mindHand")!.cards);
@@ -285,7 +285,7 @@ describe("bots", () => {
     const h = new Harness(9);
     h.join("a");
     for (let i = 0; i < 3; i++) h.send("a", { type: "addBot" });
-    h.send("a", { type: "voteGame", game: "mind" });
+    h.send("a", { type: "pickGame", game: "mind" });
     h.start("a");
     for (let i = 0; i < 5000 && h.state.phase !== "results"; i++) {
       if (h.state.phase === "mindLevel") h.send("a", { type: "mindNext" });

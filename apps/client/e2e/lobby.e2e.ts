@@ -89,7 +89,7 @@ try {
   await screen.getByRole("button", { name: "Use this screen as the big screen" }).click();
   await screen.waitForURL(/\/screen\/BCDF$/);
   const code = "BCDF";
-  await screen.getByText("This screen hosts", { exact: false }).waitFor();
+  await screen.getByRole("button", { name: "Play Imposter next" }).waitFor();
   check(true, "the big screen that creates the room is its host");
   check((await text(screen)).includes("localhost") || (await text(screen)).includes("Phones can't open"), "on a loopback address the big screen asks for the network address");
   await screen.screenshot({ path: join(shots, "02-screen-needs-address.png") });
@@ -107,9 +107,9 @@ try {
   // Phones join
   const phoneA = await joinAs(await newContext(phoneOpts), code, "Ann");
   check(await eventually(async () => (await tileNames(screen)).join() === "Ann"), "big screen shows Ann the moment she joins");
-  check((await text(screen)).includes("2 more players needed"), "the big screen (host) says how many more players are needed");
-  check(await screen.getByRole("button", { name: "Next: game options" }).isDisabled(), "closing the vote, on the big screen, is disabled below three players");
-  check((await phoneA.getByRole("button", { name: "Next: game options" }).count()) === 1, "the first phone holds the host crown beside the big screen, so it can close the vote too");
+  check((await text(screen)).includes("needs 2 more players"), "the big screen (host) says how many more players are needed");
+  check(await screen.getByRole("button", { name: "Next: game options" }).isDisabled(), "going on to the options, on the big screen, is disabled below three players");
+  check((await phoneA.getByRole("button", { name: "Next: game options" }).count()) === 1, "the first phone holds the host crown beside the big screen, so it can go on too");
 
   const ctxB = await newContext(phoneOpts);
   const phoneB = await joinAs(ctxB, code, "Ben");
@@ -118,8 +118,8 @@ try {
   check(await eventually(async () => (await tileNames(screen)).join() === "Ann,Ben,Cy"), "big screen shows all three players live");
   check(await eventually(async () => (await rowNames(phoneA)).join() === "Ann,Ben,Cy"), "the first phone sees everyone live");
   check(await eventually(async () => (await rowNames(phoneC)).join() === "Ann,Ben,Cy"), "a later joiner sees the players already there");
-  check(await eventually(async () => !(await screen.getByRole("button", { name: "Next: game options" }).isDisabled())), "closing the vote enables at three players");
-  check((await text(phoneB)).includes("The big screen closes the vote"), "the other phones say the big screen starts the game");
+  check(await eventually(async () => !(await screen.getByRole("button", { name: "Next: game options" }).isDisabled())), "going on to the options enables at three players");
+  check((await text(phoneB)).includes("Ann picks the game"), "the other phones say who picks the game");
   check((await phoneB.getByRole("button", { name: "Next: game options" }).count()) === 0, "...and have no Start button");
   check((await phoneB.locator(".player-row", { hasText: "Ann" }).locator(".tag.host").count()) === 1, "Ann is marked as host");
   check((await phoneA.locator(".kick").count()) === 2 && (await phoneB.locator(".kick").count()) === 0, "only the host phone has Remove buttons");
@@ -179,7 +179,7 @@ try {
   await phoneB.getByText("You were removed").waitFor({ timeout: 4000 });
   check(true, "a removed player sees a clear message");
   check(await eventually(async () => (await tileNames(screen)).join() === "Ann,Cy"), "the big screen drops a removed player");
-  check(await screen.getByRole("button", { name: "Next: game options" }).isDisabled(), "closing the vote disables again when a player leaves");
+  check(await screen.getByRole("button", { name: "Next: game options" }).isDisabled(), "going on to the options disables again when a player leaves");
 
   // Refused request shows a notice
   // (Cy is not host: ask the room to start as Cy via the UI-less path would be refused; check the toast with the host below.)
@@ -211,7 +211,7 @@ try {
   // Start the game: every device leaves the lobby
   await screen.getByRole("button", { name: "Next: game options" }).click();
   await phoneA.getByText("The options are set on the big screen.").waitFor({ timeout: 4000 });
-  check(true, "closing the vote shows every phone the chosen game's options");
+  check(true, "going on to the options shows every phone the chosen game's options");
   // Players vote on the modes; only the host's controls change them.
   check(await phoneA.getByRole("radio", { name: "No voting" }).isDisabled(), "a player can't change a mode");
   await phoneA.getByRole("button", { name: "Vote for Voting: No voting" }).click();

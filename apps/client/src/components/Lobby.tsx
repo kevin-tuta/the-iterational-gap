@@ -7,7 +7,7 @@ import { Avatar, PALETTE, initialOf } from "./Avatar.js";
 import { ConfirmButton } from "./ConfirmButton.js";
 import { Icon } from "./Icon.js";
 import { FullscreenButton } from "./FullscreenButton.js";
-import { GameVote, startNote } from "./GameVote.js";
+import { GamePicker, startNote } from "./GamePicker.js";
 import { SuggestSheet } from "./Suggestions.js";
 import { InviteSheet } from "./InviteSheet.js";
 import { BotControls } from "./GameOptions.js";
@@ -17,7 +17,7 @@ interface LobbyProps {
   view: RoomView;
   joinBase: JoinBase;
   onStart: () => void;
-  onVote: (game: GameId | null) => void;
+  onPick: (game: GameId) => void;
   onKick: (player: PlayerId) => void;
   onLeave: () => void;
   onRename: (name: string) => void;
@@ -26,8 +26,8 @@ interface LobbyProps {
   onRemoveBots: () => void;
 }
 
-/** The player's lobby: who is here (live), the vote for the next game, and either closing the vote (host) or a waiting note. A game's options come after the vote, in setup. */
-export function Lobby({ code, view, joinBase, onStart, onVote, onKick, onLeave, onRename, onColour, onAddBot, onRemoveBots }: LobbyProps) {
+/** The player's lobby: who is here (live), the games, which only the host can pick from, and either going on (host) or a waiting note. A game's options come after that, in setup. */
+export function Lobby({ code, view, joinBase, onStart, onPick, onKick, onLeave, onRename, onColour, onAddBot, onRemoveBots }: LobbyProps) {
   const [inviting, setInviting] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
@@ -71,7 +71,7 @@ export function Lobby({ code, view, joinBase, onStart, onVote, onKick, onLeave, 
         </ul>
       </section>
 
-      <GameVote view={view} onVote={onVote} />
+      <GamePicker view={view} onPick={imHost ? onPick : null} />
       <button type="button" className="btn ghost suggest-open" onClick={() => setSuggesting(true)}>
         {S.suggest.open}
       </button>
@@ -99,7 +99,7 @@ export function Lobby({ code, view, joinBase, onStart, onVote, onKick, onLeave, 
         ) : (
           <p className="waiting" aria-live="polite">
             <span className="spinner" aria-hidden="true" />
-            {screenHosts(view) ? S.lobby.waitingForVoteScreen : host ? S.lobby.waitingForVote(host.name) : S.lobby.waitingForHostUnknown}
+            {host ? S.lobby.waitingForPick(host.name, S.games.names[view.pick]) : screenHosts(view) ? S.lobby.waitingForPickScreen(S.games.names[view.pick]) : S.lobby.waitingForHostUnknown}
           </p>
         )}
         <ConfirmButton className="linkish centered" label={<><Icon name="leave" size={16} /> {S.lobby.leave}</>} armedLabel={S.lobby.leaveConfirm} onConfirm={onLeave} />

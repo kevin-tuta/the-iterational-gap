@@ -10,7 +10,7 @@ function game(settings: Record<string, unknown> = {}, names: string[] = FOUR, se
   const h = new Harness(seed);
   for (const n of names) h.join(n);
   h.send(names[0]!, { type: "updateSettings", settings: { dialRounds: 4, ...settings } });
-  for (const n of names) h.send(n, { type: "voteGame", game: "dial" });
+  h.send(names[0]!, { type: "pickGame", game: "dial" });
   h.start(names[0]!);
   return h;
 }
@@ -165,7 +165,7 @@ describe("rounds and the end", () => {
   it("needs two players", () => {
     const h = new Harness();
     h.join("a");
-    h.send("a", { type: "voteGame", game: "dial" });
+    h.send("a", { type: "pickGame", game: "dial" });
     h.start("a");
     expect(h.last("a", "error")).toMatchObject({ code: "tooFewPlayers" });
   });
@@ -177,7 +177,7 @@ describe("testing bots in On the Dial", () => {
     h.join("me");
     for (let i = 0; i < 3; i++) h.send("me", { type: "addBot" });
     h.send("me", { type: "updateSettings", settings: { dialRounds: 4 } });
-    h.send("me", { type: "voteGame", game: "dial" });
+    h.send("me", { type: "pickGame", game: "dial" });
     h.start("me");
     let botClues = 0;
     for (let n = 0; n < 4; n++) {

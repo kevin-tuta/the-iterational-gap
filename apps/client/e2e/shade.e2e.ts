@@ -60,10 +60,10 @@ try {
     const p = await open({ ...devices["iPhone 13"] }, `${origin}/${CODE}`);
     await p.getByLabel("Your name").fill(name);
     await p.getByRole("button", { name: "Join room" }).click();
-    await p.getByRole("button", { name: "Vote for Shade Hunt" }).click();
     phones.set(name, p);
   }
-  check(await eventually(async () => (await text(screen)).includes("Next up: Shade Hunt")), "all three vote for Shade Hunt");
+  await screen.getByRole("button", { name: "Play Shade Hunt next" }).click();
+  check(await eventually(async () => (await text(screen)).includes("Next up: Shade Hunt")), "the big screen picks Shade Hunt");
   check(!(await screen.evaluate(() => document.documentElement.scrollHeight > window.innerHeight + 1)), "the big-screen lobby still fits with thirteen games in the menu");
   await screen.getByRole("button", { name: "Next: game options" }).click();
   await screen.getByRole("button", { name: "Start game" }).click();

@@ -41,7 +41,7 @@ describe("ChunkedStore", () => {
     const room = Room.create({ seed: 5 });
     const send = (conn: string, body: object): void => void room.handle({ type: "message", conn, data: JSON.stringify({ v: PROTOCOL_VERSION, ...body }) }, 1000);
     for (const n of ["a", "b"]) send(n, { type: "join", role: "player", name: n, avatar: { kind: "none" } });
-    for (const n of ["a", "b"]) send(n, { type: "voteGame", game: "patch" });
+    send("a", { type: "pickGame", game: "patch" });
     send("a", { type: "startGame" });
     send("a", { type: "beginGame" });
     for (const n of ["a", "b"]) send(n, { type: "patchPrompt", text: `${n}'s prompt` });
