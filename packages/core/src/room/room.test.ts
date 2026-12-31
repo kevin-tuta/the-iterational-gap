@@ -483,6 +483,19 @@ describe("the big screen hosts", () => {
     expect(h.last("c0", "error")!.code).toBe("notHost");
   });
 
+  it("the big screen hands the crown on in the middle of a game", () => {
+    const { h } = withScreen();
+    h.start("tv");
+    expect(h.state.phase).toBe("prompts");
+    h.send("tv", { type: "makeHost", player: h.ids.get("c2")! });
+    expect(h.last("c1", "roomUpdate")!.hostId).toBe(h.ids.get("c2"));
+    expect(h.state.phase).toBe("prompts");
+    h.send("c0", { type: "endGame" });
+    expect(h.last("c0", "error")!.code).toBe("notHost");
+    h.send("c2", { type: "endGame" });
+    expect(h.state.phase).toBe("lobby");
+  });
+
   it("the host ends a game mid-way and everyone is back in the lobby", () => {
     const { h } = withScreen();
     h.send("tv", { type: "endGame" });
@@ -595,10 +608,10 @@ describe("reveal pacing", () => {
 });
 
 
-describe("setup, between the vote and the game", () => {
-  it("closing the vote chooses the game and waits for the host to start it", () => {
+describe("setup, between picking a game and playing it", () => {
+  it("going on with the picked game waits for the host to start it", () => {
     const { h } = lobbyWith(3);
-    h.send("c1", { type: "voteGame", game: "map" });
+    h.send("c0", { type: "pickGame", game: "map" });
     h.send("c0", { type: "startGame" });
     expect(h.state.phase).toBe("setup");
     expect(h.last("c2", "phase")).toMatchObject({ phase: "setup", game: "map", deadline: null });
@@ -617,23 +630,23 @@ describe("setup, between the vote and the game", () => {
     expect(h.state.map!.deck).toHaveLength(4);
   });
 
-  it("the host can send the room back to the vote, and the votes stand", () => {
+  it("the host can go back to the games, and the pick stands", () => {
     const { h } = lobbyWith(3);
-    h.send("c1", { type: "voteGame", game: "bluff" });
+    h.send("c0", { type: "pickGame", game: "bluff" });
     h.send("c0", { type: "startGame" });
-    h.send("c1", { type: "backToVote" });
+    h.send("c1", { type: "backToGames" });
     expect(h.state.phase).toBe("setup");
-    h.send("c0", { type: "backToVote" });
+    h.send("c0", { type: "backToGames" });
     expect(h.state.phase).toBe("lobby");
     expect(h.last("c1", "phase")).toMatchObject({ phase: "lobby", game: null });
-    expect(h.last("c1", "roomUpdate")!.players.find((p) => p.id === h.ids.get("c1"))!.vote).toBe("bluff");
+    expect(h.state.pick).toBe("bluff");
     h.send("c0", { type: "beginGame" });
     expect(h.last("c0", "error")).toMatchObject({ code: "wrongPhase" });
   });
 
   it("someone who joins or leaves during setup is in or out of the game, and too few can't start", () => {
     const { h } = lobbyWith(3);
-    h.send("c0", { type: "voteGame", game: "bluff" });
+    h.send("c0", { type: "pickGame", game: "bluff" });
     h.send("c0", { type: "startGame" });
     h.join("late", "Late");
     expect(h.state.players.find((p) => p.name === "Late")!.status).toBe("playing");
@@ -703,7 +716,7 @@ describe("player colours", () => {
 describe("modes: the players vote, the host decides", () => {
   function setup(game: "map" | "imposter" | "telephone"): Harness {
     const { h } = lobbyWith(4);
-    h.send("c0", { type: "voteGame", game });
+    h.send("c0", { type: "pickGame", game });
     h.send("c0", { type: "startGame" });
     return h;
   }
@@ -731,7 +744,7 @@ describe("modes: the players vote, the host decides", () => {
     expect(h.last("c1", "error")).toMatchObject({ code: "wrongPhase" });
     h.send("c1", { type: "voteMode", key: "mapSpeedBonus", value: "fast" });
     expect(h.last("c1", "error")).toMatchObject({ code: "badMessage" });
-    h.send("c0", { type: "backToVote" });
+    h.send("c0", { type: "backToGames" });
     h.send("c1", { type: "voteMode", key: "mapSpeedBonus", value: false });
     expect(h.last("c1", "error")).toMatchObject({ code: "wrongPhase" });
     expect(votes(h)).toEqual([]);
@@ -748,7 +761,7 @@ describe("modes: the players vote, the host decides", () => {
     expect(h.last("c1", "error")).toMatchObject({ code: "notHost" });
     h.send("c0", { type: "applyModeVotes" });
     expect(h.state.settings).toMatchObject({ voting: "none", promptSource: "mix" });
-    // The votes stay on show until the game starts or the room goes back to the vote.
+    // The votes stay on show until the game starts or the room goes back to the games.
     expect(votes(h).length).toBe(4);
     h.send("c0", { type: "beginGame" });
     expect(h.last("c3", "roomUpdate")!.modeVotes).toEqual([]);

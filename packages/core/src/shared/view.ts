@@ -1,6 +1,7 @@
 import {
   BLANK_DRAWING,
   DEADLINE_GRACE_MS,
+  DEFAULT_GAME,
   DEFAULT_SETTINGS,
   GAME_MODES,
   type ModeVote,
@@ -28,13 +29,12 @@ export function connsOf(state: RoomState, player: PlayerId): string[] {
 
 export function publicPlayers(state: RoomState): PublicPlayer[] {
   return state.players.map((p) => {
-    const vote = state.votes?.[p.id];
-    return { id: p.id, name: p.name, avatar: p.avatar, connected: p.connected, status: p.status, ...(p.bot ? { bot: true } : {}), ...(vote ? { vote } : {}), ...(p.colour !== undefined ? { colour: p.colour } : {}) };
+    return { id: p.id, name: p.name, avatar: p.avatar, connected: p.connected, status: p.status, ...(p.bot ? { bot: true } : {}), ...(p.colour !== undefined ? { colour: p.colour } : {}) };
   });
 }
 
 export function roomUpdate(state: RoomState): ServerMessageBody {
-  return { type: "roomUpdate", players: publicPlayers(state), hostId: state.hostId, hostScreen: state.hostScreen ?? null, settings: { ...DEFAULT_SETTINGS, ...state.settings }, modeVotes: modeVotes(state) };
+  return { type: "roomUpdate", players: publicPlayers(state), hostId: state.hostId, hostScreen: state.hostScreen ?? null, pick: state.pick ?? DEFAULT_GAME, settings: { ...DEFAULT_SETTINGS, ...state.settings }, modeVotes: modeVotes(state) };
 }
 
 /** The votes on the chosen game's modes, as each value and who wants it (only in setup, only from people who will play). */
@@ -76,6 +76,7 @@ export function snapshot(state: RoomState): RoomSnapshot {
     players: publicPlayers(state),
     hostId: state.hostId,
     hostScreen: state.hostScreen ?? null,
+    pick: state.pick ?? DEFAULT_GAME,
     settings: { ...DEFAULT_SETTINGS, ...state.settings },
     modeVotes: modeVotes(state),
     ...roundOf(state),

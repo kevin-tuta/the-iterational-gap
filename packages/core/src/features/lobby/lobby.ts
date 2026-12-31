@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, GAME_MAX_PLAYERS, freeColour, type PlayerId, GAME_MIN_PLAYERS, GAME_MODES, LIMITS, SettingsSchema, gameFits, leadingGames, modeOf, modeWinner, resolveModes, type Settings } from "@dtg/protocol";
+import { DEFAULT_GAME, DEFAULT_SETTINGS, GAME_MAX_PLAYERS, freeColour, type PlayerId, GAME_MIN_PLAYERS, GAME_MODES, LIMITS, SettingsSchema, gameFits, modeOf, modeWinner, resolveModes, type Settings } from "@dtg/protocol";
 import { prepareText, uniqueName } from "../../lib/text/sanitize.js";
 import type { Ctx, Feature } from "../../shared/context.js";
 import { token } from "../../shared/rng.js";
@@ -8,10 +8,10 @@ import { canHost, connsOf, findPlayer, findScreen, modeVotes, phaseMessage, play
 /** How long a disconnected host keeps the role before it passes on. */
 export const HOST_GRACE_MS = 12_000;
 
-/** Before a game starts: the vote in the lobby, or the chosen game's setup. */
+/** Before a game starts: picking one in the lobby, or the chosen game's setup. */
 const beforeGame = (s: RoomState): boolean => s.phase === "lobby" || s.phase === "setup";
 
-/** Joining, reconnecting, the vote, setup and settings, kicking, leaving and host hand-off. */
+/** Joining, reconnecting, picking the game, setup and settings, kicking, leaving and host hand-off. */
 export const lobby: Feature = {
   name: "lobby",
   messages: {
@@ -75,13 +75,11 @@ export const lobby: Feature = {
       ctx.broadcast(roomUpdate(s));
     },
 
-    voteGame(ctx, from, msg) {
+    pickGame(ctx, from, msg) {
       const s = ctx.state;
-      if (!from.player) return ctx.error(from.conn, "notAllowed", "Only players vote");
-      if (s.phase !== "lobby") return ctx.error(from.conn, "wrongPhase", "Voting is open in the lobby");
-      const votes = (s.votes ??= {});
-      if (msg.game === null) delete votes[from.player.id];
-      else votes[from.player.id] = msg.game;
+      if (!canHost(s, from)) return ctx.error(from.conn, "notHost", "Only the host picks the game");
+      if (s.phase !== "lobby") return ctx.error(from.conn, "wrongPhase", "The game is picked in the lobby");
+      s.pick = msg.game;
       ctx.broadcast(roomUpdate(s));
     },
 
@@ -89,17 +87,12 @@ export const lobby: Feature = {
       const s = ctx.state;
       if (!canHost(s, from)) return ctx.error(from.conn, "notHost", "Only the host can start");
       if (s.phase !== "lobby") return ctx.error(from.conn, "wrongPhase", "The game has already started");
-      // The game with the most votes plays; a tie is settled at random among the tied games that have enough players.
-      const playing = playingPlayers(s);
-      const leaders = leadingGames(playing.flatMap((p) => s.votes?.[p.id] ?? []));
-      const ready = leaders.filter((g) => gameFits(g, playing.length));
-      if (ready.length === 0) {
-        const need = Math.min(...leaders.map((g) => GAME_MIN_PLAYERS[g]));
-        if (playing.length < need) return ctx.error(from.conn, "tooFewPlayers", `At least ${need} players are needed`);
-        return ctx.error(from.conn, "notAllowed", `No more than ${Math.max(...leaders.map((g) => GAME_MAX_PLAYERS[g]))} players can play that game`);
-      }
-      s.gameId = ready.length === 1 ? ready[0]! : ready[ctx.rng.int(ready.length)]!;
-      // The game is chosen; the players vote on its modes, the host sets its options, then begins.
+      const game = s.pick ?? DEFAULT_GAME;
+      const playing = playingPlayers(s).length;
+      if (playing < GAME_MIN_PLAYERS[game]) return ctx.error(from.conn, "tooFewPlayers", `At least ${GAME_MIN_PLAYERS[game]} players are needed`);
+      if (!gameFits(game, playing)) return ctx.error(from.conn, "notAllowed", `No more than ${GAME_MAX_PLAYERS[game]} players can play that game`);
+      s.gameId = game;
+      // The players vote on the game's modes, the host sets its options, then begins.
       s.modeVotes = {};
       setPhase(ctx, "setup", null);
     },
@@ -109,7 +102,7 @@ export const lobby: Feature = {
       if (!canHost(s, from)) return ctx.error(from.conn, "notHost", "Only the host can start");
       const game = s.gameId;
       if (s.phase !== "setup" || !game) return ctx.error(from.conn, "wrongPhase", "There is no game to start");
-      // People may have come or gone since the vote closed.
+      // People may have come or gone since the game was picked.
       const playing = playingPlayers(s).length;
       if (playing < GAME_MIN_PLAYERS[game]) return ctx.error(from.conn, "tooFewPlayers", `At least ${GAME_MIN_PLAYERS[game]} players are needed`);
       if (!gameFits(game, playing)) return ctx.error(from.conn, "notAllowed", `No more than ${GAME_MAX_PLAYERS[game]} players can play that game`);
@@ -153,10 +146,10 @@ export const lobby: Feature = {
       ctx.broadcast(roomUpdate(s));
     },
 
-    backToVote(ctx, from) {
+    backToGames(ctx, from) {
       const s = ctx.state;
-      if (!canHost(s, from)) return ctx.error(from.conn, "notHost", "Only the host can go back to the vote");
-      if (s.phase !== "setup") return ctx.error(from.conn, "wrongPhase", "The vote is already open");
+      if (!canHost(s, from)) return ctx.error(from.conn, "notHost", "Only the host can go back to the games");
+      if (s.phase !== "setup") return ctx.error(from.conn, "wrongPhase", "The game is still being picked");
       s.gameId = null;
       delete s.modeVotes;
       setPhase(ctx, "lobby", null);
@@ -311,7 +304,6 @@ export const lobby: Feature = {
       p.connected = false;
       if (beforeGame(s)) s.players = s.players.filter((x) => x.id !== e.player);
       else p.status = "left";
-      if (s.votes) delete s.votes[e.player];
       if (s.modeVotes) delete s.modeVotes[e.player];
       if (s.hostId === e.player) passHost(ctx);
       ctx.broadcast(roomUpdate(s));

@@ -13,7 +13,7 @@ function game(settings: Record<string, unknown> = {}, names: string[] = FOUR, se
   const h = new Harness(seed);
   for (const n of names) h.join(n);
   h.send(names[0]!, { type: "updateSettings", settings: { timelineRounds: 3, ...settings } });
-  for (const n of names) h.send(n, { type: "voteGame", game: "timeline" });
+  h.send(names[0]!, { type: "pickGame", game: "timeline" });
   h.start(names[0]!);
   return h;
 }
@@ -311,7 +311,7 @@ describe("testing bots in Then & Now", () => {
     h.join("me");
     for (let i = 0; i < 3; i++) h.send("me", { type: "addBot" });
     h.send("me", { type: "updateSettings", settings: { timelineRounds: 3 } });
-    h.send("me", { type: "voteGame", game: "timeline" });
+    h.send("me", { type: "pickGame", game: "timeline" });
     h.start("me");
     for (let n = 0; n < 3; n++) {
       place(h, "me", right(h)[0]!);
@@ -329,7 +329,7 @@ describe("testing bots in Then & Now", () => {
     h.join("me");
     for (let i = 0; i < 3; i++) h.send("me", { type: "addBot" });
     h.send("me", { type: "updateSettings", settings: { timelineRounds: 3, timelineGuess: "year", timelineBets: true } });
-    h.send("me", { type: "voteGame", game: "timeline" });
+    h.send("me", { type: "pickGame", game: "timeline" });
     h.start("me");
     for (let n = 0; n < 3; n++) {
       year(h, "me", card(h).year);

@@ -12,7 +12,7 @@ function game(settings: Record<string, unknown> = {}, names: string[] = TWO, see
   for (const n of names) h.join(n);
   // The base tiles alone unless a test says otherwise (city gates are tested on their own).
   h.send(names[0]!, { type: "updateSettings", settings: { townsGates: false, ...settings } });
-  for (const n of names) h.send(n, { type: "voteGame", game: "towns" });
+  h.send(names[0]!, { type: "pickGame", game: "towns" });
   h.start(names[0]!);
   return h;
 }
@@ -182,7 +182,7 @@ describe("a whole game", () => {
     const solo = new Harness(3);
     solo.join("me");
     for (let i = 0; i < 2; i++) solo.send("me", { type: "addBot" });
-    solo.send("me", { type: "voteGame", game: "towns" });
+    solo.send("me", { type: "pickGame", game: "towns" });
     solo.start("me");
     const me = solo.ids.get("me")!;
     for (let i = 0; i < 400 && solo.state.phase === "townsTurn"; i++) {

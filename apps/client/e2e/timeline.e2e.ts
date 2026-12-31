@@ -60,13 +60,15 @@ try {
     const p = await open({ ...devices["iPhone 13"] }, `${origin}/${code}`);
     await p.getByLabel("Your name").fill(name);
     await p.getByRole("button", { name: "Join room" }).click();
-    await p.getByRole("button", { name: "Vote for Then & Now" }).click();
+    // The first to join a room is its host, who picks the game.
+    if (name === "Ann" || code !== CODE) await p.getByRole("button", { name: "Play Then & Now next" }).click();
+    else await p.getByText("Players ·").waitFor();
     return p;
   };
   const ann = await seat("Ann");
   const ben = await seat("Ben");
   const cal = await seat("Cal");
-  check(await eventually(async () => (await text(screen)).includes("Next up: Then & Now")), "all three vote for Then & Now and the big screen says it is next");
+  check(await eventually(async () => (await text(screen)).includes("Next up: Then & Now")), "the host picks Then & Now and the big screen says it is next");
   check(!(await screen.evaluate(() => document.documentElement.scrollHeight > window.innerHeight + 1)), "the big-screen lobby still fits with eleven games in the menu");
   await screen.getByRole("button", { name: "Next: game options" }).click();
   await screen.getByRole("radio", { name: "Guess the year" }).click();

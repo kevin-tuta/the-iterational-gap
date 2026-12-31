@@ -25,7 +25,7 @@ function lay(words: { text: string; x: number; y: number; down?: boolean }[]): {
 function tilesGame(names: string[], seed = 5): Harness {
   const h = new Harness(seed);
   for (const n of names) h.join(n);
-  for (const n of names) h.send(n, { type: "voteGame", game: "tiles" });
+  h.send(names[0]!, { type: "pickGame", game: "tiles" });
   h.start(names[0]!);
   return h;
 }
@@ -63,51 +63,39 @@ describe("the word list and the grid reader", () => {
   });
 });
 
-describe("voting for a game", () => {
-  it("with no votes the room plays Drawing Telephone", () => {
+describe("picking a game", () => {
+  it("a room starts out with Drawing Telephone", () => {
     const h = new Harness();
     for (const n of ["a", "b", "c"]) h.join(n);
+    expect(h.last("b", "roomUpdate")!.pick).toBe("telephone");
     h.start("a");
     expect(h.state.gameId).toBe("telephone");
     expect(h.last("a", "phase")).toMatchObject({ game: "telephone" });
   });
 
-  it("the game with the most votes starts, and votes show on the roster", () => {
+  it("only the host picks: everyone sees it, and it is what starts", () => {
     const h = new Harness();
     for (const n of ["a", "b", "c"]) h.join(n);
-    h.send("a", { type: "voteGame", game: "telephone" });
-    h.send("b", { type: "voteGame", game: "tiles" });
-    h.send("c", { type: "voteGame", game: "tiles" });
-    expect(h.last("a", "roomUpdate")!.players.map((p) => p.vote)).toEqual(["telephone", "tiles", "tiles"]);
+    h.send("a", { type: "pickGame", game: "tiles" });
+    expect(h.last("c", "roomUpdate")!.pick).toBe("tiles");
+    for (const n of ["b", "c"]) {
+      h.send(n, { type: "pickGame", game: "telephone" });
+      expect(h.last(n, "error")).toMatchObject({ code: "notHost" });
+    }
+    expect(h.state.pick).toBe("tiles");
     h.start("a");
-    expect(h.state.gameId).toBe("tiles");
     expect(h.state.phase).toBe("tiles");
     expect(h.state.game).toBeNull();
   });
 
-  it("a vote can be changed or taken back, and only counts while the player is there", () => {
+  it("the pick stands when its host leaves, and the next host can change it", () => {
     const h = new Harness();
-    for (const n of ["a", "b", "c", "d"]) h.join(n);
-    h.send("a", { type: "voteGame", game: "tiles" });
-    h.send("a", { type: "voteGame", game: null });
-    h.send("d", { type: "voteGame", game: "tiles" });
-    h.send("d", { type: "leave" });
-    expect(h.last("a", "roomUpdate")!.players.some((p) => p.vote)).toBe(false);
-    h.start("a");
-    expect(h.state.gameId).toBe("telephone");
-  });
-
-  it("a tie is settled between the tied games", () => {
-    const seen = new Set<string>();
-    for (let seed = 1; seed <= 12; seed++) {
-      const h = new Harness(seed);
-      for (const n of ["a", "b", "c", "d"]) h.join(n);
-      h.send("a", { type: "voteGame", game: "telephone" });
-      h.send("b", { type: "voteGame", game: "tiles" });
-      h.start("a");
-      seen.add(h.state.gameId!);
-    }
-    expect([...seen].sort()).toEqual(["telephone", "tiles"]);
+    for (const n of ["a", "b", "c"]) h.join(n);
+    h.send("a", { type: "pickGame", game: "tiles" });
+    h.send("a", { type: "leave" });
+    expect(h.last("b", "roomUpdate")!.pick).toBe("tiles");
+    h.send("b", { type: "pickGame", game: "probe" });
+    expect(h.last("c", "roomUpdate")!.pick).toBe("probe");
   });
 
   it("a game needs its own number of players: word tiles starts alone, Drawing Telephone doesn't", () => {
@@ -115,20 +103,19 @@ describe("voting for a game", () => {
     h.join("a");
     h.start("a");
     expect(h.last("a", "error")).toMatchObject({ code: "tooFewPlayers" });
-    h.send("a", { type: "voteGame", game: "tiles" });
+    h.send("a", { type: "pickGame", game: "tiles" });
     h.start("a");
     expect(h.state.phase).toBe("tiles");
   });
 
-  it("only players vote, and only in the lobby", () => {
+  it("the hosting big screen picks too, and only in the lobby", () => {
     const h = new Harness();
     h.send("tv", { type: "join", role: "display" });
     h.join("a");
-    h.send("tv", { type: "voteGame", game: "tiles" });
-    expect(h.last("tv", "error")).toMatchObject({ code: "notAllowed" });
-    h.send("a", { type: "voteGame", game: "tiles" });
+    h.send("tv", { type: "pickGame", game: "tiles" });
+    expect(h.last("a", "roomUpdate")!.pick).toBe("tiles");
     h.start("tv");
-    h.send("a", { type: "voteGame", game: "telephone" });
+    h.send("a", { type: "pickGame", game: "telephone" });
     expect(h.last("a", "error")).toMatchObject({ code: "wrongPhase" });
   });
 });
@@ -265,7 +252,7 @@ describe("the word tile game", () => {
       h.join("me", "Kevin");
       h.send("me", { type: "addBot" });
       h.send("me", { type: "addBot" });
-      h.send("me", { type: "voteGame", game: "tiles" });
+      h.send("me", { type: "pickGame", game: "tiles" });
       h.start("me");
       for (let i = 0; i < 5000 && h.state.phase === "tiles"; i++) h.runToAlarm();
       expect(h.state.phase).toBe("results");
@@ -283,7 +270,7 @@ describe("the word tile game", () => {
     h.send("tv", { type: "join", role: "display" });
     for (const n of ["a", "b"]) h.join(n);
     h.send("tv", { type: "updateSettings", settings: { tilesShowBoards: true } });
-    h.send("a", { type: "voteGame", game: "tiles" });
+    h.send("a", { type: "pickGame", game: "tiles" });
     h.start("tv");
     expect(h.last("tv", "tilesBoards")!.boards).toHaveLength(2);
     const laid = lay([{ text: "CAT", x: 5, y: 5 }]);
@@ -304,7 +291,7 @@ describe("Scrabble mode", () => {
     const h = new Harness(5);
     for (const n of ["a", "b"]) h.join(n);
     h.send("a", { type: "updateSettings", settings: { tilesScrabble: true } });
-    h.send("a", { type: "voteGame", game: "tiles" });
+    h.send("a", { type: "pickGame", game: "tiles" });
     h.start("a");
     return h;
   }

@@ -84,16 +84,15 @@ try {
   const turnPhone = (): Page => [...phones.entries()].find(([n]) => idOf(n) === g().order[g().seat])![1];
   const otherPhone = (): Page => [...phones.entries()].find(([n]) => idOf(n) !== g().order[g().seat])![1];
 
-  /** Votes, sets the options on the big screen and starts a game. */
+  /** Picks the game, sets the options on the big screen and starts a game. */
   const startGame = async (setup: (s: Page) => Promise<void>): Promise<void> => {
-    // Back from a game the lobby is still settling, so a tap can miss: tap until the room has the vote.
-    for (const [name, p] of phones)
-      await eventually(async () => {
-        if (state().votes?.[idOf(name)] === "towns") return true;
-        await p.getByRole("button", { name: "Vote for Tile Towns" }).click({ timeout: 1500 });
-        return false;
-      }, 10_000);
-    check(await eventually(async () => (await text(screen)).includes("Next up: Tile Towns")), "both phones vote for Tile Towns");
+    // Back from a game the lobby is still settling, so a tap can miss: tap until the room has the pick.
+    await eventually(async () => {
+      if (state().phase === "lobby" && state().pick === "towns") return true;
+      await screen.getByRole("button", { name: "Play Tile Towns next" }).click({ timeout: 1500 });
+      return false;
+    }, 10_000);
+    check(await eventually(async () => (await text(screen)).includes("Next up: Tile Towns")), "the big screen picks Tile Towns");
     await screen.getByRole("button", { name: "Next: game options" }).click();
     await setup(screen);
     await screen.getByRole("button", { name: "Start game" }).click();

@@ -308,6 +308,9 @@ Client pass:
 - [x] Setup, after the vote: everyone sees the chosen game's options, only the host changes them, starts the game, or goes back to the vote
 - [x] Modes declared as data (`packages/protocol/src/modes.ts`), with rules for the ones that don't go together: a locked mode shows why, and plays switched off
 - [x] Players vote on a game's modes in setup; the host decides, and can take the room's picks in one tap
+- [x] 2026-12-30: no more game vote; the host picks the game, on their phone or the big screen (modes are still voted on in setup)
+- [x] 2026-12-30: the big screen changes the host at any time, from everyone connected
+- [x] 2026-12-30: whose turn it is, in the spotlight on the big screen; their phone buzzes (iPhones, which can't, ding and flash)
 - [ ] Timers, round counts and lists declared as data too (they are still written by hand per game)
 - [x] Pinpoint: every place marked easy, medium or hard, and a difficulty mode (widens when there are too few places)
 - [x] Pinpoint: preset decks (Ancient world, Battles and wars, Sport, Science and discovery, Arts and music), which lock kinds, continents and difficulty

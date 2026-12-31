@@ -9,7 +9,7 @@ function game(settings: Record<string, unknown> = {}, names: string[] = FOUR, se
   const h = new Harness(seed);
   for (const n of names) h.join(n);
   h.send(names[0]!, { type: "updateSettings", settings: { shadeRounds: 4, ...settings } });
-  for (const n of names) h.send(n, { type: "voteGame", game: "shade" });
+  h.send(names[0]!, { type: "pickGame", game: "shade" });
   h.start(names[0]!);
   return h;
 }
@@ -184,7 +184,7 @@ describe("testing bots in Shade Hunt", () => {
     h.join("me");
     for (let i = 0; i < 3; i++) h.send("me", { type: "addBot" });
     h.send("me", { type: "updateSettings", settings: { shadeRounds: 4 } });
-    h.send("me", { type: "voteGame", game: "shade" });
+    h.send("me", { type: "pickGame", game: "shade" });
     h.start("me");
     const me = h.ids.get("me")!;
     for (let n = 0; n < 4; n++) {

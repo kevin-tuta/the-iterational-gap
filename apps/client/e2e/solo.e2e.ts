@@ -88,7 +88,7 @@ try {
   await phone.getByRole("button", { name: "Join room" }).click();
   check(await eventually(async () => (await phone.locator(".tag.bot").count()) === 3), "Try Drawing Telephone with bots: three bots join the host's lobby");
   check(await eventually(async () => new URL(phone.url()).search === ""), "...and the ?bots link is tidied away (a refresh won't add more)");
-  check(!(await phone.getByRole("button", { name: "Next: game options" }).isDisabled()), "the vote can be closed with one person and three bots");
+  check(!(await phone.getByRole("button", { name: "Next: game options" }).isDisabled()), "the host can go on with one person and three bots");
 
   /* ---------------------------------------------------------------- bots, in the lobby (no big screen yet, so the phone hosts) */
   await phone.getByRole("button", { name: "Add a bot" }).click();
@@ -97,12 +97,12 @@ try {
   check(await eventually(async () => (await phone.locator(".tag.bot").count()) === 0), "Remove bots clears them");
   for (let i = 0; i < 3; i++) await phone.getByRole("button", { name: "Add a bot" }).click();
   check(await eventually(async () => (await phone.locator(".tag.bot").count()) === 3), "bots can be added back");
-  check((await phone.getByRole("button", { name: "Less draw" }).count()) === 0, "the lobby has no game settings: they come after the vote");
+  check((await phone.getByRole("button", { name: "Less draw" }).count()) === 0, "the lobby has no game settings: they come after the game is picked");
 
-  /* ---------------------------------------------------------------- the game's options, after the vote */
+  /* ---------------------------------------------------------------- the game's options, after it is picked */
   await phone.getByRole("button", { name: "Next: game options" }).click();
   await phone.getByRole("button", { name: "Start game" }).waitFor();
-  check((await phone.locator("body").innerText()).includes("Drawing Telephone"), "closing the vote shows the chosen game and its options");
+  check((await phone.locator("body").innerText()).includes("Drawing Telephone"), "going on to the options shows the chosen game and its options");
   await shot(phone, "20-phone-settings.png");
   const chips = (p: Page) => p.locator(".chip-label").allInnerTexts();
   await phone.getByRole("button", { name: "Less draw" }).click();
@@ -110,9 +110,9 @@ try {
   check(await eventually(async () => (await phone.locator(".stepper-value").allInnerTexts()).includes("1 min")), "...and the options show the room's new value");
   await phone.getByRole("radio", { name: "Thumbs + favourite" }).click();
   check(await eventually(async () => (await chips(phone)).includes("Thumbs + favourite")), "turning on the favourite vote shows in the summary");
-  await phone.getByRole("button", { name: "Back to the vote" }).click();
+  await phone.getByRole("button", { name: "Back to the games" }).click();
   await phone.getByRole("button", { name: "Next: game options" }).waitFor();
-  check((await phone.locator(".tag.bot").count()) === 3, "the host can go back to the vote, with everyone still there");
+  check((await phone.locator(".tag.bot").count()) === 3, "the host can go back to the games, with everyone still there");
   await phone.getByRole("button", { name: "Next: game options" }).click();
   await phone.getByRole("button", { name: "Start game" }).waitFor();
   check((await chips(phone)).includes("Draw 60s"), "...and the options are as they were left");
@@ -127,7 +127,7 @@ try {
   check((await screen.locator("body").innerText()).includes("4 players"), "a big screen that joins during setup shows the chosen game and counts the person and the bots");
 
   /* ---------------------------------------------------------------- the big screen hosts beside the host phone */
-  check(await eventually(async () => (await screen.locator("body").innerText()).includes("This screen hosts")) || (await screen.getByRole("button", { name: "Start game" }).isVisible()), "when a big screen joins, it hosts too");
+  check(await eventually(async () => (await screen.locator("body").innerText()).includes("Pick a game")) || (await screen.getByRole("button", { name: "Start game" }).isVisible()), "when a big screen joins, it hosts too");
   check((await phone.getByRole("button", { name: "Start game" }).count()) === 1 && !(await phone.getByRole("button", { name: "Less draw" }).isDisabled()), "...and the host phone keeps Start and its options");
   await screen.getByRole("button", { name: "More generations" }).click();
   check(await eventually(async () => (await chips(phone)).includes("3 generations")), "a setting changed on the big screen shows on the phone at once");

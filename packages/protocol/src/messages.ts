@@ -34,7 +34,7 @@ import { HarvestCardsSchema, HarvestDevSchema, HarvestEventSchema, HarvestHarbou
 import { TownsClaimSchema, TownsEffectsSchema, TownsEventSchema, TownsHeldSchema, TownsPowerUseSchema, TownsKindSchema, TownsMoveSchema, TownsOptionSchema, TownsPieceSchema, TownsPlacedSchema, TownsRotSchema, TownsScoreSchema, TownsSeatSchema, TownsTallySchema } from "./towns.js";
 
 /** Bump on any incompatible change. A client on an older version is asked to refresh. */
-export const PROTOCOL_VERSION = 26;
+export const PROTOCOL_VERSION = 27;
 
 const v = z.literal(PROTOCOL_VERSION);
 const msg = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
@@ -53,13 +53,13 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   /** Clock sync: a few round-trips on join and reconnect. */
   msg("timeSync", { clientSent: z.number() }),
   msg("updateSettings", { settings: SettingsSchema.partial() }),
-  /** In the lobby: this player's pick for the next game (null takes the vote back). */
-  msg("voteGame", { game: GameIdSchema.nullable() }),
-  /** The host closes the vote: the game with the most votes (a tie is settled at random) goes to its setup. */
+  /** In the lobby: the host picks the next game. */
+  msg("pickGame", { game: GameIdSchema }),
+  /** The host goes on with the picked game: the room moves to its setup. */
   msg("startGame", {}),
-  /** In setup: the host starts the chosen game, or sends the room back to the vote. */
+  /** In setup: the host starts the chosen game, or goes back to picking a game. */
   msg("beginGame", {}),
-  msg("backToVote", {}),
+  msg("backToGames", {}),
   /** In setup: this player's vote on one of the game's modes (null takes it back). The host decides. */
   msg("voteMode", { key: ModeKeySchema, value: ModeValueSchema.nullable() }),
   /** In setup: the host sets every mode to what most players voted for. */
@@ -271,6 +271,7 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     players: z.array(PublicPlayerSchema),
     hostId: PlayerIdSchema.nullable(),
     hostScreen: z.string().nullable(),
+    pick: GameIdSchema,
     settings: SettingsSchema,
     modeVotes: z.array(ModeVoteSchema),
   }),

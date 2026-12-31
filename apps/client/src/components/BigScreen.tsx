@@ -14,7 +14,9 @@ import { Icon } from "./Icon.js";
 import { QrCode } from "./QrCode.js";
 import { BigFavourite, BigResults, BigRound, BigStory } from "./RevealScreens.js";
 import { FatalScreen, Splash } from "./Screens.js";
-import { GameVote, startNote } from "./GameVote.js";
+import { GamePicker, startNote } from "./GamePicker.js";
+import { HostMenu } from "./HostMenu.js";
+import { TurnSpotlight } from "./TurnCues.js";
 import { BigImposterResult, BigImposterResults, BigImposterRound, BigImposterWords } from "./ImposterScreens.js";
 import { BigMapBet, BigMapGuess, BigMapResults, BigMapReveal, BigMapTeamVote } from "./MapScreens.js";
 import { BigCodes, BigCodesTeams } from "./CodesScreens.js";
@@ -42,7 +44,7 @@ const gridStyle = (count: number): CSSProperties => {
 /**
  * The big-screen view of a room: never a player, but the host whenever it is connected (the first big
  * screen to join hosts). In the lobby it shows the room code, the QR code and everyone who has joined,
- * live, with the host's controls: bots, removing players, and closing the vote. Then it shows the chosen
+ * live, with the host's controls: bots, removing players, and picking the game. Then it shows the chosen
  * game's options, which it sets when it hosts, and starts the game. It paces the reveal
  * (Next, or Space / → on its keyboard) and starts the next game. If it drops for good, hosting passes to
  * another screen or a player and the game carries on.
@@ -61,7 +63,7 @@ export function BigScreen({ code }: { code: string }) {
   return (
     <TimerSounds.Provider value={BIG_TICKS}>
       <ReconnectBanner status={view.status} welcomed={view.welcomed} />
-      <SoundControl onEndGame={inGame && isScreenHost(view) ? room.endGame : null} />
+      <SoundControl onEndGame={inGame && isScreenHost(view) ? room.endGame : null}>{isScreenHost(view) ? <HostMenu view={view} onMakeHost={room.makeHost} /> : null}</SoundControl>
       {view.phase === "lobby" ? (
         <ScreenLobby code={code} room={room} joinBase={joinBase} />
       ) : view.phase === "setup" ? (
@@ -72,6 +74,7 @@ export function BigScreen({ code }: { code: string }) {
       ) : (
         <>
           <ScreenInGame room={room} />
+          <TurnSpotlight view={view} />
           <JoinCorner code={code} joinBase={joinBase} />
         </>
       )}
@@ -90,15 +93,7 @@ function ScreenLobby({ code, room, joinBase }: { code: string; room: UseRoom; jo
   const need = playersNeeded(view);
   const hosting = isScreenHost(view);
 
-  const status = hosting
-    ? need > 0
-      ? S.screen.youHostNeedMore(host?.name ?? null, need)
-      : S.screen.youHost(host?.name ?? null)
-    : !host
-      ? S.screen.waitingForHostUnknown
-      : need > 0
-        ? S.screen.needMore(need)
-        : S.screen.waitingForHost(host.name);
+  const status = hosting || host ? startNote(view) : S.screen.waitingForHostUnknown;
 
   return (
     <main className="screen">
@@ -162,8 +157,7 @@ function ScreenLobby({ code, room, joinBase }: { code: string; room: UseRoom; jo
             <span className="spinner" aria-hidden="true" />
             {status}
           </p>
-          <GameVote view={view} onVote={null} big />
-          <p className="muted screen-next">{startNote(view)}</p>
+          <GamePicker view={view} onPick={hosting ? room.pickGame : null} big />
           {hosting ? (
             <div className="screen-host-actions">
               <BotControls view={view} onAddBot={room.addBot} onRemoveBots={room.removeBots} />

@@ -1,7 +1,7 @@
 # Game Room
 
-A room of browser party games. Players join a room and vote for a game in the lobby; the host closes the vote,
-sets the chosen game's options, and starts it. Fifteen games so far: **Drawing Telephone**, **Word Tiles** (Bananagrams rules), **Imposter** (a bluffing game
+A room of browser party games. Players join a room; the host picks a game in the lobby, sets its options,
+and starts it. Fifteen games so far: **Drawing Telephone**, **Word Tiles** (Bananagrams rules), **Imposter** (a bluffing game
 played out loud; the app deals the cards, takes the vote and keeps score), **Letter Probe** (hide a word,
 take turns asking each other for letters) **Fake Definitions** (make up a meaning for an obscure word, then
 spot the real one), **Who Wrote That?** (answer a prompt unsigned, then work out who wrote what), **Patchwork**
@@ -38,7 +38,7 @@ packages/
 apps/
   drawing-lab/  Standalone drawing test page (milestone 2); dist/drawing-lab.html opens offline
   server/       Cloudflare Worker + room Durable Object: RoomHost holds the logic, RoomDO is the Cloudflare adapter (milestone 3)
-  client/       React web app: lobby and game vote, the chosen game's setup, the prompt/draw/guess rounds, the synced reveal,
+  client/       React web app: lobby and game picker, the chosen game's setup, the prompt/draw/guess rounds, the synced reveal,
                 voting and results, on phones and the big screen; testing bots for solo play
 boundaries.json   Which package may import which (single source of truth)
 ```
@@ -69,6 +69,7 @@ pnpm client:e2e   # Playwright: the lobby check, then a whole solo game against 
                   # Shade Hunt with three phones and a big screen (both clues, picks, the answer),
                   # Hex Harvest with three iPhone SE phones and a big screen (setup, a roll, an offer accepted, a road),
                   # Tile Towns with two phones and a big screen (a game in each tile art, a city scored, the end, then 3x tiles with hands),
+                  # Letter Probe with two phones and a big screen (the host changed, whose turn it is, the letter keys),
                   # and Patchwork and Pinpoint on four phones: iPhones in WebKit (Safari's engine), an Android in Chromium.
                   # First time: pnpm --filter @dtg/client exec playwright install chromium webkit
 ```
@@ -81,7 +82,7 @@ pnpm server:dev
 ```
 
 Open `http://localhost:8787/host` and choose **Try Drawing Telephone with bots**, **Try Word Tiles with bots**, **Try Imposter with bots** or **Try Letter Probe with bots**: you
-get a room with bots, already voted for that game, and are its host. Press **Next: game options**, then **Start game**. Bots write prompts, draw quick doodles (sometimes little animations), make (often wrong) guesses, vote
+get a room with bots, with that game already picked, and are its host. Press **Next: game options**, then **Start game**. Bots write prompts, draw quick doodles (sometimes little animations), make (often wrong) guesses, vote
 👍/👎 and judge matches, a few seconds after each round starts, so a round ends as soon as you hand in. As host you can add or remove bots any time in the
 lobby under **Testing**. Open `http://localhost:8787/screen/CODE` in a second window to watch the
 big screen too.
@@ -96,14 +97,14 @@ pnpm server:dev:lan        # wrangler on http://0.0.0.0:8787 so phones on your W
 Open `http://localhost:8787` on the computer and choose **Use this screen as the big screen**. A page open at
 `localhost` can't give phones a usable QR code, so the big screen asks for the computer's network address (for
 example `192.168.1.20:8787`); type it once and it is remembered. Phones scan the QR code, type a name, and
-appear on the big screen. The big screen hosts: it closes the vote, sets the game's options, starts the game, and paces the
+appear on the big screen. The big screen hosts: it picks the game, sets the game's options, starts the game, and paces the
 reveal (Next, or Space / → on its keyboard). The first player to join holds the host crown too, so their phone has the same
 buttons (Next, Start, "Lobby" to end a game early) and nobody has to walk over to the big screen; the big screen can hand the
-crown to another player (the crown button on their tile). Without a big screen, the crown holder hosts alone.
+crown to anyone connected, in the lobby or mid-game (the crown menu, top right, or the crown button on their tile). Without a big screen, the crown holder hosts alone.
 
 ### Suggestion box
 
-In the lobby, under the game vote, players can send a game idea, a feature request or a bug. They are kept for good, across
+In the lobby, under the games, players can send a game idea, a feature request or a bug. They are kept for good, across
 rooms, in their own Durable Object (`apps/server/src/suggestions-do.ts`). The owner reads and deletes them at `/suggestions`
 (host only, like `/host`).
 

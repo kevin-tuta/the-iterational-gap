@@ -61,14 +61,14 @@ try {
     const p = await open({ ...devices["iPhone 13"] }, `${origin}/${CODE}`);
     await p.getByLabel("Your name").fill(name);
     await p.getByRole("button", { name: "Join room" }).click();
-    await p.getByRole("button", { name: "Vote for Cover Names" }).click();
     phones.set(name, p);
   }
   const nameOf = (id: string | null): string => state().players.find((p) => p.id === id)!.name;
   const phoneOf = (id: string | null): Page => phones.get(nameOf(id))!;
 
   /* ------------------------------------------------------------ teams */
-  check(await eventually(async () => (await text(screen)).includes("Next up: Cover Names")), "four players vote for Cover Names");
+  await screen.getByRole("button", { name: "Play Cover Names next" }).click();
+  check(await eventually(async () => (await text(screen)).includes("Next up: Cover Names")), "the big screen picks Cover Names");
   check(!(await screen.evaluate(() => document.documentElement.scrollHeight > window.innerHeight + 1)), "the big-screen lobby still fits with ten games in the menu");
   await screen.getByRole("button", { name: "Next: game options" }).click();
   await screen.getByRole("button", { name: "Start game" }).click();

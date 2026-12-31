@@ -1232,3 +1232,16 @@ the rest. The comparison doesn't stop at the first wrong character.
 **The browser checks' stand-in server** knows the two new routes and can play a passcode, so a check covers
 the gate: a wrong passcode turned down, the right one remembered across a reload, a big screen opened, and a
 phone joining by the room's link without being asked.
+
+## The host picks the game, and turns are announced (2026-12-30)
+
+**The game vote is gone.** The room holds one pick (`pick`, Drawing Telephone until the host changes it), set by the
+`pickGame` message from the host's phone or the hosting big screen. Votes on a game's modes in setup stay: they
+only advise the host. The protocol version went up, so open phones are asked to refresh.
+
+**Whose turn it is lives in one place**, `apps/client/src/turn.ts`, worked out from what each device already has, so the
+server sends nothing new. The big screen's spotlight and the phone's buzz both read it. A new game that takes turns needs
+one case there. Rounds where everyone writes, draws or pins at once are nobody's turn, so they don't buzz.
+
+**iPhones can't vibrate from a web page** (Safari has no Vibration API), so a phone that can't buzz dings instead, and
+every phone flashes.

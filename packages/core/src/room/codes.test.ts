@@ -10,7 +10,7 @@ function teams(names: string[] = FOUR, seed = 2, turnSeconds = 0): Harness {
   const h = new Harness(seed);
   for (const n of names) h.join(n);
   h.send(names[0]!, { type: "updateSettings", settings: { codesTurnSeconds: turnSeconds } });
-  for (const n of names) h.send(n, { type: "voteGame", game: "codes" });
+  h.send(names[0]!, { type: "pickGame", game: "codes" });
   h.start(names[0]!);
   return h;
 }
@@ -48,7 +48,7 @@ describe("picking teams", () => {
   it("needs four players", () => {
     const h = new Harness();
     for (const n of ["a", "b", "c"]) h.join(n);
-    for (const n of ["a", "b", "c"]) h.send(n, { type: "voteGame", game: "codes" });
+    h.send("a", { type: "pickGame", game: "codes" });
     h.start("a");
     expect(h.last("a", "error")).toMatchObject({ code: "tooFewPlayers" });
   });
@@ -262,7 +262,7 @@ describe("bots", () => {
     const h = new Harness(4);
     h.join("a");
     for (let i = 0; i < 3; i++) h.send("a", { type: "addBot" });
-    h.send("a", { type: "voteGame", game: "codes" });
+    h.send("a", { type: "pickGame", game: "codes" });
     h.start("a");
     // The person takes a guesser's seat and never guesses: their bot teammate, if they have one, does.
     if (g(h).spymaster[g(h).teams[id(h, "a")]!] === id(h, "a")) {

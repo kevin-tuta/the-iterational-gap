@@ -9,7 +9,7 @@ import { BOT_WORDS } from "./probe-bot.js";
 function lobbyToWords(names: string[], seed = 4): Harness {
   const h = new Harness(seed);
   for (const n of names) h.join(n);
-  for (const n of names) h.send(n, { type: "voteGame", game: "probe" });
+  h.send(names[0]!, { type: "pickGame", game: "probe" });
   h.start(names[0]!);
   return h;
 }
@@ -69,14 +69,14 @@ describe("starting, and choosing words", () => {
   it("needs two players and takes no more than eight", () => {
     const one = new Harness();
     one.join("a");
-    one.send("a", { type: "voteGame", game: "probe" });
+    one.send("a", { type: "pickGame", game: "probe" });
     one.start("a");
     expect(one.last("a", "error")).toMatchObject({ code: "tooFewPlayers" });
 
     const nine = new Harness();
     const names = "abcdefghi".split("");
     for (const n of names) nine.join(n);
-    for (const n of names) nine.send(n, { type: "voteGame", game: "probe" });
+    nine.send(names[0]!, { type: "pickGame", game: "probe" });
     nine.start("a");
     expect(nine.last("a", "error")).toMatchObject({ code: "notAllowed" });
     expect(nine.state.phase).toBe("lobby");
@@ -231,7 +231,7 @@ describe("letters already asked", () => {
     const h = new Harness(4);
     for (const n of ["a", "b"]) h.join(n);
     h.send("a", { type: "updateSettings", settings: { probeHideAsked: true } });
-    for (const n of ["a", "b"]) h.send(n, { type: "voteGame", game: "probe" });
+    h.send("a", { type: "pickGame", game: "probe" });
     h.start("a");
     h.send("a", { type: "probeWord", word: "lantern", before: 0, after: 0 });
     h.send("b", { type: "probeWord", word: "puzzle", before: 0, after: 0 });
@@ -374,7 +374,7 @@ describe("testing bots in Letter Probe", () => {
     const h = new Harness(9);
     h.join("me");
     for (let i = 0; i < 2; i++) h.send("me", { type: "addBot" });
-    h.send("me", { type: "voteGame", game: "probe" });
+    h.send("me", { type: "pickGame", game: "probe" });
     h.start("me");
     h.send("me", { type: "probeWord", word: "lantern", before: 1, after: 1 });
     // The person never asks: their turns run out, and the bots turn every word over between them.

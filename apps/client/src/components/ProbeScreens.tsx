@@ -18,7 +18,8 @@ import { RuleBookButton } from "./RuleBook.js";
 type State = NonNullable<NonNullable<RoomView["probe"]>["state"]>;
 type Results = NonNullable<NonNullable<RoomView["probe"]>["results"]>;
 
-const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+/** The keys, laid out as on a keyboard. */
+const KEY_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"].map((row) => row.split(""));
 const show = (card: string): string => (card === PROBE_DOT ? S.probe.dot : card);
 const leaveLabel = (
   <>
@@ -277,17 +278,21 @@ export function ProbeScreen({ room, onLeave }: { room: UseRoom; onLeave: () => v
           <p className="lbl">{S.probe.pickTarget(playerName(view, asking))}</p>
           <div className="pr-keyboard">
             {/* A letter this player has said no to keeps its place, struck off, so the keys never move under a thumb. */}
-            {LETTERS.map((l) =>
-              out.has(l) ? (
-                <span key={l} className="pr-key gone" role="img" aria-label={S.probe.ruledOut(l)}>
-                  {l}
-                </span>
-              ) : (
-                <button key={l} type="button" className="pr-key" aria-label={S.probe.askFor(l)} onClick={() => room.probeAsk(asking, l)}>
-                  {l}
-                </button>
-              ),
-            )}
+            {KEY_ROWS.map((row) => (
+              <div key={row[0]} className="pr-key-row">
+                {row.map((l) =>
+                  out.has(l) ? (
+                    <span key={l} className="pr-key gone" role="img" aria-label={S.probe.ruledOut(l)}>
+                      {l}
+                    </span>
+                  ) : (
+                    <button key={l} type="button" className="pr-key" aria-label={S.probe.askFor(l)} onClick={() => room.probeAsk(asking, l)}>
+                      {l}
+                    </button>
+                  ),
+                )}
+              </div>
+            ))}
             {/* A dot that isn't there costs points, so it takes a second tap. */}
             {out.has(PROBE_DOT) ? (
               <span className="pr-key pr-key-dot gone" role="img" aria-label={S.probe.ruledOut(S.probe.askDot)}>
