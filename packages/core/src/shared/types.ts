@@ -363,6 +363,8 @@ export interface MapState {
   /** Server time the current round's map opens. */
   openAt: number;
   guesses: Record<PlayerId, MapGuess>;
+  /** Pins on the map but not sent for good: they count if time runs out. Missing in rooms saved before this was kept. */
+  placed?: Record<PlayerId, LatLon>;
   scores: Record<PlayerId, number>;
 }
 

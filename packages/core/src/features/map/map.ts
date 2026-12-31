@@ -12,7 +12,7 @@ import { canHost, playingPlayers, roomUpdate, setPhase } from "../../shared/view
  * happened, the country a famous person was born in, or in a city's game one of its streets) and everyone
  * drops one pin on a map with no names on it. The prompt shows alone for a moment before the map opens. A pin scores for how close it is and,
  * a little, for how soon it was dropped (the host can switch that off); a country counts as hit anywhere inside it. The round ends when
- * everyone has pinned or time runs out, and the answer is shown with every pin.
+ * everyone has pinned or time runs out (a pin placed but not sent then counts), and the answer is shown with every pin.
  *
  * Three modes change the scoring. Closest wins: only the closest pin scores, one point (a tie goes to the
  * earlier pin). Elimination: the furthest pin each round is out (so is anyone who doesn't pin), staying in
@@ -30,6 +30,15 @@ import { canHost, playingPlayers, roomUpdate, setPhase } from "../../shared/view
 export const map: Feature = {
   name: "map",
   messages: {
+    mapPlace(ctx, from, msg) {
+      const s = ctx.state;
+      const g = s.map;
+      const id = from.player?.id;
+      // Late, or after the pin was sent: there is nothing to keep, and nothing the player needs to hear about it.
+      if (!g || s.phase !== "mapGuess" || msg.round !== g.round || !id || !g.players.includes(id) || id in g.guesses) return;
+      (g.placed ??= {})[id] = { lat: msg.lat, lon: msg.lon };
+    },
+
     mapGuess(ctx, from, msg) {
       const s = ctx.state;
       const g = s.map;
@@ -38,6 +47,7 @@ export const map: Feature = {
       if (!id || !g.players.includes(id)) return ctx.error(from.conn, "notAllowed", "You're watching this round");
       if (id in g.guesses) return ctx.error(from.conn, "notAllowed", "Your pin is already in");
       g.guesses[id] = score(g, { lat: msg.lat, lon: msg.lon }, ctx.now);
+      delete g.placed?.[id];
       if (needed(g).every((p) => p in g.guesses)) endRound(ctx, g);
       else sendRound(ctx);
     },
@@ -115,6 +125,7 @@ export const map: Feature = {
         players: [],
         openAt: 0,
         guesses: {},
+        placed: {},
         scores: {},
       };
       ctx.state.map = g;
@@ -124,7 +135,12 @@ export const map: Feature = {
 
     deadline(ctx) {
       const g = ctx.state.map;
-      if (g && ctx.state.phase === "mapGuess") endRound(ctx, g);
+      if (g && ctx.state.phase === "mapGuess") {
+        // Time's up: a pin that is on the map but was never sent counts, with nothing for speed.
+        for (const p of g.players) if (g.placed?.[p] && !(p in g.guesses)) g.guesses[p] = score(g, g.placed[p], ctx.state.deadline ?? ctx.now);
+        g.placed = {};
+        endRound(ctx, g);
+      }
       else if (g && (ctx.state.phase === "mapTeamVote" || ctx.state.phase === "mapBet")) settle(ctx, g);
     },
 
@@ -254,6 +270,7 @@ function startRound(ctx: Ctx, g: MapState, round: number): void {
   g.betPoints = null;
   g.round = round;
   g.guesses = {};
+  g.placed = {};
   g.winner = null;
   g.out = [];
   if (g.clue !== 0) g.clue = 1;
@@ -374,6 +391,7 @@ function roundMessage(ctx: Ctx, g: MapState, player: PlayerId | null): ServerMes
     players: g.players,
     done: g.players.filter((p) => p in g.guesses),
     mine: mine ? { lat: mine.lat, lon: mine.lon } : null,
+    placed: (player === null ? null : g.placed?.[player]) ?? null,
     clueAt: clueAt(g),
     alive: g.alive,
     teams: g.teams,

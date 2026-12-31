@@ -1245,3 +1245,11 @@ one case there. Rounds where everyone writes, draws or pins at once are nobody's
 
 **iPhones can't vibrate from a web page** (Safari has no Vibration API), so a phone that can't buzz dings instead, and
 every phone flashes.
+
+## Pinpoint: a placed pin counts when time runs out (2026-12-30)
+
+The phone used to send its unsent pin itself at the deadline, so the pin was lost if the phone had gone dark, lost its
+connection or reloaded. Now each tap tells the room where the pin is (`mapPlace`), and the room counts it when time runs
+out. It earns nothing for speed and counts as sent at the deadline, so handing a pin in early is still worth it. Nobody
+else is told that a pin is placed. The phone still sends at the deadline, which spares everyone the grace period. The
+protocol version went up to 28.

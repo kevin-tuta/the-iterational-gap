@@ -161,7 +161,9 @@ function Prompt({ prompt, big, clueAt = null, serverNow }: { prompt: Round["prom
 export function MapGuessScreen({ room, onLeave }: { room: UseRoom; onLeave: () => void }) {
   const { view } = room;
   const r = view.map?.round;
-  const [pin, setPin] = useState<LatLon | null>(null);
+  const [moved, setPin] = useState<LatLon | null>(null);
+  // After a reload, the pin is where the room last had it.
+  const pin = moved ?? r?.placed ?? null;
   const pinRef = useRef(pin);
   pinRef.current = pin;
   const sent = useRef(false);
@@ -172,13 +174,21 @@ export function MapGuessScreen({ room, onLeave }: { room: UseRoom; onLeave: () =
   // In elimination, someone who is out still pins, for nothing.
   const out = playing && r.alive !== null && view.you !== null && !r.alive.includes(view.you);
 
+  // The room keeps the pin from the moment it is placed, so it counts at the end even if this phone has gone dark by then.
+  // Sent again after a dropped connection, in case it was moved meanwhile.
+  const round = r?.round;
+  const online = view.status === "open";
+  useEffect(() => {
+    if (moved && round !== undefined && online && !sent.current) room.mapPlace(round, moved.lat, moved.lon);
+  }, [moved, round, online, room.mapPlace]);
+
   const submit = (): void => {
     const at = pinRef.current;
     if (!r || !at || sent.current || !playing || mine) return;
     sent.current = true;
     room.mapGuess(r.round, at.lat, at.lon);
   };
-  // Time's up with a pin placed but not sent: it counts.
+  // Time's up with a pin placed but not sent: it counts. (The room would count it anyway; this saves everyone the wait.)
   useDeadline(r?.deadline ?? null, room.serverNow, submit);
 
   if (!r) return <main className="page game" />;
