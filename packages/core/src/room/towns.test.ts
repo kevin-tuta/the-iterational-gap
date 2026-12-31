@@ -425,10 +425,11 @@ describe("city gates", () => {
     expect(h.state.phase).toBe("results");
   });
 
-  it("puts away fewer tiles that fit nowhere with gates than without", () => {
-    const discards = (gates: boolean): number => {
+  it("puts away fewer tiles that fit nowhere with gates than without", async () => {
+    const discards = async (gates: boolean): Promise<number> => {
       let total = 0;
       for (const seed of [1, 2, 3, 4]) {
+        await new Promise((resolve) => setImmediate(resolve)); // long games: let the worker answer (see vitest.setup.ts)
         const h = game({ townsRiver: false, townsGates: gates, townsScale: 3 }, ["a", "b"], seed);
         const rng = createRng(seed);
         for (let i = 0; i < 700 && h.state.phase === "townsTurn"; i++) {
@@ -439,7 +440,7 @@ describe("city gates", () => {
       }
       return total;
     };
-    expect(discards(true)).toBeLessThanOrEqual(discards(false));
+    expect(await discards(true)).toBeLessThanOrEqual(await discards(false));
   });
 });
 
