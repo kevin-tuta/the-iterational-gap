@@ -73,6 +73,8 @@ export interface RoomActions {
   patchVote(sheet: number, stars: number): void;
   patchNext(): void;
   /** Pinpoint: drop this player's pin for the round, move on from an answer. */
+  /** Pinpoint: where the pin is now (it counts if time runs out), and sending it for good. */
+  mapPlace(round: number, lat: number, lon: number): void;
   mapGuess(round: number, lat: number, lon: number): void;
   mapNext(): void;
   /** Pinpoint, teams voting on a pin: the teammate whose pin should count. */
@@ -262,6 +264,7 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
   const patchDrawing = useCallback((turn: number, drawing: Drawing) => send({ type: "patchDrawing", turn, drawing }), [send]);
   const patchVote = useCallback((sheet: number, stars: number) => void send({ type: "patchVote", sheet, stars }), [send]);
   const patchNext = useCallback(() => void send({ type: "patchNext" }), [send]);
+  const mapPlace = useCallback((round: number, lat: number, lon: number) => void send({ type: "mapPlace", round, lat, lon }), [send]);
   const mapGuess = useCallback((round: number, lat: number, lon: number) => void send({ type: "mapGuess", round, lat, lon }), [send]);
   const mapNext = useCallback(() => void send({ type: "mapNext" }), [send]);
   const mapPick = useCallback((round: number, player: PlayerId) => void send({ type: "mapPick", round, player }), [send]);
@@ -358,6 +361,7 @@ export function useRoom(args: { code: string; role: "player" | "display"; name?:
     patchDrawing,
     patchVote,
     patchNext,
+    mapPlace,
     mapGuess,
     mapNext,
     mapPick,

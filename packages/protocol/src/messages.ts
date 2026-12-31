@@ -34,7 +34,7 @@ import { HarvestCardsSchema, HarvestDevSchema, HarvestEventSchema, HarvestHarbou
 import { TownsClaimSchema, TownsEffectsSchema, TownsEventSchema, TownsHeldSchema, TownsPowerUseSchema, TownsKindSchema, TownsMoveSchema, TownsOptionSchema, TownsPieceSchema, TownsPlacedSchema, TownsRotSchema, TownsScoreSchema, TownsSeatSchema, TownsTallySchema } from "./towns.js";
 
 /** Bump on any incompatible change. A client on an older version is asked to refresh. */
-export const PROTOCOL_VERSION = 27;
+export const PROTOCOL_VERSION = 28;
 
 const v = z.literal(PROTOCOL_VERSION);
 const msg = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
@@ -139,6 +139,8 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   msg("patchVote", { sheet: z.number().int().min(0), stars: z.number().int().min(0).max(PATCH.maxStars) }),
   /** Patchwork: the host moves on from a sheet's score to the next sheet, the next game, or the final results. */
   msg("patchNext", {}),
+  /** Pinpoint: where this player's pin is now, not sent for good yet. It can move until then, and counts if time runs out. */
+  msg("mapPlace", { round: z.number().int().min(0), lat: LatLonSchema.shape.lat, lon: LatLonSchema.shape.lon }),
   /** Pinpoint: this player's pin for the round. It is final. */
   msg("mapGuess", { round: z.number().int().min(0), lat: LatLonSchema.shape.lat, lon: LatLonSchema.shape.lon }),
   /** Pinpoint: the host moves on from an answer to the next place, or to the final results. */
@@ -617,6 +619,8 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     players: z.array(PlayerIdSchema),
     done: z.array(PlayerIdSchema),
     mine: LatLonSchema.nullable(),
+    /** This recipient's pin while it is on the map but not sent for good (null before that, and once it is). */
+    placed: LatLonSchema.nullable(),
     /** With hints over time: server time the next clue shows (null on the last clue, and without hints). */
     clueAt: z.number().nullable(),
     /** In elimination: the players still in (null otherwise). Those who are out still pin, for nothing. */

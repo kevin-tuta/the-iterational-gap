@@ -1077,3 +1077,59 @@ describe("the streets of a city", () => {
     }
   });
 });
+
+describe("a pin that was placed but never sent", () => {
+  const place = (h: Harness, n: string, lat: number, lon: number): void => h.send(n, { type: "mapPlace", round: g(h).round, lat, lon });
+
+  it("counts when time runs out, where it was last put, with nothing for speed", () => {
+    const h = game();
+    h.tick(3000);
+    place(h, "a", 0, 0);
+    place(h, "a", q(h).lat, q(h).lon);
+    pin(h, "b", q(h).lat, q(h).lon);
+    expect(h.last("b", "mapRound")!.done).toEqual([id(h, "b")]);
+    h.runToAlarm();
+    expect(h.state.phase).toBe("mapReveal");
+    const { guesses } = h.last("b", "mapReveal")!;
+    expect(guesses.find((x) => x.player === id(h, "a"))).toMatchObject({ km: 0, points: MAP.points, speed: 0 });
+    expect(guesses.find((x) => x.player === id(h, "b"))!.speed).toBeGreaterThan(0);
+    expect(guesses.some((x) => x.player === id(h, "c"))).toBe(false);
+  });
+
+  it("counts for a player whose phone has gone, and only its owner is told where it is", () => {
+    const h = game();
+    place(h, "a", 10, 20);
+    pin(h, "b", 1, 1);
+    expect(h.last("a", "mapRound")!.placed).toEqual({ lat: 10, lon: 20 });
+    expect(h.last("c", "mapRound")!.placed).toBeNull();
+    h.close("a");
+    h.runToAlarm();
+    // The first alarm hands the host crown on; the next is the end of the round.
+    expect(h.state.hostId).not.toBe(id(h, "a"));
+    expect(h.state.phase).toBe("mapGuess");
+    h.runToAlarm();
+    expect(h.state.phase).toBe("mapReveal");
+    expect(g(h).guesses[id(h, "a")]).toMatchObject({ lat: 10, lon: 20 });
+  });
+
+  it("keeps a player in at elimination, and doesn't carry over to the next round", () => {
+    const h = game(THREE, { mapElimination: true });
+    for (const n of ["a", "b"]) place(h, n, q(h).lat, q(h).lon);
+    h.runToAlarm();
+    expect(g(h).out).toEqual([id(h, "c")]);
+    h.send("a", { type: "mapNext" });
+    expect(h.last("a", "mapRound")!.placed).toBeNull();
+    h.runToAlarm();
+    expect(g(h).guesses).toEqual({});
+  });
+
+  it("can't change a pin that was sent, and is ignored for a round that is over", () => {
+    const h = game();
+    pin(h, "a", 5, 5);
+    place(h, "a", 50, 50);
+    h.send("b", { type: "mapPlace", round: 2, lat: 1, lon: 1 });
+    h.runToAlarm();
+    expect(g(h).guesses[id(h, "a")]).toMatchObject({ lat: 5, lon: 5 });
+    expect(id(h, "b") in g(h).guesses).toBe(false);
+  });
+});
